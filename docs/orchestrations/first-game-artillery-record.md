@@ -37,3 +37,13 @@
 ### 交付目标摘要
 
 网页版 Artillery Game（回合制火炮对轰）：零构建零依赖、`index.html` 即开即玩、抛物线弹道 + 风力 + 可破坏地形、内置 AI 对手、完整游戏循环（开始→对局→胜负→重开）、HUD/音效/手感打磨到位。判据面见计划工件 `first-game-artillery-plan.json` 轮 AC（Builder 起草 v1 时逐字并入，只增不减）。
+### 产物固定 （2026-12-04T14:31:26.410Z）
+
+- 产物：autonomous-iteration（宿主 Runner skill，编排执行产物）
+- 已批准位置：/Users/midan/.agents/skills/autonomous-iteration
+- 已批准寻址：/Users/midan/.claude/skills/autonomous-iteration/scripts/real_relay.py
+- 快照位置：/Users/midan/.local/state/acae/orchestrations/first-game-artillery/artifact（编排实例目录内，开发树之外）
+- 摘要 sha256：0ca9cf88cae6e3d418d2120946715cd40d6b1fa21cf00e35cd49c57c1d32917b
+- 协议版本：0.19.0
+- 编排实例：first-game-artillery bf1369d272b573f7331d81edbb23f624651e419ca6154351a1a08bf3c9a34e25
+
