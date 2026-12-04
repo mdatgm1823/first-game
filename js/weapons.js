@@ -1,0 +1,174 @@
+/* 炮火阵地 · 弹种定义与实体（炮台 / 弹丸 / 粒子 / 飘字） */
+AG.Weapons = (function () {
+  var util = AG.Util;
+
+  /* 三种弹：标准（无限）/ 重锤（低速重弹、受风小、大伤害大弹坑、限量）/
+   * 集束（命中后分裂散射、二次爆炸、限量、受风大） */
+  var LIST = [
+    {
+      id: 'standard',
+      name: '标准炮弹',
+      desc: '伤害均衡，弹药无限',
+      dmg: 34, blast: 36, ammo: Infinity,
+      speedMul: 1.0, windMul: 1.0,
+      coreColor: '#ffd27d', trailColor: 'rgba(255, 179, 71,',
+      radius: 5
+    },
+    {
+      id: 'heavy',
+      name: '重锤弹',
+      desc: '慢速重弹，受风小，伤害巨大',
+      dmg: 55, blast: 56, ammo: 3,
+      speedMul: 0.8, windMul: 0.5,
+      coreColor: '#b9c4d0', trailColor: 'rgba(160, 190, 220,',
+      radius: 8
+    },
+    {
+      id: 'cluster',
+      name: '集束弹',
+      desc: '命中后分裂 5 枚子弹二次爆炸',
+      dmg: 18, blast: 26, ammo: 2,
+      speedMul: 1.12, windMul: 1.35,
+      cluster: { count: 5, dmg: 13, blast: 22, vSpread: 170, vUp: 210, speedMul: 0.9, windMul: 1.2 },
+      coreColor: '#9fe08a', trailColor: 'rgba(140, 220, 120,',
+      radius: 4
+    }
+  ];
+
+  function get(idx) {
+    return LIST[util.clamp(idx, 0, LIST.length - 1)];
+  }
+  function count() {
+    return LIST.length;
+  }
+
+  /* 距离 → 伤害衰减（爆炸伤害模型，实际结算与 AI 评分共用） */
+  function dmgAt(dist, weapon) {
+    if (dist >= weapon.blast) return 0;
+    if (dist < 14) return weapon.dmg;
+    var t = 1 - dist / weapon.blast;
+    return weapon.dmg * Math.pow(t, 0.7);
+  }
+
+  return { LIST: LIST, get: get, count: count, dmgAt: dmgAt };
+})();
+
+/* —— 实体工厂（由 game 持有与更新） —— */
+AG.Entities = (function () {
+  var util = AG.Util;
+
+  /* 炮台：facing=+1 朝右（玩家）/ -1 朝左（AI） */
+  function makeTank(idx, x, facing, name) {
+    return {
+      idx: idx,
+      x: x,
+      y: 0,            // 每帧贴地更新
+      facing: facing,
+      name: name,
+      hp: 100,
+      maxHp: 100,
+      angle: 45,       // 仰角（度）
+      power: 55,       // 力度 0..100
+      weaponIdx: 0,
+      ammo: {},        // 每局重置：{weaponId: 剩余}
+      dead: false,
+      flash: 0,        // 受击白闪计时
+      barrel: { angle: 45, power: 55 }, // AI 演出用的平滑显示值
+      color: idx === 0 ? '#4fa3e3' : '#e06a5a'
+    };
+  }
+
+  function resetAmmo(tank) {
+    var list = AG.Weapons.LIST;
+    for (var i = 0; i < list.length; i++) {
+      tank.ammo[list[i].id] = list[i].ammo;
+    }
+  }
+
+  function ammoLeft(tank, weapon) {
+    return tank.ammo[weapon.id] === undefined ? weapon.ammo : tank.ammo[weapon.id];
+  }
+
+  function spendAmmo(tank, weapon) {
+    if (tank.ammo[weapon.id] !== undefined && tank.ammo[weapon.id] !== Infinity) {
+      tank.ammo[weapon.id] -= 1;
+    }
+  }
+
+  function makeProjectile(opts) {
+    return {
+      x: opts.x, y: opts.y,
+      vx: opts.vx, vy: opts.vy,
+      weapon: opts.weapon,
+      ownerIdx: opts.ownerIdx,
+      sub: !!opts.sub,       // 集束子弹标记
+      trail: [],
+      steps: 0,
+      dead: false
+    };
+  }
+
+  function makeParticle(kind, x, y, vx, vy, life, size, color) {
+    return {
+      kind: kind,            // spark | smoke | debris | flash | ring
+      x: x, y: y, vx: vx, vy: vy,
+      life: life, maxLife: life,
+      size: size, color: color,
+      dead: false
+    };
+  }
+
+  /* 爆炸粒子喷发 */
+  function burstEffects(effects, x, y, weapon, terrain) {
+    var big = weapon.blast >= 40;
+    /* 闪光与冲击环 */
+    effects.push(makeParticle('flash', x, y, 0, 0, 0.16, weapon.blast * (big ? 1.2 : 0.95), '#fff8e0'));
+    effects.push(makeParticle('ring', x, y, 0, 0, 0.4, weapon.blast * 1.6, 'rgba(255,220,150,'));
+    /* 火花 */
+    var sparks = big ? 26 : 16;
+    for (var i = 0; i < sparks; i++) {
+      var a = util.rand(0, Math.PI * 2);
+      var sp = util.rand(60, big ? 420 : 300);
+      effects.push(makeParticle('spark', x, y,
+        Math.cos(a) * sp, Math.sin(a) * sp - 80,
+        util.rand(0.25, 0.7), util.rand(1.5, 3.2),
+        util.rand(0, 1) < 0.6 ? '#ffcf6e' : '#ff8a4a'));
+    }
+    /* 烟 */
+    for (var s = 0; s < (big ? 10 : 6); s++) {
+      effects.push(makeParticle('smoke', x + util.rand(-8, 8), y + util.rand(-8, 8),
+        util.rand(-28, 28), util.rand(-90, -30),
+        util.rand(0.6, 1.4), util.rand(8, big ? 26 : 16), null));
+    }
+    /* 碎土 */
+    for (var d = 0; d < 12; d++) {
+      var da = util.rand(-Math.PI * 0.9, -Math.PI * 0.1);
+      var ds = util.rand(80, 260);
+      effects.push(makeParticle('debris', x, y,
+        Math.cos(da) * ds * util.rand(0.4, 1), Math.sin(da) * ds,
+        util.rand(0.5, 1.1), util.rand(2, 4.5), null));
+    }
+  }
+
+  function makeFloatText(x, y, text, color) {
+    return {
+      kind: 'text',
+      x: x, y: y,
+      vx: 0, vy: -46,
+      life: 1.0, maxLife: 1.0,
+      text: text, color: color || '#ffd27d',
+      dead: false
+    };
+  }
+
+  return {
+    makeTank: makeTank,
+    resetAmmo: resetAmmo,
+    ammoLeft: ammoLeft,
+    spendAmmo: spendAmmo,
+    makeProjectile: makeProjectile,
+    makeParticle: makeParticle,
+    burstEffects: burstEffects,
+    makeFloatText: makeFloatText
+  };
+})();
