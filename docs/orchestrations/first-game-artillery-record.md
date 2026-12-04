@@ -47,3 +47,14 @@
 - 协议版本：0.19.0
 - 编排实例：first-game-artillery bf1369d272b573f7331d81edbb23f624651e419ca6154351a1a08bf3c9a34e25
 
+### 迭代 first-game-artillery-i1 attempt-1 （2026-12-04T15:36:49.182Z）
+
+- seriesName：first-game-artillery-i1
+- branch：first-game-artillery-i1
+- iteration worktree：/Users/midan/GitHub/first-game-worktrees/next-release-iterations/first-game-artillery-i1
+- series 终态：succeeded
+- ab-review：（本切片未启用 ab-review 命令）
+- freeze assertion[0]：verdict=passed exit=0（期望 0）command="test -f index.html\ngrep -qi \"<canvas\" index.html || { echo \"A1: index.html 缺 <canvas>\"; exit 1; }\nBAD=0\nwhile IFS= read -r f; do\n  node --check \"$f\" || BAD=1\ndone <<EOF\n$(find . -name \"*.js\" -not -path \"./.git/*\" -not -path \"./node_modules/*\")\nEOF\nif [ \"$BAD\" -ne 0 ]; then echo \"A1: 存在语法检查未过的 .js\"; exit 1; fi\necho \"A1_STRUCTURE_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery/assertions/first-game-artillery-i1/attempt-1/0.json
+- freeze assertion[1]：verdict=passed exit=0（期望 0）command="test -f index.html\nBIN=\"$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell\"\ntest -x \"$BIN\"\nPORT=$(python3 -I -c 'import socket;s=socket.socket();s.bind((\"127.0.0.1\",0));print(s.getsockname()[1]);s.close()')\nDOM=/tmp/ag-artillery-dom.$$.html\nCON=/tmp/ag-artillery-console.$$.log\npython3 -m http.server \"$PORT\" --bind 127.0.0.1 >/dev/null 2>&1 &\nSRV=$!\ntrap 'kill $SRV 2>/dev/null' EXIT\ni=0\nwhile [ \"$i\" -lt 50 ]; do\n  if curl -s -o /dev/null \"http://127.0.0.1:$PORT/index.html\"; then break; fi\n  i=$((i+1))\n  sleep 0.2\ndone\n\"$BIN\" --headless --disable-gpu --window-size=1280,800 --virtual-time-budget=8000 --dump-dom --enable-logging=stderr --v=0 \"http://127.0.0.1:$PORT/index.html\" > \"$DOM\" 2> \"$CON\"\ngrep -qi \"<canvas\" \"$DOM\" || { echo \"A2: DOM 中无 canvas\"; exit 1; }\nif grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v \"favicon\" | head -n 5 | grep -q .; then\n  echo \"A2: 页面异常/资源缺失:\"\n  grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v favicon | head -n 5\n  exit 1\nfi\necho \"A2_SMOKE_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery/assertions/first-game-artillery-i1/attempt-1/1.json
+- freeze assertion[2]：verdict=passed exit=0（期望 0）command="test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"A3: 树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"A3_CLEAN\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery/assertions/first-game-artillery-i1/attempt-1/2.json
+- squash 代收：95fb530ee48c942233a54bb0212d42010dc3532e（branch=first-game-artillery-i1）
