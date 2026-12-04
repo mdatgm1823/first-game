@@ -1,0 +1,29 @@
+# 编排记录 · first-game-artillery-2
+
+> 本文件由编排 driver 只追加迭代终态记录，人工不手改 driver 维护的记录节。
+> 本节为运营者会话开轮记录（起草面）。
+
+## 开轮记录（2026-12-04 23:45 前后，运营者会话起草）
+
+### 开轮缘起
+
+第一编排 `first-game-artillery`（见 first-game-artillery-record.md）23:36 终态 succeeded，10 小时墙钟仅用 ~65 分钟。运营者指 pelin「我给你 10 个小时呢」——指令=用满剩余预算把完成度推满。据此起第二编排实例。
+
+### 起跑配置（运营者裁决面）
+
+| 项 | 裁决 | 依据 |
+| --- | --- | --- |
+| 编排形态 | `acae orchestrate`，**规划轮 + 工件展开**（kind=planning → 恰 2 个开发轮接进同一 workflow） | 2026-12-03 开轮纪律：规划归编排内 planning 迭代，运营者会话不做切片/判据规划性干涉 |
+| review 迭代 | 继续省略（不配置 ab-review 命令） | 运营者本轮 engagement 的既定指令；对抗质量由系列内 Challenger 承载（首轮编排实证有效） |
+| 轮结构 | `first-game-artillery-2-p1`（规划轮，drafts `first-game-artillery-2-slices.json`，rounds 恰 2，id 冻结为 -2-i1 / -2-i2） | 展开机械判据要求 expectedRoundCount 精确匹配；id 冻结消除碰撞面 |
+| 墙钟 | `totalWallClockMs=28800000`（8h，自 startedAt），`stopStartThresholdMs=3600000`；`roundTimeoutMs=10800000`（3h/轮） | 10h 授权余量（已耗 ~2h），留 1h 阈值自收敛 |
+| 系列预算 | 每轮 `8/2/3`（maxRoundBudget=8 封顶展开轮） | 种子默认 |
+| 队列 | 复用 `first-game-artillery-orch`（worker 69530 已在服务，零 keeper 改动） | keeper ENV 与 CLI env 同值即对齐；两实例时间上不重叠 |
+| runs-dir | `~/.local/state/first-game-artillery-2-runs`（新建） | 与第一编排系列隔离 |
+| 断言 | 规划轮 2 条（切片工件形状机械校验 + 已入库树干净）；展开轮断言由规划轮起草（沿用已实证冒烟形状） | playbook 仍对 chrome-headless-shell 形状复跑一次 |
+| C2 教训内化 | 顶层约束禁止任何 AC 声明「contracts 入库」（exclude 防线冲突），改「工件文件在场」 | 第一编排 R1 Challenger P2 发现 |
+
+### 前置核验
+
+- 编排 worktree 树干净（`00e199f` 后）；worker 存活服务专用队列；Temporal 7233 存活；keeper standby→可拉起。
+- 第一编排交付（95fb530）在分支 HEAD，为规划轮审读对象。
