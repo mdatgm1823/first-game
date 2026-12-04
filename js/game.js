@@ -140,6 +140,15 @@ AG.Game = (function () {
 
   function fire(tank) {
     var weapon = activeWeapon(tank);
+    /* 弹药防线（唯一发射漏斗）：耗尽即拒绝——键盘（firePressed）、
+     * 拖拽松开（releaseDrag）、AI（updateAI）三条路径都经此处，
+     * 限量弹种不可能经任何路径打出负数弹药。 */
+    if (AG.Entities.ammoLeft(tank, weapon) <= 0) {
+      game.preview = null;
+      game.effects.push(AG.Entities.makeFloatText(
+        tank.x, tank.y - 70, weapon.name + ' 已耗尽', '#e06a5a'));
+      return;
+    }
     AG.Entities.spendAmmo(tank, weapon);
     var m = AG.AI.muzzlePos(tank);
     var v = AG.Physics.muzzleVelocity(tank.barrel.angle, tank.barrel.power, tank.facing, weapon.speedMul);
@@ -275,6 +284,10 @@ AG.Game = (function () {
       ai.t += dt;
       if (ai.t >= 0.55) {
         ai.plan = AG.AI.plan(game, self, enemy);
+        /* 弹种同步：解算（solve）按 plan 弹种的弹道参数求角度/力度，
+         * 实弹必须发射同一弹种，否则解算与实际弹道不一致。
+         * 同步后 HUD 也能如实显示 AI 当前弹种。 */
+        self.weaponIdx = ai.plan.weaponIdx;
         game.aiPlan = ai.plan;
         ai.stage = 'aim';
         ai.t = 0;
@@ -293,6 +306,9 @@ AG.Game = (function () {
       if (Math.abs(dA) < 0.6 && Math.abs(dP) < 0.9 && ai.t >= plan.aimTime * 0.6) {
         self.barrel.angle = plan.angle;
         self.barrel.power = plan.power;
+        /* 兜底（理论不可达：pickWeapon 只选 ammoLeft>0 的弹种）：若计划弹种
+         * 在此瞬间耗尽则回退标准弹——绝不让 AI 回合因发射被拒而卡死。 */
+        if (AG.Entities.ammoLeft(self, activeWeapon(self)) <= 0) self.weaponIdx = 0;
         fire(self);
         game.ai = null;
       }
