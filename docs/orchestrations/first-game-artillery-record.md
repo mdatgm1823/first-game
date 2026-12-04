@@ -58,3 +58,12 @@
 - freeze assertion[1]：verdict=passed exit=0（期望 0）command="test -f index.html\nBIN=\"$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell\"\ntest -x \"$BIN\"\nPORT=$(python3 -I -c 'import socket;s=socket.socket();s.bind((\"127.0.0.1\",0));print(s.getsockname()[1]);s.close()')\nDOM=/tmp/ag-artillery-dom.$$.html\nCON=/tmp/ag-artillery-console.$$.log\npython3 -m http.server \"$PORT\" --bind 127.0.0.1 >/dev/null 2>&1 &\nSRV=$!\ntrap 'kill $SRV 2>/dev/null' EXIT\ni=0\nwhile [ \"$i\" -lt 50 ]; do\n  if curl -s -o /dev/null \"http://127.0.0.1:$PORT/index.html\"; then break; fi\n  i=$((i+1))\n  sleep 0.2\ndone\n\"$BIN\" --headless --disable-gpu --window-size=1280,800 --virtual-time-budget=8000 --dump-dom --enable-logging=stderr --v=0 \"http://127.0.0.1:$PORT/index.html\" > \"$DOM\" 2> \"$CON\"\ngrep -qi \"<canvas\" \"$DOM\" || { echo \"A2: DOM 中无 canvas\"; exit 1; }\nif grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v \"favicon\" | head -n 5 | grep -q .; then\n  echo \"A2: 页面异常/资源缺失:\"\n  grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v favicon | head -n 5\n  exit 1\nfi\necho \"A2_SMOKE_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery/assertions/first-game-artillery-i1/attempt-1/1.json
 - freeze assertion[2]：verdict=passed exit=0（期望 0）command="test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"A3: 树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"A3_CLEAN\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery/assertions/first-game-artillery-i1/attempt-1/2.json
 - squash 代收：95fb530ee48c942233a54bb0212d42010dc3532e（branch=first-game-artillery-i1）
+### 预算结算 succeeded （2026-12-04T15:36:49.309Z）
+
+- 编排实例：first-game-artillery budget-settlement succeeded 1ea6a2fc7c988d0db2295f331be1f715a3f0422bb0aa9c09feac212415371709
+- 预算：totalWallClockMs=36000000ms，stopStartThresholdMs=3600000ms
+- 锚 startedAt：2026-12-04T14:31:26.450Z
+- 预算线（startedAt + totalWallClockMs）：2026-12-05T00:31:26.450Z
+- 终态时间戳：2026-12-04T15:36:49.302Z
+- 超线：-32077148ms（终态时间戳 − 预算线；正值即穿越预算线）
+
