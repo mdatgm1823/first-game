@@ -1,0 +1,104 @@
+{
+  "planVersion": 1,
+  "objective": "把「炮火阵地 ARTILLERY DUEL」（纯静态零依赖网页版回合制炮击，入口 index.html，js/ 原生模块全局 AG 命名空间，commit 95fb530：完整循环/三弹种/可破坏地形/风力 AI/合成音效/拖拽操作/demo 观测面 index.html?demo=1 控制台 [demo] 前缀）的完成度向产品级推满：按规划轮盘点（docs/orchestrations/first-game-artillery-2-assessment.md，G1–G10）分两个互斥开发轮落地——i1 内容与模式深化（G4/G5/G6/G7/G10），i2 手感打磨与体验收口（G1/G2/G3/G8/G9）。",
+  "constraints": [
+    "零构建零依赖交付不变：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载外部资源），运行时不联网；美术与声音程序化生成（Canvas + WebAudio）；入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。",
+    "断言环境事实：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟使用本机 chrome-headless-shell（$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell）+ python3 http.server 本地回环随机端口；headless 虚拟时间下 rAF 只走 1 帧，产品主循环须保持固定步长时钟驱动逻辑（现实现已如此，勿回退到 rAF 驱动逻辑）；暂停/慢镜头等时间缩放效应必须挂在固定步长时钟路径上实现，不得改为 rAF 驱动；demo 观测面保持 index.html?demo=1 + 控制台 [demo] 前缀逐局输出的约定。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部改动已提交。",
+    "assertions 必须零依赖可跑（沿用 scripts/ 已实证模板，可为新增行为加 scripts/diag_* 锚与 scripts/smoke_* 冒烟）；不得在产品代码中为断言加后门或探测逻辑（测试锚只经由产品公开面或正当的纯函数重构面驱动）。",
+    "AC 不得写「contracts 工件入库」类与 exclude 防线冲突的子句；不得引入 node_modules、pnpm 或 packages/ 结构（kernel 仓库样板条款与本仓库无关）。"
+  ],
+  "budget": { "totalWallClockMs": 27000000, "stopStartThresholdMs": 1800000 },
+  "rounds": [
+    {
+      "id": "first-game-artillery-2-i1",
+      "seriesName": "first-game-artillery-2-i1",
+      "branch": "first-game-artillery-2-i1",
+      "kind": "development",
+      "goal": "内容与模式深化（开发轮）。在既有交付（完整循环/三弹种/可破坏地形/风力 AI/合成音效/拖拽操作/demo 模式）上落地规划轮盘点（docs/orchestrations/first-game-artillery-2-assessment.md）的 G4/G5/G6/G7/G10 五项内容差距：①同屏双人热座模式——菜单新增入口与 index.html?two=1 URL 入口，P1/P2 严格轮流亲自操作（双人局内双方都是人类行动方，无 AI 接管；非本回合方的发射调用被拒且弹药存量不变），回合横幅与 HUD 标明当前操作者（P1/P2），任一方 HP 归零判负进入胜负面，控制台以 [two] 前缀逐回合输出（局开始双方名/每回合切换/局结束胜者与统计）作机械观测面，demo 模式行为不变；②AI 难度三档（新兵/老兵/精英）——玩家局可选难度（菜单入口+局内生效），作用于 AI 回合的解算后误差注入（幅度与命中率随档位单调分级：精英最准），demo 与双人局不受影响；③地形主题池——≥3 种程序化主题（如草地/荒漠/雪原：配色+形态参数如粗糙度/起伏互异），每局随机或可选，挖掘/贴地/离屏缓存/炮台落点压平行为跨主题一致；④武器/道具池扩充——弹种 ≥5（在标准/重锤/集束外新增如三连散射、钻地延时引爆等，各自独立伤害/弹坑/受风/限量参数）、道具 ≥2（如修复包/护盾：限量、使用路径与发射漏斗同等防线、HUD 可见存量），耗尽拒绝防线对全部新增条目成立（三条发射路径共用唯一漏斗）；⑤平衡性观测扩展——新增 scripts/diag_balance.js（零依赖 node 脚本）离线跑大样本对战，输出机器可读 JSON（stdout 单行 JSON：分弹种使用次数/伤害期望/各难度档 AI 互射胜率分布）并以 DIAG_OK 收尾。全部新增行为以 scripts/diag_* 零依赖锚与 scripts/smoke_* 冒烟机械锚定（stub 泵帧形状沿用仓库 scripts/ 已实证模板），既有 diag_ai_stats/diag_fire_guard/diag_behavior_anchors 与三冒烟保持回归通过。",
+      "scope": [
+        "范围内：双人热座模式（入口/回合权流转/HUD 操作者标识/胜负/[two] 观测面）；AI 难度三档与解算误差分档；地形主题池（≥3 主题，参数与配色机械可区分）；弹种扩充至 ≥5 与道具 ≥2（限量+漏斗防线+HUD 存量）；scripts/diag_balance.js 平衡观测；为上述新增行为新增 diag/smoke 机械锚；README 与游戏内帮助的相应更新。",
+        "范围外：指针坐标映射/设置持久化/暂停菜单/命中反馈分层/音效分层与 BGM（归 i2 轮）；修改 Runner/kernel/编排基础设施；联网功能；重写渲染主循环结构（保持固定步长时钟 + rAF 渲染的现有解耦）。",
+        "裁决面：Challenger 对实现与断言对抗（AC 可锚定性、防线完备性、难度单调性判据）；内容手感取舍在本轮 Builder 判断。"
+      ],
+      "constraints": [
+        "零构建零依赖交付不变（纯静态 HTML/CSS/JS，程序化美术与声音，入口 index.html 内静态 <canvas>，全部 JS .js 文件 node --check 可解析，运行时不联网）。",
+        "产品主循环保持固定步长时钟驱动逻辑（setInterval 60Hz 逻辑 + rAF 渲染解耦），不得回退到 rAF 驱动逻辑；headless 兼容（无手势绝不触碰 AudioContext）。",
+        "发射漏斗纪律：限量弹药/道具的消耗必须经唯一漏斗（现 game.fire 漏斗模式的扩展），耗尽即拒绝，三条发射路径（键盘/拖拽/AI）不得绕过。",
+        "提交纪律：commit message 用简体中文；终态树干净、全部改动已提交；demo 观测面约定（index.html?demo=1 + [demo] 前缀）不得破坏；新观测面 [two] 前缀输出走 console.log 同一通道。",
+        "AC 与断言不得写「contracts 工件入库」类子句；不得引入 node_modules/pnpm/packages 结构。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 同屏双人局 WHEN P1 与 P2 交替操作各发射至少一炮 THEN 回合权在两名人类操作者间交替（期间无 AI 接管、HUD 操作者标识随 turn 切换）、任一方 HP 归零即判负进入胜负面，全程零未捕获异常（机械锚：node scripts/diag_two_player.js stub 泵帧断言 turn 交替/双方 isAITurn 均为 false/胜负结算/无负弹药无 NaN/非本回合方发射调用被拒且其弹药存量不变（热座严格轮流负路径，防线形状沿用 diag_fire_guard.js 拒绝断言模板）；浏览器面：sh scripts/smoke_two_player.sh 加载 index.html?two=1 校验 [two] 日志与零异常）",
+        "GIVEN AI 难度三档 WHEN 大样本统计各档 AI 对固定散布的命中率或互射命中分布 THEN 命中率单调分级（精英 > 老兵 > 新兵，且精英与新兵差值超过样本噪声阈值），且 demo/双人局不受所选难度影响（机械锚：node scripts/diag_difficulty.js）",
+        "GIVEN 地形主题池 WHEN 逐主题生成地形并施加同参数挖掘 THEN ≥3 主题的调色板/形态参数机械互异（主题描述表字段值不等），且挖掘幂等性/贴地/炮台压平行为跨主题一致、缓存绘制不抛异常（机械锚：node scripts/diag_terrain_themes.js）",
+        "GIVEN 扩充后武器道具池 WHEN 机械盘点 THEN 弹种 ≥5 且道具 ≥2、每条目有独立 dmg/blast/ammo(限量)/speedMul/windMul 与 HUD 存量显示，且对每种限量条目从键盘/拖拽/AI 三路径打满弹药后继续发射被拒且存量不为负（机械锚：node scripts/diag_weapons_pool.js；防线回归：node scripts/diag_fire_guard.js）",
+        "GIVEN 平衡性观测 WHEN 运行 node scripts/diag_balance.js THEN stdout 输出恰一行合法 JSON（含分弹种使用次数/伤害期望/各难度档胜率分布字段）且脚本以 DIAG_OK 退出 0",
+        "GIVEN 既有交付 WHEN 三冒烟与既有 diag 回归（sh scripts/smoke_file.sh、sh scripts/smoke_http.sh、sh scripts/smoke_demo.sh、node scripts/diag_ai_stats.js、node scripts/diag_behavior_anchors.js）THEN 全部通过且 demo 面约定不变"
+      ],
+      "budget": { "maxRounds": 6, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        { "command": "sh scripts/smoke_file.sh", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "sh scripts/smoke_http.sh", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "sh scripts/smoke_demo.sh 900000", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "sh scripts/smoke_two_player.sh", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "node scripts/diag_two_player.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_difficulty.js", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "node scripts/diag_terrain_themes.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_weapons_pool.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_balance.js", "expectExit": 0, "timeoutMs": 180000 },
+        { "command": "node scripts/diag_fire_guard.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_behavior_anchors.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_ai_stats.js 12", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"SYNTAX_ALL_OK\"", "expectExit": 0, "timeoutMs": 60000 }
+      ]
+    },
+    {
+      "id": "first-game-artillery-2-i2",
+      "seriesName": "first-game-artillery-2-i2",
+      "branch": "first-game-artillery-2-i2",
+      "kind": "development",
+      "goal": "手感打磨与体验收口（开发轮）。在 i1 交付（双人/难度/地形主题/扩充武器道具池/平衡观测）之上落地规划轮盘点（docs/orchestrations/first-game-artillery-2-assessment.md）的 G1/G2/G3/G8/G9 五项体验差距：①窗口/分辨率适配修复——指针坐标换算提取为 letterbox 感知纯函数（如 AG.Input.gameCoordsFromRect）：按 CSS object-fit: contain 语义计算内容实际绘制子矩形并线性映射、letterbox 区域钳制到边缘，按钮命中（buttonAt）与拖拽瞄准共用之，任意视口比例（≥3 组机械锚定：16:10 恒等、竖向 letterbox、横向 letterbox）下点击/拖拽落点与所见内容一致，16:10 视口行为不变；②设置持久化与设置面板——新增设置模块（localStorage 持久化：音量/静音/难度/地形偏好等），主菜单设置面板可调（canvas 程序化 UI，按钮命中面机械可测），存取往返一致，存储不可用（抛异常/不存在）时静默降级到默认值且零异常；③暂停菜单——对局中 P 或 Esc 进入暂停（固定步长时钟路径上的冻结：逻辑 time/相位/计时器全部停走，非 rAF 依赖），暂停面板提供继续/重开/回主菜单/设置入口，继续后状态无损，gameover/menu 态不响应暂停；④命中反馈分层——直击/近炸/擦过/击杀四级反馈：hit-stop 顿帧（挂在固定步长时钟上的 timeScale 短窗）、震幅随等级分层、飘字样式与音效音高随等级区分、击杀触发短慢镜头演出后恢复原速，三冒烟回归通过；⑤音效分层与音乐——爆炸按威力分层（低频冲击层+噪声碎裂层+可选回声尾）、环境风声随风力强度调制（demo/headless 无手势仍零音频调用）、主菜单与对局合成 BGM（程序化，可静音一键全关，音量设置生效）。全部新增行为以 scripts/diag_* 零依赖锚机械锚定（stub AudioContext/localStorage/泵帧形状沿用仓库已实证模板），i1 交付的 diag 锚与三冒烟保持回归通过。",
+      "scope": [
+        "范围内：letterbox 感知指针换算纯函数与 buttonAt/拖拽共用；设置持久化模块+主菜单设置面板（音量/静音/难度/地形偏好）；暂停菜单（时钟冻结/面板动作/状态无损）；命中反馈四级分层（hit-stop/震幅分层/飘字分层/击杀慢镜头，时间缩放实现挂在固定步长时钟路径）；音效分层（爆炸分层/风声环境层/合成 BGM/静音与音量联动）；为上述新增行为新增 diag 机械锚；README 与游戏内帮助/操作说明的相应更新。",
+        "范围外：新增游戏内容（模式/弹种/道具/地形主题——归 i1 已交付面，本轮只做表现与体验收口）；修改 Runner/kernel/编排基础设施；联网功能；将主循环改为 rAF 驱动。",
+        "裁决面：Challenger 对实现与断言对抗（坐标映射判据、暂停冻结完备性、分层可区分性）；juice 手感取舍在本轮 Builder 判断。"
+      ],
+      "constraints": [
+        "零构建零依赖交付不变（纯静态 HTML/CSS/JS，程序化美术与声音，入口 index.html 内静态 <canvas>，全部 JS .js 文件 node --check 可解析，运行时不联网）。",
+        "产品主循环保持固定步长时钟驱动逻辑（setInterval 60Hz 逻辑 + rAF 渲染解耦）：暂停冻结与 hit-stop/慢镜头必须在该时钟路径实现（timeScale/短路），不得改为 rAF 驱动；headless 兼容（无手势绝不触碰 AudioContext，音频全部 try/catch 包裹不影响逻辑）。",
+        "localStorage 使用须防御：任何读写异常（隐私模式/被禁用）静默降级默认值，不得抛出到游戏逻辑。",
+        "提交纪律：commit message 用简体中文；终态树干净、全部改动已提交；demo 观测面约定（index.html?demo=1 + [demo] 前缀）与 i1 的 [two] 约定不得破坏。",
+        "AC 与断言不得写「contracts 工件入库」类子句；不得引入 node_modules/pnpm/packages 结构。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 非 16:10 视口 WHEN 指针换算 THEN letterbox 感知：竖向 letterbox 视口（如内容 1000×625 居中于 1000×800 rect）点击内容顶缘/底缘映射为游戏 y=0/800、letterbox 区钳制到边缘；横向 letterbox 视口（如内容 1280×800 居中于 1600×800 rect）点击内容左缘/右缘映射为游戏 x=0/1280；16:10 恒等视口映射不变；按钮命中与拖拽共用同一换算（机械锚：node scripts/diag_viewport.js 断言 ≥3 组 rect 的映射与钳制）",
+        "GIVEN 设置持久化 WHEN 修改音量/静音/难度/地形偏好后重新 load THEN 全部字段往返一致；WHEN localStorage 读写抛异常 THEN 静默降级默认值且零异常（机械锚：node scripts/diag_settings.js 含注入异常的 stub）",
+        "GIVEN 主菜单设置面板 WHEN 打开并调整音量/难度 THEN 调整立即生效（音频 master/后续对局难度）且写入持久化，面板按钮经 buttonAt 命中面机械可测（机械锚并入 node scripts/diag_settings.js）",
+        "GIVEN 对局中 WHEN 触发暂停 THEN 固定步长逻辑时钟冻结（连续泵帧后 game.time/回合相位/计时器不变）、暂停面板动作（继续/重开/回菜单/设置入口）语义正确——设置入口可打开设置面板（与主菜单设置面板同一行为面）、从设置返回暂停态时对局状态无损、继续后状态无损推进；WHEN 菜单或 gameover 态触发 THEN 不进入暂停（机械锚：node scripts/diag_pause.js stub 泵帧，含设置入口打开/返回的断言）",
+        "GIVEN 命中四级反馈 WHEN 直击/近炸/擦过/击杀 THEN 反馈参数机械可区分：hit-stop 顿帧计时仅直击与击杀触发且击杀更长、震幅按等级单调、击杀触发慢镜头窗口后恢复原速、飘字样式随等级分层（机械锚：node scripts/diag_juice.js stub 泵帧对比四等级的效果场状态）",
+        "GIVEN 音效分层 WHEN 同弹种大/小爆炸 THEN 分层参数可区分（低频层频率 <80Hz 仅威力档出现、碎裂层随威力增强）；WHEN 风力变化 THEN 环境风声参数随风力单调调制；WHEN 菜单/对局 THEN 合成 BGM 调度存在且静音后零节点创建；headless 无手势全程零 AudioContext 触碰（机械锚：node scripts/diag_audio_layers.js 记录型 stub AudioContext）",
+        "GIVEN 既有交付 WHEN 全量回归（sh scripts/smoke_file.sh、sh scripts/smoke_http.sh、sh scripts/smoke_demo.sh、node scripts/diag_two_player.js、node scripts/diag_difficulty.js、node scripts/diag_terrain_themes.js、node scripts/diag_weapons_pool.js、node scripts/diag_balance.js、node scripts/diag_fire_guard.js、node scripts/diag_behavior_anchors.js）THEN 全部通过且 demo/[two] 观测面约定不变"
+      ],
+      "budget": { "maxRounds": 6, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        { "command": "sh scripts/smoke_file.sh", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "sh scripts/smoke_http.sh", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "sh scripts/smoke_demo.sh 900000", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "node scripts/diag_viewport.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_settings.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_pause.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_juice.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_audio_layers.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_two_player.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_difficulty.js", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "node scripts/diag_terrain_themes.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_weapons_pool.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_balance.js", "expectExit": 0, "timeoutMs": 180000 },
+        { "command": "node scripts/diag_fire_guard.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_behavior_anchors.js", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"SYNTAX_ALL_OK\"", "expectExit": 0, "timeoutMs": 60000 }
+      ]
+    }
+  ]
+}
