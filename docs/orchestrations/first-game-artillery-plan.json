@@ -1,0 +1,67 @@
+{
+  "planVersion": 1,
+  "objective": "交付一个高完成度的网页版 Artillery Game（回合制火炮对轰）：浏览器即开即玩、完整游戏循环、内置 AI 对手、视觉/音效/手感打磨到位。运营者开轮指令（2026-12-04）：10 小时墙钟；单开发轮；省略 review 迭代——本计划不配置 ab-review 命令，编排 driver 原生跳过审查步（AB 审查不进本轮管线）。",
+  "constraints": [
+    "零构建零依赖交付：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载任何外部资源文件），运行时不联网；美术与声音一律程序化生成（Canvas 绘制 + WebAudio 合成）；任意静态服务器即可部署游玩（file:// 直开尽力兼容，非门禁）。理由：冻结断言须在零依赖环境机械可跑，「网页版」的即开即玩线由此成立。",
+    "交付形状（冻结断言锚定面）：入口文件固定为仓库根 index.html；index.html 内静态包含 <canvas> 元素且页面载入即挂载（菜单/HUD 可叠加其上）；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。理由：断言 A1/A2 的机械判据锚定此形状。",
+    "提交纪律：迭代分支 commit message 用简体中文；系列自然终态时全部改动与 contracts/<系列名>/ 工件入库、树干净（断言 A3 机械核对）。",
+    "断言环境事实（起跑配置，不改产品语义）：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟使用本机 chrome-headless-shell（Playwright 缓存二进制，路径冻结在断言命令内）+ python3 http.server 本地回环随机端口。产品代码不得为断言添加专用后门或探测逻辑。",
+    "合成 contract 可能携带编排器自身仓库的样板条款（提及 packages/kernel/、pnpm test、host-isolation 等）：那是 kernel 仓库的固定注入，与本仓库无关——忽略之，不得据此在本仓库引入 node_modules、pnpm 或 packages/ 结构。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-i1",
+      "seriesName": "first-game-artillery-i1",
+      "branch": "first-game-artillery-i1",
+      "goal": "做一个高完成度的网页版 Artillery Game（运营者原话：「用 ACAE 做一个高完成度网页版 Artillery Game」；10 小时墙钟内交付）。类型基线：回合制炮击对战——双方固定炮台轮换，玩家以角度+力度发射，弹道受重力（抛物线）与风力影响，命中造成伤害并炸出可破坏地形（弹坑），先削减对方 HP 者胜。对手为内置 AI（自主决策瞄准/力度，含合理误差与策略感，双方都可能赢）。完成度基线（「高完成度」的落地面）：完整游戏循环（标题/开始界面 → 多回合对局 → 胜负判定与呈现 → 重开再来）；HUD 清晰（双方 HP、角度、力度、风力、回合指示）；发射/命中/爆炸/胜负的视觉与音效反馈（WebAudio 合成，可静音）；至少两种弹种或武器差异；操作手感打磨（键盘或鼠标均可，操作说明游戏内可得）。工程自由度：代码组织、视觉风格、地形生成方式、AI 算法自定——在顶层约束（零构建零依赖、index.html 交付形状）内发挥。",
+      "scope": [
+        "范围内：单机、本地（玩家 vs 内置 AI）的单页面网页游戏；完整游戏循环与完成度基线（见 goal）；contracts/<系列名>/ 工件与提交纪律。",
+        "范围外：联网多人、排行榜/持久化存档、移动端原生打包、构建工具链、外部素材下载——一律不做。",
+        "质量裁决面：Challenger 按 contract 验收条件与完成度基线对抗；AC 只增不减，修订须留痕。"
+      ],
+      "constraints": [
+        "提交节奏自定，但系列自然终态（converged）时必须全部已提交；中间态可多次 commit。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN file:// 直开或任意本地静态服务器 WHEN 打开仓库根 index.html THEN 零构建、零网络进入完整游戏循环（开始界面→多回合对局→胜负判定与呈现→重开再玩），全程无未捕获 JS 异常",
+        "GIVEN 玩家回合 WHEN 调整角度与力度并发射 THEN 弹道受重力与风力影响（抛物线），命中造成伤害并炸出可破坏地形弹坑，爆炸有即时视觉反馈",
+        "GIVEN 轮到内置 AI WHEN 其行动 THEN 自主决策瞄准与射击（含误差/策略），玩家可能获胜也可能落败",
+        "GIVEN 完成度基线 WHEN 实际游玩 THEN HUD 可读（双方 HP/角度/力度/风力/回合）、至少两种弹种或武器差异、关键事件（发射/命中/胜负）有音效且可静音、操作说明游戏内可得",
+        "GIVEN 系列终态 WHEN 核对仓库 THEN 迭代 worktree 树干净、contracts/<系列名>/ 工件入库、commit message 为简体中文"
+      ],
+      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        {
+          "command": "test -f index.html\ngrep -qi \"<canvas\" index.html || { echo \"A1: index.html 缺 <canvas>\"; exit 1; }\nBAD=0\nwhile IFS= read -r f; do\n  node --check \"$f\" || BAD=1\ndone <<EOF\n$(find . -name \"*.js\" -not -path \"./.git/*\" -not -path \"./node_modules/*\")\nEOF\nif [ \"$BAD\" -ne 0 ]; then echo \"A1: 存在语法检查未过的 .js\"; exit 1; fi\necho \"A1_STRUCTURE_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "test -f index.html\nBIN=\"$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell\"\ntest -x \"$BIN\"\nPORT=$(python3 -I -c 'import socket;s=socket.socket();s.bind((\"127.0.0.1\",0));print(s.getsockname()[1]);s.close()')\nDOM=/tmp/ag-artillery-dom.$$.html\nCON=/tmp/ag-artillery-console.$$.log\npython3 -m http.server \"$PORT\" --bind 127.0.0.1 >/dev/null 2>&1 &\nSRV=$!\ntrap 'kill $SRV 2>/dev/null' EXIT\ni=0\nwhile [ \"$i\" -lt 50 ]; do\n  if curl -s -o /dev/null \"http://127.0.0.1:$PORT/index.html\"; then break; fi\n  i=$((i+1))\n  sleep 0.2\ndone\n\"$BIN\" --headless --disable-gpu --window-size=1280,800 --virtual-time-budget=8000 --dump-dom --enable-logging=stderr --v=0 \"http://127.0.0.1:$PORT/index.html\" > \"$DOM\" 2> \"$CON\"\ngrep -qi \"<canvas\" \"$DOM\" || { echo \"A2: DOM 中无 canvas\"; exit 1; }\nif grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v \"favicon\" | head -n 5 | grep -q .; then\n  echo \"A2: 页面异常/资源缺失:\"\n  grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v favicon | head -n 5\n  exit 1\nfi\necho \"A2_SMOKE_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 180000
+        },
+        {
+          "command": "test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"A3: 树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"A3_CLEAN\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-record.md",
+  "budget": { "totalWallClockMs": 36000000, "stopStartThresholdMs": 3600000 },
+  "playbooks": [
+    {
+      "id": "ag-browser-smoke-rerun",
+      "scope": "assertion-failed",
+      "match": { "commandIncludes": ["chrome-headless-shell"] },
+      "action": {
+        "kind": "rerun-assertion",
+        "expectExit": 0,
+        "command": "test -f index.html\nBIN=\"$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell\"\ntest -x \"$BIN\"\nPORT=$(python3 -I -c 'import socket;s=socket.socket();s.bind((\"127.0.0.1\",0));print(s.getsockname()[1]);s.close()')\nDOM=/tmp/ag-artillery-dom.$$.html\nCON=/tmp/ag-artillery-console.$$.log\npython3 -m http.server \"$PORT\" --bind 127.0.0.1 >/dev/null 2>&1 &\nSRV=$!\ntrap 'kill $SRV 2>/dev/null' EXIT\ni=0\nwhile [ \"$i\" -lt 50 ]; do\n  if curl -s -o /dev/null \"http://127.0.0.1:$PORT/index.html\"; then break; fi\n  i=$((i+1))\n  sleep 0.2\ndone\n\"$BIN\" --headless --disable-gpu --window-size=1280,800 --virtual-time-budget=8000 --dump-dom --enable-logging=stderr --v=0 \"http://127.0.0.1:$PORT/index.html\" > \"$DOM\" 2> \"$CON\"\ngrep -qi \"<canvas\" \"$DOM\" || { echo \"A2: DOM 中无 canvas\"; exit 1; }\nif grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v \"favicon\" | head -n 5 | grep -q .; then\n  echo \"A2: 页面异常/资源缺失:\"\n  grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v favicon | head -n 5\n  exit 1\nfi\necho \"A2_SMOKE_OK\""
+      },
+      "maxApplications": 1
+    }
+  ]
+}

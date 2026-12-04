@@ -1,0 +1,39 @@
+# 编排记录 · first-game-artillery
+
+> 本文件由编排 driver 只追加迭代终态记录，人工不手改 driver 维护的记录节。
+> 本节为运营者会话开轮记录（起草面，2026-12-03 运营者裁决保留的「编排记录起草」职责）。
+
+## 开轮记录（2026-12-04，运营者会话起草）
+
+### 运营者开轮指令（原文）
+
+> 给你 10 个小时，全编排省略 review 迭代，用 ACAE 做一个高完成度网页版 Artillery Game
+
+### 起跑配置（运营者裁决面）
+
+| 项 | 裁决 | 依据 |
+| --- | --- | --- |
+| 编排形态 | `acae orchestrate`（kernel 编排 driver，Temporal workflow） | 「全编排」= 编排 driver 承载的完整管线：worktree/branch 准备 → 系列 → 断言 → 代收 → 记账 |
+| review 迭代 | 省略：计划工件不配置 `--ab-review-command` | driver 原生跳过审查步（`needsAbReview = abReview === null && abReviewCommand != null`，src/workflows/orchestration.ts） |
+| 轮结构 | 单开发轮 `first-game-artillery-i1`（种子契约形态，Builder 起草详细 contract v1） | 空仓库、单一产品目标；运营者会话按开轮纪律不做切片/判据规划性干涉，目标域以运营者指令原文为源 |
+| 墙钟 | 编排 `budget.totalWallClockMs = 36000000`（10h），`stopStartThresholdMs = 3600000`；轮 `roundTimeoutMs = 32400000`（9h，留 1h 终态余量） | 运营者 10 小时授权 |
+| 系列预算 | `maxRounds 8 / maxRetries 2 / maxSessionFailures 3`（种子默认） | auto-iter 实证默认 |
+| 引擎 | provider 缺省 = claude（`--dangerously-skip-permissions` 模板） | orch-8 同配置本机无人值守实证 |
+| Runner 产物 | artifact pin 缺省开启（快照 `~/.claude/skills/autonomous-iteration`，Runner 0.19.0） | kernel 缺省 fail-closed 固定面 |
+| freeze 断言 | A1 结构+语法（index.html + `<canvas>` + 全 .js `node --check`）；A2 浏览器冒烟（chrome-headless-shell + http.server，canvas 命中 + 无 Uncaught/资源缺失）；A3 树干净 | 三条均在本机以正/阴性 fixture 实证（A2 阴性：故意 throw 页面 exit 1） |
+| 预案 | playbook `ag-browser-smoke-rerun`：A2 失败形状复跑一次（`maxApplications 1`） | headless 偶发抖动单次复跑；确定性缺陷复跑复现后照常止损 |
+| runs-dir | `~/.local/state/first-game-artillery-runs`（新建） | 与既有系列隔离 |
+| iterations-dir | 缺省（`<worktree>-iterations`） | 文档缺省形态 |
+
+### 前置核验（起跑前，运营者会话执行）
+
+- Temporal server 存活（127.0.0.1:7233，launchd `com.acae.temporal-dev`）；worker-keeper standby（launchd `com.acae.worker-keeper`，起跑后按实例拉起 worker）。
+- 宿主 Runner 安装在位：`~/.claude/skills/autonomous-iteration`，VERSION 0.19.0。
+- 通知凭据在位：`~/.config/acae/env`（编排级 flush 走单一批量分级出口）。
+- 编排 worktree `first-game-worktrees/next-release`（分支 `first-game-release-0.1.0`）树干净；主仓 `first-game`（main）无冲突占坑。
+- `claude` CLI 2.1.332 在 PATH；本机 orch-8 系列以同 provider/模板跑通（SESSION provider=claude）。
+- 断言依赖实证：chrome-headless-shell 145.0.7632.6（Playwright 缓存）+ python3 http.server + node v26.13.1。
+
+### 交付目标摘要
+
+网页版 Artillery Game（回合制火炮对轰）：零构建零依赖、`index.html` 即开即玩、抛物线弹道 + 风力 + 可破坏地形、内置 AI 对手、完整游戏循环（开始→对局→胜负→重开）、HUD/音效/手感打磨到位。判据面见计划工件 `first-game-artillery-plan.json` 轮 AC（Builder 起草 v1 时逐字并入，只增不减）。
