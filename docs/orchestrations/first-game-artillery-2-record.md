@@ -106,3 +106,12 @@
 - freeze assertion[14]：verdict=passed exit=0（期望 0）command="node scripts/diag_behavior_anchors.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/14.json
 - freeze assertion[15]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"SYNTAX_ALL_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/15.json
 - squash 代收：8567fe39d8d64db13203710b4f6b854fa64346c5（branch=first-game-artillery-2-i2）
+### 预算结算 succeeded （2026-12-04T18:46:30.774Z）
+
+- 编排实例：first-game-artillery-2 budget-settlement succeeded 42a0cbf2be805371e3c533d5375a9707d643d80402413b250439bc2d2ba75722
+- 预算：totalWallClockMs=28800000ms，stopStartThresholdMs=3600000ms
+- 锚 startedAt：2026-12-04T15:58:14.768Z
+- 预算线（startedAt + totalWallClockMs）：2026-12-04T23:58:14.768Z
+- 终态时间戳：2026-12-04T18:46:30.764Z
+- 超线：-18704004ms（终态时间戳 − 预算线；正值即穿越预算线）
+
