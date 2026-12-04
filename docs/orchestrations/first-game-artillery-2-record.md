@@ -27,3 +27,13 @@
 
 - 编排 worktree 树干净（`00e199f` 后）；worker 存活服务专用队列；Temporal 7233 存活；keeper standby→可拉起。
 - 第一编排交付（95fb530）在分支 HEAD，为规划轮审读对象。
+### 产物固定 （2026-12-04T15:58:14.736Z）
+
+- 产物：autonomous-iteration（宿主 Runner skill，编排执行产物）
+- 已批准位置：/Users/midan/.agents/skills/autonomous-iteration
+- 已批准寻址：/Users/midan/.claude/skills/autonomous-iteration/scripts/real_relay.py
+- 快照位置：/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/artifact（编排实例目录内，开发树之外）
+- 摘要 sha256：0ca9cf88cae6e3d418d2120946715cd40d6b1fa21cf00e35cd49c57c1d32917b
+- 协议版本：0.19.0
+- 编排实例：first-game-artillery-2 5ae8e800a4e530225090e270d6797c25bf4ccf7be08277f65b98b0bee8a2815b
+
