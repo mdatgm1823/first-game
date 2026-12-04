@@ -82,3 +82,27 @@
 - freeze assertion[11]：verdict=passed exit=0（期望 0）command="node scripts/diag_ai_stats.js 12" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i1/attempt-1/11.json
 - freeze assertion[12]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"SYNTAX_ALL_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i1/attempt-1/12.json
 - squash 代收：5759a312755880068f2ce319292a703434d2cde2（branch=first-game-artillery-2-i1）
+### 迭代 first-game-artillery-2-i2 attempt-1 （2026-12-04T18:46:30.635Z）
+
+- seriesName：first-game-artillery-2-i2
+- branch：first-game-artillery-2-i2
+- iteration worktree：/Users/midan/GitHub/first-game-worktrees/next-release-iterations/first-game-artillery-2-i2
+- series 终态：succeeded
+- ab-review：（本切片未启用 ab-review 命令）
+- freeze assertion[0]：verdict=passed exit=0（期望 0）command="sh scripts/smoke_file.sh" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/0.json
+- freeze assertion[1]：verdict=passed exit=0（期望 0）command="sh scripts/smoke_http.sh" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/1.json
+- freeze assertion[2]：verdict=passed exit=0（期望 0）command="sh scripts/smoke_demo.sh 900000" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/2.json
+- freeze assertion[3]：verdict=passed exit=0（期望 0）command="node scripts/diag_viewport.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/3.json
+- freeze assertion[4]：verdict=passed exit=0（期望 0）command="node scripts/diag_settings.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/4.json
+- freeze assertion[5]：verdict=passed exit=0（期望 0）command="node scripts/diag_pause.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/5.json
+- freeze assertion[6]：verdict=passed exit=0（期望 0）command="node scripts/diag_juice.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/6.json
+- freeze assertion[7]：verdict=passed exit=0（期望 0）command="node scripts/diag_audio_layers.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/7.json
+- freeze assertion[8]：verdict=passed exit=0（期望 0）command="node scripts/diag_two_player.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/8.json
+- freeze assertion[9]：verdict=passed exit=0（期望 0）command="node scripts/diag_difficulty.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/9.json
+- freeze assertion[10]：verdict=passed exit=0（期望 0）command="node scripts/diag_terrain_themes.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/10.json
+- freeze assertion[11]：verdict=passed exit=0（期望 0）command="node scripts/diag_weapons_pool.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/11.json
+- freeze assertion[12]：verdict=passed exit=0（期望 0）command="node scripts/diag_balance.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/12.json
+- freeze assertion[13]：verdict=passed exit=0（期望 0）command="node scripts/diag_fire_guard.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/13.json
+- freeze assertion[14]：verdict=passed exit=0（期望 0）command="node scripts/diag_behavior_anchors.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/14.json
+- freeze assertion[15]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"SYNTAX_ALL_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-2/assertions/first-game-artillery-2-i2/attempt-1/15.json
+- squash 代收：8567fe39d8d64db13203710b4f6b854fa64346c5（branch=first-game-artillery-2-i2）
