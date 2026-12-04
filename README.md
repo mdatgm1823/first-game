@@ -43,6 +43,7 @@ sh scripts/smoke_file.sh      # file:// 直开冒烟（canvas 挂载 + 零异常
 sh scripts/smoke_demo.sh      # demo 模式完整循环冒烟（多局、双方胜负、零异常）
 node scripts/diag_ai_stats.js 12   # 离线 AI 对战统计（双方胜负分布 / 命中率）
 node scripts/diag_fire_guard.js    # 发射弹药防线与 AI 弹种同步的机械锚
+node scripts/diag_behavior_anchors.js  # AC 行为防回退锚：风力→弹道 / 命中→地形挖掘 / 拖拽→发射参数
 ```
 
 ## 代码结构
