@@ -67,3 +67,21 @@
 - 终态时间戳：2026-12-04T15:36:49.302Z
 - 超线：-32077148ms（终态时间戳 − 预算线；正值即穿越预算线）
 
+
+## 开轮复盘（运营者会话补记，2026-12-04 23:40）
+
+### 途中事故：任务队列错配（已修复，零损失）
+
+首次 `orchestrate start`（22:27 前后）落在缺省队列 `acae-kernel`，而 keeper 管理的 worker 服务上一轮编排遗留的专用队列 `acae-orch-8-orch`——workflow 在 Temporal 里 RUNNING 但永被领取（state 不落盘、keeper standby，30 分钟静默）。处置：按 orch-6 起的专用队列惯例，改 keeper `ENV['ACAE_TASK_QUEUE']='first-game-artillery-orch'` → `restart` → 僵尸 workflow 经 `temporal workflow delete --yes` 清除（不删会被后续系列临时 worker 领走并竞争）→ 同队列重投（22:31 领取）。教训已沉淀：专用队列三件套（keeper 行 / worker / CLI env）必须同值，系列侧 `--env '{"ACAE_TASK_QUEUE": ""}'` 置空隔离。
+
+### 运行摘要
+
+- 系列 3 轮对抗收敛（6 会话，约 65 分钟）：R1 Builder 交付主体（`6e5222e`）→ R1 Challenger 挑战（C1 P1 弹药防线缺陷 + C2 P2 contracts exclude 冲突留档）→ R2 修复（`8a11078`）→ R2 Challenger pass（三条 P2 防回退锚缺口）→ R3 加固（`8bd4b2a`）→ R3 Challenger pass → 收敛。
+- 冻结断言 3/3 passed（A1 结构语法 / A2 真浏览器冒烟 / A3 树干净），playbook 未触发；squash 代收 `95fb530`，记账 `470d491`，预算结算 `7f2c02b`。
+- 终态距预算线余量约 8.9 小时（墙钟预算 10h）。
+
+### 终态人工必审呈报
+
+1. **C2（P2，协议授权的编排形态既知冲突）**：AC5「contracts/<系列名>/ 工件入库」子句与 Relay 对外部目标仓库写入 `.git/info/exclude`（`first-game/.git/info/exclude` 第 8 行 `/contracts/first-game-artillery-i1/`）机械冲突——`git add` 不带 `-f` 被拒。Builder 未以 `-f` 绕过（协议 §7.17 防线），三工件（seed/v1/history）以「文件在场 + 逐版本 sha 对账」审计，路径 `next-release-iterations/first-game-artillery-i1/contracts/first-game-artillery-i1/`。后续若需工件真正入库，应调整 Relay 的 exclude 写入面或改用仓库内镜像路径，属 Runner/kernel 侧改造，非本编排可裁决。
+2. **ab-review 按运营者指令省略**：本轮管线无审查步；对抗质量由系列内 Challenger 承载（实测有效：抓出 1 个 P1 行为缺陷与 3 个锚定缺口）。
+3. **运营者独立复核**：代收树上 A2 冒烟复跑 exit 0（`独立冒烟 OK`）；菜单与 AI 演示对局截图目检通过（HUD/弹坑/风力/弹种/音效提示齐备）。
