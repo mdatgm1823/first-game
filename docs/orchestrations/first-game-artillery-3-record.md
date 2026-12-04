@@ -33,3 +33,14 @@
 - 协议版本：0.19.0
 - 编排实例：first-game-artillery-3 8cd4cf26749adef870ca409224044e1bad3d47a5571345221abe243a11061e98
 
+### 迭代 first-game-artillery-3-p1 attempt-1 （2026-12-04T23:50:44.975Z）
+
+- seriesName：first-game-artillery-3-p1
+- branch：first-game-artillery-3-p1
+- iteration worktree：/Users/midan/GitHub/first-game-worktrees/next-release-iterations/first-game-artillery-3-p1
+- series 终态：succeeded
+- ab-review：（本切片未启用 ab-review 命令）
+- freeze assertion[0]：verdict=passed exit=0（期望 0）command="test -f docs/orchestrations/first-game-artillery-3-slices.json\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-3-slices.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==4, \"rounds!=4\"\nids=[]\nfor x in r:\n    assert x.get(\"kind\") in (None,\"development\"), \"kind\"\n    assert \"expansion\" not in x, \"expansion on dev round\"\n    for k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n        assert k in x, \"missing \"+k\n    assert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\n    ids.append(x[\"id\"])\nassert ids==[\"first-game-artillery-3-i1\",\"first-game-artillery-3-i2\",\"first-game-artillery-3-i3\",\"first-game-artillery-3-i4\"], \"ids\"\nprint(\"SLICES_OK\")'" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-3/assertions/first-game-artillery-3-p1/attempt-1/0.json
+- freeze assertion[1]：verdict=passed exit=0（期望 0）command="git ls-files --error-unmatch docs/orchestrations/first-game-artillery-3-slices.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-3/assertions/first-game-artillery-3-p1/attempt-1/1.json
+- squash 代收：f86c930c33cfd4d17d9981f2fbbed727abd064b2（branch=first-game-artillery-3-p1）
+- 工件展开：4 轮（源=docs/orchestrations/first-game-artillery-3-slices.json，artifact sha256=19f09205434703c13294b841689b7864c177f8d7a619f05b84d401b0b322da23）
