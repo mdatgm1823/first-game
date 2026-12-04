@@ -1,0 +1,71 @@
+{
+  "planVersion": 1,
+  "objective": "想象力驱动的全面演进（运营者指令 2026-12-05 02:50：「充分发挥想象力，不仅是功能上，各个方面都可以突破；现有 UI/UX 过于保守，不够惊艳」）。规划轮起草恰 4 个开发轮的切片工件，把视觉/体验跃升立为头号支柱，功能、美术、音频、呈现、玩法机制、内容、工程面全面突破；墙钟预算 5 小时，多声明的轮次由预算 stop-start 机制自动裁剪（时间不足的轮不开跑，已代收交付原样保留）。",
+  "constraints": [
+    "零构建零依赖交付不变：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载外部资源文件），运行时不联网；美术与声音程序化生成（Canvas + WebAudio）；入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。视觉跃升同样在此边界内实现——限制的是依赖，不是想象力。",
+    "断言环境事实：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟用本机 chrome-headless-shell（$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell）+ python3 http.server 本地回环随机端口；headless 虚拟时间下 rAF 只走 1 帧——产品主循环必须保持固定步长时钟驱动逻辑（现实现如此，禁止回退 rAF 驱动逻辑）；demo 机械观测面保持 index.html?demo=1 + 控制台 [demo] 前缀逐局输出约定。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部改动已提交。",
+    "contracts 工件子句注意：Relay 对外部仓库写 .git/info/exclude 使 contracts/ 目录不可入库——任何 AC/constraints 不得声明「contracts 工件入库」，以「工件文件在场」为准。",
+    "合成 contract 可能携带 kernel 仓库样板条款（packages/kernel/、pnpm test、host-isolation）：编排器自身仓库的固定注入，与本仓库无关，忽略之。",
+    "自校验工具：kernel CLI = node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）；扩展面由 orchestrate start 与展开步的 validateOrchestrationPlan 校验，起草侧可用 node（v26 支持 .ts 直接 import）自行预验。",
+    "回归底线（防「惊艳」砸盘）：每轮交付不得破坏既有机械锚——scripts/ 下全部既有 diag_* 与 smoke_* 断言命令必须继续 exit 0（各轮 assertions 须包含对它们的复跑）；AI 对战、双人热座、五弹种、道具、暂停/设置等既有功能不得降级或移除。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-3-p1",
+      "seriesName": "first-game-artillery-3-p1",
+      "branch": "first-game-artillery-3-p1",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-3-slices.json",
+        "expectedRoundCount": 4,
+        "maxRoundBudget": 8
+      },
+      "goal": "想象力驱动的演进规划（规划轮）。运营者点名两条硬输入：①「充分发挥想象力，不仅是功能上，各个方面都可以突破」；②「现有 UI/UX 过于保守，不够惊艳——视觉/体验跃升必须当一等目标」。任务：实玩与审读当前交付（双人热座、AI 难度三档、五弹种+道具、地形主题、设置/暂停/视口、命中反馈与音效分层、demo 模式），以「令人一眼记住」为标尺大胆起草**恰 4 个开发轮**的切片工件，写入 docs/orchestrations/first-game-artillery-3-slices.json（迭代 worktree 根相对）并 git commit。硬性机械判据（展开步逐一校验，任一不满足即编排止损）：planVersion=1；rounds 恰 4；每轮必含 id/seriesName/branch/goal/scope/constraints/acceptanceCriteria/budget 且 budget.maxRounds ≤ 8；kind 非 planning；无顶层 recordPath/playbooks；轮 id 恰为 first-game-artillery-3-i1 / -3-i2 / -3-i3 / -3-i4（seriesName=branch=id）。轮的主题划分完全归你判断——以下仅为可推翻的非约束性灵感：视觉与体验重塑（确立明确美术方向与设计语言：色彩系统/排版/动态背景与氛围层/转场与镜头语言/动效曲线，追求惊艳而非保守美化）、玩法机制突破（新机制或新模式：地形改造/特殊弹 physically-interesting/模式创新）、音频身份与自适应氛围（主题动机、随战况混音）、内容与最终收口（挑战/成就/统计、全量打磨与平衡）。每轮 AC 须可对抗锚定（GIVEN/WHEN/THEN），assertions 零依赖可跑（沿用仓库 scripts/ 已实证形状，且每轮必须复跑既有 diag_*/smoke_* 全家作回归底线——见顶层约束）。轮序建议把视觉重塑排最前（运营者最痛点优先），但排位归你。起草后用顶层约束给出的 CLI 自预验（plan validate + node import validateOrchestrationPlan），不过不交付。",
+      "scope": [
+        "范围内：全面想象力盘点（功能/美术/音频/呈现/机制/内容/工程）、恰 4 个开发轮切片起草与自证、工件落盘提交。",
+        "范围外：直接实现（归展开轮）、改 Runner/kernel、联网与外部资源、破坏既有功能与机械锚。",
+        "裁决面：Challenger 对切片对抗（含「是否足够大胆、是否把视觉跃升当一等目标」的质询）；内容判断在会话侧。"
+      ],
+      "constraints": [
+        "轮数恰为 4、id 恰为 first-game-artillery-3-i1 / -3-i2 / -3-i3 / -3-i4：展开机械判据强制，偏离即编排止损。",
+        "每轮 assertions 必须包含对仓库既有 scripts/diag_* 与 smoke_* 的复跑（回归底线），新增行为另加锚。",
+        "AC 不写「contracts 入库」类子句（exclude 防线冲突）。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 切片工件 docs/orchestrations/first-game-artillery-3-slices.json WHEN 基础与扩展双面校验 THEN 全过且 rounds 恰 4、id 恰为声明值",
+        "GIVEN 每个开发轮 WHEN 审读 THEN AC 可对抗锚定、assertions 含既有全家复跑 + 新增行为锚、轮主题覆盖「视觉跃升一等目标」与至少两个非功能维度",
+        "GIVEN 当前交付 WHEN 盘点 THEN 差距与机会清单有据，四轮划分互相衔接（iN 交付是 iN+1 的基线）",
+        "GIVEN 系列终态 WHEN 核对 THEN 切片工件已 commit、树干净、与既有工件不冲突"
+      ],
+      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        {
+          "command": "test -f docs/orchestrations/first-game-artillery-3-slices.json\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-3-slices.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==4, \"rounds!=4\"\nids=[]\nfor x in r:\n    assert x.get(\"kind\") in (None,\"development\"), \"kind\"\n    assert \"expansion\" not in x, \"expansion on dev round\"\n    for k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n        assert k in x, \"missing \"+k\n    assert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\n    ids.append(x[\"id\"])\nassert ids==[\"first-game-artillery-3-i1\",\"first-game-artillery-3-i2\",\"first-game-artillery-3-i3\",\"first-game-artillery-3-i4\"], \"ids\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-3-slices.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-3-record.md",
+  "budget": { "totalWallClockMs": 18000000, "stopStartThresholdMs": 3600000 },
+  "playbooks": [
+    {
+      "id": "ag-browser-smoke-rerun",
+      "scope": "assertion-failed",
+      "match": { "commandIncludes": ["chrome-headless-shell"] },
+      "action": {
+        "kind": "rerun-assertion",
+        "expectExit": 0,
+        "command": "test -f index.html\nBIN=\"$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell\"\ntest -x \"$BIN\"\nPORT=$(python3 -I -c 'import socket;s=socket.socket();s.bind((\"127.0.0.1\",0));print(s.getsockname()[1]);s.close()')\nDOM=/tmp/ag-artillery-dom.$$.html\nCON=/tmp/ag-artillery-console.$$.log\npython3 -m http.server \"$PORT\" --bind 127.0.0.1 >/dev/null 2>&1 &\nSRV=$!\ntrap 'kill $SRV 2>/dev/null' EXIT\ni=0\nwhile [ \"$i\" -lt 50 ]; do\n  if curl -s -o /dev/null \"http://127.0.0.1:$PORT/index.html\"; then break; fi\n  i=$((i+1))\n  sleep 0.2\ndone\n\"$BIN\" --headless --disable-gpu --window-size=1280,800 --virtual-time-budget=8000 --dump-dom --enable-logging=stderr --v=0 \"http://127.0.0.1:$PORT/index.html\" > \"$DOM\" 2> \"$CON\"\ngrep -qi \"<canvas\" \"$DOM\" || { echo \"A2: DOM 中无 canvas\"; exit 1; }\nif grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v \"favicon\" | head -n 5 | grep -q .; then\n  echo \"A2: 页面异常/资源缺失:\"\n  grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v favicon | head -n 5\n  exit 1\nfi\necho \"A2_SMOKE_OK\""
+      },
+      "maxApplications": 1
+    }
+  ]
+}
