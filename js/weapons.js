@@ -222,13 +222,18 @@ AG.Entities = (function () {
     }
   }
 
-  function makeFloatText(x, y, text, color) {
+  function makeFloatText(x, y, text, color, opts) {
+    var o = opts && typeof opts === 'object' ? opts : {};
     return {
       kind: 'text',
       x: x, y: y,
       vx: 0, vy: -46,
-      life: 1.0, maxLife: 1.0,
+      life: o.life || 1.0, maxLife: o.life || 1.0,
       text: text, color: color || '#ffd27d',
+      /* 命中等级分层：tier（graze/near/direct/kill）与字号（view 按 textSize 绘制），
+       * 缺省无 tier/20px = 历史样式（普通系统飘字不加注）。 */
+      tier: o.tier || null,
+      textSize: o.textSize || 20,
       dead: false
     };
   }

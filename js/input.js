@@ -1,6 +1,32 @@
 /* 炮火阵地 · 输入层：键盘（持续键 + 热键）与指针（按钮点击 + 拖拽瞄准）。
- * 只把意图上报给 game（AG.Game.handle*），不直接改游戏内部状态。 */
+ * 只把意图上报给 game（AG.Game.handle*），不直接改游戏内部状态。
+ * 指针坐标换算经 gameCoordsFromRect 纯函数（letterbox 感知）——
+ * 按钮命中与拖拽瞄准共用同一换算，任意视口比例下落点与所见内容一致。 */
 AG.Input = (function () {
+  /* —— letterbox 感知指针换算（纯函数，公开面：机械锚与指针路径共用） ——
+   * 画布以 CSS object-fit: contain 绘制：内容按 1280:800 比例最大化并居中于
+   * 元素矩形内，两侧/上下留 letterbox。按该语义计算内容实际绘制子矩形
+   * contentRect，再把客户端坐标线性映射到游戏坐标；落在 letterbox 区的
+   * 坐标钳制到内容边缘（游戏 x∈[0,1280] / y∈[0,800]）。
+   * 16:10 视口（内容铺满元素）映射恒等，行为与历史一致。 */
+  function gameCoordsFromRect(rect, clientX, clientY) {
+    var VW = AG.View.W, VH = AG.View.H;
+    var rw = (rect && rect.width) || VW;
+    var rh = (rect && rect.height) || VH;
+    var left = (rect && rect.left) || 0;
+    var top = (rect && rect.top) || 0;
+    /* contain：min 缩放比，内容子矩形居中 */
+    var scale = Math.min(rw / VW, rh / VH);
+    var cw = VW * scale;
+    var ch = VH * scale;
+    var ox = left + (rw - cw) / 2;
+    var oy = top + (rh - ch) / 2;
+    /* 线性映射 + letterbox 钳制到内容边缘 */
+    var gx = AG.Util.clamp((clientX - ox) / scale, 0, VW);
+    var gy = AG.Util.clamp((clientY - oy) / scale, 0, VH);
+    return { x: gx, y: gy };
+  }
+
   function init(game, canvas) {
     var view = AG.View;
     var held = { left: false, right: false, up: false, down: false };
@@ -30,9 +56,25 @@ AG.Input = (function () {
         if (game.state === 'play') game.toggleHelp();
         return;
       }
+      /* 暂停键：对局中 P 或 Esc 进入暂停；暂停态再按恢复。
+       * Esc 优先级：帮助在位先关帮助；设置面板在位先关面板（与帮助叠加态
+       * 惯例同型——面板优先、下层语义不动作）；对局态切暂停；其余回主菜单。
+       * P 在任一面板在位时忽略（避免暂停态叠加设置面板时 P 恢复对局
+       * 却把面板状态残留进对局态）。 */
+      if (k === 'p' || k === 'P') {
+        if (game.state === 'play' && !game.help && !game.settingsOpen) game.togglePause();
+        return;
+      }
       if (k === 'Escape') {
-        if (game.help) game.toggleHelp();
-        else game.toMenu();
+        if (game.help) {
+          game.toggleHelp();
+        } else if (game.settingsOpen) {
+          game.buttonClick('back'); /* 面板在位先关面板（与按钮面同一行为面） */
+        } else if (game.state === 'play') {
+          game.togglePause();
+        } else {
+          game.toMenu();
+        }
         return;
       }
       if (game.state === 'menu') {
@@ -44,6 +86,7 @@ AG.Input = (function () {
         return;
       }
       if (game.state === 'play') {
+        if (game.paused) return; /* 暂停态吞掉全部游戏键（面板按钮接管动作） */
         if (k === ' ') { game.firePressed(); return; }
         if (k === 'Enter') { game.firePressed(); return; }
         if (k === 'r' || k === 'R') { game.startGame(game.mode); return; }
@@ -77,18 +120,15 @@ AG.Input = (function () {
       if (step !== 0) game.adjustPower(step * 42 * dt * rate);
     };
 
-    /* —— 指针 —— */
+    /* —— 指针（换算共用 gameCoordsFromRect：按钮命中与拖拽瞄准同一落点面） —— */
     function toGameCoords(ev) {
       var rect = canvas.getBoundingClientRect();
-      return {
-        x: (ev.clientX - rect.left) / rect.width * view.W,
-        y: (ev.clientY - rect.top) / rect.height * view.H
-      };
+      return gameCoordsFromRect(rect, ev.clientX, ev.clientY);
     }
 
     /* 人类行动方在场（pve 的 P1 回合 / 双人局的当前操作者回合）才可拖拽瞄准 */
     function humanCanAim() {
-      return game.state === 'play' && game.phase === 'aim'
+      return game.state === 'play' && game.phase === 'aim' && !game.paused
         && typeof game.activeActor === 'function'
         && game.activeActor() !== null;
     }
@@ -134,5 +174,8 @@ AG.Input = (function () {
     canvas.addEventListener('dblclick', function (e) { e.preventDefault(); });
   }
 
-  return { init: init };
+  return {
+    init: init,
+    gameCoordsFromRect: gameCoordsFromRect
+  };
 })();

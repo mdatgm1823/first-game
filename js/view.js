@@ -15,11 +15,12 @@ AG.View = (function () {
 
   function menuButtons(game) {
     return [
-      { id: 'diff', x: W / 2 - 150, y: 330, w: 300, h: 44, label: 'AI 难度：' + difficultyLabel(game) + ' ▸' },
-      { id: 'start', x: W / 2 - 150, y: 400, w: 300, h: 56, label: '开始游戏（对抗 AI）' },
-      { id: 'two', x: W / 2 - 150, y: 472, w: 300, h: 56, label: '双人热座（P1/P2 轮流）' },
-      { id: 'demo', x: W / 2 - 150, y: 544, w: 300, h: 56, label: '观看 AI 演示' },
-      { id: 'help', x: W / 2 - 150, y: 616, w: 300, h: 56, label: '操作说明' }
+      { id: 'diff', x: W / 2 - 150, y: 322, w: 300, h: 44, label: 'AI 难度：' + difficultyLabel(game) + ' ▸' },
+      { id: 'start', x: W / 2 - 150, y: 382, w: 300, h: 52, label: '开始游戏（对抗 AI）' },
+      { id: 'two', x: W / 2 - 150, y: 442, w: 300, h: 52, label: '双人热座（P1/P2 轮流）' },
+      { id: 'demo', x: W / 2 - 150, y: 502, w: 300, h: 52, label: '观看 AI 演示' },
+      { id: 'settings', x: W / 2 - 150, y: 562, w: 300, h: 52, label: '设 置' },
+      { id: 'help', x: W / 2 - 150, y: 622, w: 300, h: 52, label: '操作说明' }
     ];
   }
   function overButtons() {
@@ -34,9 +35,46 @@ AG.View = (function () {
       { id: 'helpbtn', x: W - 104, y: 12, w: 40, h: 40, label: '?' }
     ];
   }
+  /* 设置面板（主菜单与暂停态共用同一行为面）：音量/静音/难度/地形偏好/音乐 */
+  function themePrefLabel(game) {
+    var pref = game.settingsView ? game.settingsView.theme : 'random';
+    if (pref === 'random') return '随机';
+    var list = AG.Terrain.THEMES;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === pref) return list[i].name;
+    }
+    return '随机';
+  }
+  function settingsButtons(game) {
+    var vol = (typeof AG.Audio !== 'undefined' && AG.Audio.volume) ? AG.Audio.volume() : 0.5;
+    return [
+      { id: 'vol', x: W / 2 - 170, y: 268, w: 340, h: 52, label: '音量：' + Math.round(vol * 100) + '% ▸' },
+      { id: 'mute', x: W / 2 - 170, y: 330, w: 340, h: 52, label: '静音：' + (game.muted ? '开' : '关') + ' ▸' },
+      { id: 'diff', x: W / 2 - 170, y: 392, w: 340, h: 52, label: 'AI 难度：' + difficultyLabel(game) + ' ▸' },
+      { id: 'theme', x: W / 2 - 170, y: 454, w: 340, h: 52, label: '地形偏好：' + themePrefLabel(game) + ' ▸' },
+      { id: 'music', x: W / 2 - 170, y: 516, w: 340, h: 52,
+        label: '音乐：' + ((typeof AG.Audio !== 'undefined' && AG.Audio.musicEnabled && AG.Audio.musicEnabled()) ? '开' : '关') + ' ▸' },
+      { id: 'back', x: W / 2 - 170, y: 590, w: 340, h: 52, label: '返回' }
+    ];
+  }
+  /* 暂停面板四动作：继续 / 重开 / 回主菜单 / 设置入口 */
+  function pauseButtons(game) {
+    return [
+      { id: 'resume', x: W / 2 - 150, y: 330, w: 300, h: 52, label: '继 续' },
+      { id: 'restart', x: W / 2 - 150, y: 400, w: 300, h: 52, label: '重开一局' },
+      { id: 'pausemenu', x: W / 2 - 150, y: 470, w: 300, h: 52, label: '回主菜单' },
+      { id: 'pausesettings', x: W / 2 - 150, y: 540, w: 300, h: 52, label: '设 置' }
+    ];
+  }
   function buttons(game) {
-    if (game.state === 'menu') return menuButtons(game);
+    if (game.state === 'menu') {
+      return game.settingsOpen ? settingsButtons(game) : menuButtons(game);
+    }
     if (game.state === 'gameover') return overButtons().concat(hudButtons(game));
+    /* play 态：暂停面板 / 暂停中的设置面板 / 常规 HUD */
+    if (game.paused) {
+      return game.settingsOpen ? settingsButtons(game) : pauseButtons(game);
+    }
     return hudButtons(game);
   }
   function buttonAt(game, mx, my) {
@@ -342,7 +380,8 @@ AG.View = (function () {
         ctx.stroke();
       } else if (e.kind === 'text') {
         ctx.globalAlpha = Math.min(1, lt * 1.6);
-        ctx.font = '700 20px ' + FONT;
+        /* 飘字字号随命中等级分层（e.textSize 由反馈层写入，缺省 20=历史样式） */
+        ctx.font = '700 ' + (e.textSize || 20) + 'px ' + FONT;
         ctx.textAlign = 'center';
         ctx.fillStyle = e.color;
         ctx.strokeStyle = 'rgba(0,0,0,0.7)';
@@ -435,7 +474,7 @@ AG.View = (function () {
     ctx.textAlign = 'right';
     ctx.font = '500 13px ' + FONT;
     ctx.fillStyle = '#8a94a8';
-    ctx.fillText('← → 角度 · ↑ ↓ 力度 · 空格/拖拽 发射 · Q/E 道具 · M 静音 · H 帮助 · R 重开', W - 116, H - 26);
+    ctx.fillText('← → 角度 · ↑ ↓ 力度 · 空格/拖拽 发射 · Q/E 道具 · M 静音 · H 帮助 · R 重开 · P 暂停', W - 116, H - 26);
 
     ctx.restore();
   }
@@ -545,14 +584,15 @@ AG.View = (function () {
       ['Q / E', '使用道具：修复包 / 护盾（消耗本回合）'],
       ['空格 或 回车', '发射'],
       ['鼠标拖拽', '从炮台拖出方向与力度，松开发射'],
+      ['P 或 Esc', '暂停 / 继续（对局中；面板在位先关面板）'],
       ['M', '静音 / 取消静音'],
       ['H', '打开 / 关闭本说明'],
       ['R', '重开一局'],
-      ['Esc', '回到主菜单']
+      ['Esc（菜单/胜负）', '回到主菜单']
     ];
     ctx.font = '500 17px ' + FONT;
     for (var i = 0; i < rows.length; i++) {
-      var y = 200 + i * 32;
+      var y = 196 + i * 30;
       ctx.textAlign = 'right';
       ctx.fillStyle = '#8fd0ff';
       ctx.fillText(rows[i][0], W / 2 - 30, y);
@@ -563,11 +603,11 @@ AG.View = (function () {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#8a94a8';
     ctx.font = '500 15px ' + FONT;
-    ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 560);
+    ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 548);
     ctx.fillStyle = '#ffd27d';
-    ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 596);
-    ctx.fillText('AI 难度（新兵/老兵/精英）在主菜单选择，仅作用于玩家局 AI 回合。', W / 2, 622);
-    ctx.fillText('按 H 或点击任意处关闭', W / 2, 656);
+    ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 580);
+    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。', W / 2, 606);
+    ctx.fillText('按 H 或点击任意处关闭', W / 2, 640);
     ctx.restore();
   }
 
@@ -599,15 +639,68 @@ AG.View = (function () {
     ctx.fillStyle = '#9fb2d0';
     ctx.fillText('ARTILLERY DUEL · 重力 · 风力 · 弹坑 · 智能敌手', W / 2, 268 + bob);
 
-    /* 按钮 */
+    /* 按钮（设置面板打开时改画设置面板） */
     var hot = game.mouse.overButton;
-    var list = menuButtons(game);
-    for (var i = 0; i < list.length; i++) {
-      drawButton(ctx, list[i], hot);
+    if (game.settingsOpen) {
+      drawSettingsPanel(ctx, game);
+    } else {
+      var list = menuButtons(game);
+      for (var i = 0; i < list.length; i++) {
+        drawButton(ctx, list[i], hot);
+      }
     }
     ctx.font = '500 14px ' + FONT;
     ctx.fillStyle = '#76839b';
     ctx.fillText('纯本地运行 · 零依赖 · 声音可按 M 静音 · 双人局可用 ?two=1 直达', W / 2, 700);
+    ctx.restore();
+  }
+
+  /* —— 设置面板（主菜单 / 暂停态共用绘制面；按钮面 settingsButtons 单一来源） —— */
+  function drawSettingsPanel(ctx, game) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 8, 14, 0.78)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd27d';
+    ctx.font = '700 32px ' + FONT;
+    ctx.textBaseline = 'top';
+    ctx.fillText('设 置', W / 2, 170);
+    ctx.font = '500 14px ' + FONT;
+    ctx.fillStyle = '#8a94a8';
+    ctx.fillText('调整立即生效并自动保存（本机浏览器存储）', W / 2, 216);
+    var hot = game.mouse.overButton;
+    var list = settingsButtons(game);
+    for (var i = 0; i < list.length; i++) {
+      drawButton(ctx, list[i], hot);
+    }
+    ctx.restore();
+  }
+
+  /* —— 暂停面板（对局冻结画面之上的遮罩 + 四动作按钮） —— */
+  function drawPausePanel(ctx, game) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 8, 14, 0.62)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd27d';
+    ctx.font = '900 54px ' + FONT;
+    ctx.textBaseline = 'alphabetic';
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.lineWidth = 7;
+    ctx.strokeText('已 暂 停', W / 2, 270);
+    ctx.fillText('已 暂 停', W / 2, 270);
+    ctx.font = '500 15px ' + FONT;
+    ctx.fillStyle = '#aebbd3';
+    ctx.fillText('P 或 Esc 继续 · 对局时间与计时器已全部冻结', W / 2, 300);
+    if (game.settingsOpen) {
+      drawSettingsPanel(ctx, game);
+    } else {
+      var hot = game.mouse.overButton;
+      var list = pauseButtons(game);
+      for (var i = 0; i < list.length; i++) {
+        drawButton(ctx, list[i], hot);
+      }
+    }
     ctx.restore();
   }
 
@@ -721,6 +814,7 @@ AG.View = (function () {
     } else {
       drawWorld(ctx, game);
       drawHud(ctx, game);
+      if (game.paused) drawPausePanel(ctx, game); /* 冻结画面之上暂停遮罩/面板 */
     }
     ctx.restore();
     /* 帮助浮层覆盖全部状态（含菜单与对局） */

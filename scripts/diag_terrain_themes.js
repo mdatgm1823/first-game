@@ -50,7 +50,7 @@ global.document = {
   }
 };
 
-['util.js', 'audio.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
+['util.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
   .forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 
 var failures = [];
@@ -216,7 +216,11 @@ function withSeed(seed, fn) {
     seen[th.id] = 1;
   }
   var ids = Object.keys(seen).length;
-  check('S1 randomTheme 60 次采样全部落在主题池且覆盖 ' + ids + '/3 主题', ids >= 2);
+  /* 判据 ids===3（全池覆盖）：结构性漏掉恰好一个主题的回归（如
+   * THEMES[Math.floor(Math.random()*(THEMES.length-1))] 的 off-by-one）在
+   * ids>=2 的松判据下全绿（锚一半/判据过松形态）；60 次采样下单主题漏采
+   * 概率 (2/3)^60 ≈ 2.4e-11，收紧无假红代价。 */
+  check('S1 randomTheme 60 次采样全部落在主题池且覆盖全池 ' + ids + '/3 主题', ids === 3);
 
   var themeSeen = false;
   for (var k = 0; k < 20; k++) {

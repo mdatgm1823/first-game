@@ -27,6 +27,9 @@ AG.Game = (function () {
     winner: null,
     help: false,
     muted: false,
+    paused: false,           // 暂停态：固定步长时钟路径整体短路（time/相位/计时器全停）
+    settingsOpen: false,     // 设置面板（主菜单 / 暂停态共用）
+    settingsView: { theme: 'random', music: true }, // 设置镜像（渲染面读，修改点同步）
     time: 0,
     shake: 0,
     banner: null,
@@ -41,7 +44,19 @@ AG.Game = (function () {
     overTimer: 0,
     demoRestartTimer: 0,
     moveBeepCooldown: 0,
-    _flightAcc: 0
+    _flightAcc: 0,
+    /* 命中反馈分层通道（全部挂在固定步长时钟上，见主循环 timeScale）：
+     * lastLevel：最近一次爆炸的命中等级（kill|direct|near|graze|none）
+     * hitStopLeft：顿帧剩余（真实时间递减，期间 timeScale=0）
+     * slowMoLeft / slowMoScale：击杀慢镜头窗口（期间 timeScale=slowMoScale）
+     * timeScale：当前生效的时间缩放（1=原速） */
+    juice: {
+      lastLevel: null,
+      hitStopLeft: 0,
+      slowMoLeft: 0,
+      slowMoScale: 0.3,
+      timeScale: 1
+    }
   };
 
   /* —— 初始化 —— */
@@ -77,6 +92,19 @@ AG.Game = (function () {
     return ['你', 'AI 敌军'];
   }
 
+  /* 地形偏好 → 本局主题：random（缺省）每局纯随机（行为与历史一致）；
+   * 固定偏好时用该主题开局。demo 局恒缺省草地（demo 行为面不变）。 */
+  function pickThemeForGame() {
+    var pref = game.settingsView && game.settingsView.theme ? game.settingsView.theme : 'random';
+    if (pref !== 'random') {
+      var list = AG.Terrain.THEMES;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === pref) return list[i];
+      }
+    }
+    return AG.Terrain.randomTheme();
+  }
+
   function startGame(modeArg) {
     var mode = normalizeMode(modeArg);
     game.demo = mode === 'demo';
@@ -85,6 +113,8 @@ AG.Game = (function () {
     game.round = 1;
     game.winner = null;
     game.help = false;
+    game.paused = false;       /* 重开即解除暂停 */
+    game.settingsOpen = false;
     game.projectiles = [];
     game.effects = [];
     game.preview = null;
@@ -95,10 +125,11 @@ AG.Game = (function () {
     game.demoRestartTimer = 0;
     game.stats = { shots: [0, 0], hits: [0, 0] };
     game.shake = 0;
+    resetJuice();
 
     var spots = tankSpots();
-    /* 地形主题：pve/two 每局随机；demo 固定缺省（草地）——demo 行为面不变 */
-    var theme = mode === 'demo' ? null : AG.Terrain.randomTheme();
+    /* 地形主题：pve/two 按地形偏好（缺省随机）；demo 固定缺省（草地）——demo 行为面不变 */
+    var theme = mode === 'demo' ? null : pickThemeForGame();
     game.themeName = (theme || AG.Terrain.THEMES[0]).id;
     game.terrain = AG.Terrain.generate(spots, theme);
     var names = modeNames(mode);
@@ -226,43 +257,104 @@ AG.Game = (function () {
     AG.Audio.shoot();
   }
 
-  /* —— 爆炸结算 —— */
-  function applyExplosion(x, y, weapon, ownerIdx, projectile) {
+  /* —— 命中反馈四级分层（kill > direct > near > graze；none=无坦克波及） ——
+   * 反馈参数表：震幅单调、hit-stop 仅直击与击杀（击杀更长）、飘字样式与
+   * 命中音高随等级区分。全部参数机械可区分（diag_juice 锚的面）。 */
+  var JUICE_TIERS = {
+    graze: { shake: 5, hitStop: 0, slowMo: 0, textSize: 15, color: '#b8c4d8' },
+    near:  { shake: 8, hitStop: 0, slowMo: 0, textSize: 19, color: '#ffd27d' },
+    direct:{ shake: 11, hitStop: 0.09, slowMo: 0, textSize: 24, color: '#ff9a5a' },
+    kill:  { shake: 13, hitStop: 0.22, slowMo: 1.0, textSize: 30, color: '#ff5a4a' }
+  };
+
+  function resetJuice() {
+    game.juice.lastLevel = null;
+    game.juice.hitStopLeft = 0;
+    game.juice.slowMoLeft = 0;
+    game.juice.timeScale = 1;
+  }
+
+  /* —— 爆炸结算（hitType：'tank'=弹体直击 / 'terrain'=地形爆，钻地段同样） —— */
+  function applyExplosion(x, y, weapon, ownerIdx, projectile, hitType) {
     AG.Terrain.dig(game.terrain, x, y, weapon.blast);
     AG.Entities.burstEffects(game.effects, x, y, weapon, game.terrain);
-    game.shake = Math.max(game.shake, 3 + weapon.blast / 5);
     AG.Audio.explode(weapon.blast >= 40);
 
     var killed = false;
+    var anyHit = false;   /* 是否有非开炮方坦克被波及（四级反馈的门槛） */
+    var maxRatio = 0;     /* 最大伤害比例（dmg/weapon.dmg，near 的判据） */
+    var hitList = [];     /* {tank, dmg(护盾结算后), shielded}：飘字循环共用 */
     for (var i = 0; i < game.tanks.length; i++) {
       var t = game.tanks[i];
       if (t.dead) continue;
       var d = util.dist(x, y, t.x, t.y - 10);
       var dmg = AG.Weapons.dmgAt(d, weapon);
       if (dmg <= 0.3) continue;
+      if (t.idx !== ownerIdx) {
+        anyHit = true;
+        var ratio = dmg / weapon.dmg;
+        if (ratio > maxRatio) maxRatio = ratio;
+      }
       /* 护盾充能：受击伤害减半并消耗 1 层 */
+      var shielded = false;
       if (t.shield > 0) {
         dmg *= 0.5;
         t.shield -= 1;
+        shielded = true;
         game.effects.push(AG.Entities.makeFloatText(
           t.x + util.rand(-6, 6), t.y - 78, '护盾抵消', '#9fd0ff'));
       }
       t.hp -= dmg;
       t.flash = 0.35;
-      game.effects.push(AG.Entities.makeFloatText(
-        t.x + util.rand(-6, 6), t.y - 64,
-        '-' + Math.round(dmg),
-        t.idx === 0 ? '#7fc4ff' : '#ff9a8a'));
       if (t.idx !== ownerIdx) {
         game.stats.hits[ownerIdx] += 1;
-        AG.Audio.hitTank();
       }
+      hitList.push({ tank: t, dmg: dmg, shielded: shielded });
       if (t.hp <= 0) {
         t.hp = 0;
         t.dead = true;
         killed = true;
       }
     }
+
+    /* 等级判定：击杀 > 直击（弹体接触）> 近炸（伤害 ≥45% 满伤）> 擦过 */
+    var level = 'none';
+    if (killed) level = 'kill';
+    else if (hitType === 'tank') level = 'direct';
+    else if (anyHit && maxRatio >= 0.45) level = 'near';
+    else if (anyHit) level = 'graze';
+    game.juice.lastLevel = level;
+
+    /* 伤害飘字：敌方受击按等级分层（样式/字号/颜色可区分），
+     * 自伤保持历史样式（不加注等级）。 */
+    var tier = JUICE_TIERS[level];
+    for (var hIdx = 0; hIdx < hitList.length; hIdx++) {
+      var hr = hitList[hIdx];
+      if (hr.tank.idx !== ownerIdx && level !== 'none') {
+        game.effects.push(AG.Entities.makeFloatText(
+          hr.tank.x + util.rand(-6, 6), hr.tank.y - 64,
+          '-' + Math.round(hr.dmg), tier.color,
+          { tier: level, textSize: tier.textSize }));
+      } else {
+        game.effects.push(AG.Entities.makeFloatText(
+          hr.tank.x + util.rand(-6, 6), hr.tank.y - 64,
+          '-' + Math.round(hr.dmg),
+          hr.tank.idx === 0 ? '#7fc4ff' : '#ff9a8a'));
+      }
+    }
+    /* 分层反馈：震幅/hit-stop（none 保持历史基础震幅：随弹坑大小） */
+    if (level !== 'none') {
+      game.shake = Math.max(game.shake, tier.shake);
+      if (tier.hitStop > 0) {
+        game.juice.hitStopLeft = Math.max(game.juice.hitStopLeft, tier.hitStop);
+      }
+    } else {
+      game.shake = Math.max(game.shake, 3 + weapon.blast / 5);
+    }
+
+    /* 命中音高随等级（仅敌方受击时发声，缺省 near=历史基线） */
+    if (anyHit) AG.Audio.hitTank(level === 'none' ? 'near' : level);
+
     if (killed) beginDeathSequence();
   }
 
@@ -272,9 +364,15 @@ AG.Game = (function () {
     game.winner = game.tanks[other].dead ? game.turn : other;
     game.overTimer = 1.5;
     var victim = game.tanks[other].dead ? game.tanks[other] : game.tanks[1 - game.winner];
+    /* 击杀慢镜头演出：短窗 timeScale 缩速，走完后主循环恢复原速（坠崖击杀同享） */
+    game.juice.lastLevel = 'kill';
+    game.juice.slowMoLeft = JUICE_TIERS.kill.slowMo;
+    game.effects.push(AG.Entities.makeFloatText(
+      victim.x, victim.y - 100, '击杀！', JUICE_TIERS.kill.color,
+      { tier: 'kill', textSize: 30, life: 1.3 }));
     /* 死亡大爆炸演出 */
     AG.Entities.burstEffects(game.effects, victim.x, victim.y - 12, AG.Weapons.get(1), game.terrain);
-    game.shake = 12;
+    game.shake = 13;
     AG.Audio.explode(true);
   }
 
@@ -320,7 +418,7 @@ AG.Game = (function () {
           p.y += 60 * phys.STEP;
           if (p.fuseLeft <= 0) {
             game.projectiles.splice(i, 1);
-            applyExplosion(p.x, p.y, p.weapon, p.ownerIdx, p);
+            applyExplosion(p.x, p.y, p.weapon, p.ownerIdx, p, 'terrain');
           }
           continue;
         }
@@ -346,7 +444,7 @@ AG.Game = (function () {
             p.y = ev.y + 6;
             game.projectiles.push(p); /* 放回尾部：嵌入段自下一子步起处理 */
           } else {
-            applyExplosion(ev.x, ev.y, p.weapon, p.ownerIdx, p);
+            applyExplosion(ev.x, ev.y, p.weapon, p.ownerIdx, p, ev.type);
           }
         } else if (ev.type === 'lost') {
           game.projectiles.splice(i, 1);
@@ -473,8 +571,10 @@ AG.Game = (function () {
   /* —— 玩家 UI 动作（由 Input 调用） ——
    * 行动方门禁：所有人类动作面接受显式 actorIdx；与当前行动方不符（或当前
    * 无人类行动方）即整体拒绝——双人热座「严格轮流」的唯一门，非本回合方
-   * 的发射/瞄准/选择调用不产生任何状态变化（弹药存量不动）。 */
+   * 的发射/瞄准/选择调用不产生任何状态变化（弹药存量不动）。
+   * 暂停态同样整体拒绝（暂停面板按钮是唯一动作面）。 */
   function actorGate(actorIdx) {
+    if (game.paused) return null;
     var actor = activeActor();
     if (actor === null) return null;
     if (actorIdx !== undefined && actorIdx !== null && actorIdx !== actor) return null;
@@ -603,14 +703,78 @@ AG.Game = (function () {
     }
   };
 
+  /* —— 暂停（固定步长时钟路径上的冻结） ——
+   * togglePause 只在 play 态生效：菜单/胜负面不响应暂停。
+   * 冻结本体在主循环（paused → 短路 update），time/相位/计时器全部停走；
+   * 继续后无任何状态恢复动作（状态从未被动过）= 状态无损。 */
+  game.togglePause = function () {
+    if (game.state !== 'play') return false;
+    game.paused = !game.paused;
+    /* 暂停解除 ⇒ 无叠加面板（不变量兜底：任何路径恢复对局都不残留设置面板） */
+    if (!game.paused) game.settingsOpen = false;
+    return game.paused;
+  };
+
+  /* —— 设置面板动作（主菜单与暂停态共用；全部调整立即生效并持久化） —— */
+  function persistSettings(patch) {
+    AG.Settings.save(patch);
+    /* 镜像同步（渲染面读取；持久化失败时本会话仍然生效） */
+    var cur = AG.Settings.load();
+    game.settingsView.theme = cur.theme;
+    game.settingsView.music = cur.music;
+  }
+
+  game.applyVolume = function (v) {
+    var applied = AG.Audio.setVolume(v);
+    persistSettings({ volume: applied });
+    return applied;
+  };
+
+  game.cycleVolume = function () {
+    var steps = AG.Settings.VOLUME_STEPS;
+    var cur = AG.Audio.volume();
+    var idx = 0;
+    for (var i = 0; i < steps.length; i++) {
+      if (Math.abs(steps[i] - cur) < 0.01) { idx = i; break; }
+    }
+    return game.applyVolume(steps[(idx + 1) % steps.length]);
+  };
+
+  game.cycleThemePref = function () {
+    var order = AG.Settings.THEME_IDS; /* random | 主题 id 序列 */
+    var cur = game.settingsView && game.settingsView.theme ? game.settingsView.theme : 'random';
+    var idx = order.indexOf(cur);
+    if (idx < 0) idx = 0;
+    var next = order[(idx + 1) % order.length];
+    persistSettings({ theme: next });
+    return next;
+  };
+
+  game.cycleMusic = function () {
+    var next = !AG.Audio.musicEnabled();
+    AG.Audio.setMusic(next);
+    persistSettings({ music: next });
+    return next;
+  };
+
   game.buttonClick = function (id) {
     AG.Audio.click();
     if (id === 'start') { startGame(false); return; }
     if (id === 'two') { startGame('two'); return; }
     if (id === 'demo') { startGame(true); return; }
+    if (id === 'settings') { game.settingsOpen = true; return; }
+    if (id === 'back') { game.settingsOpen = false; return; } /* 返回：菜单态关面板；暂停态回暂停 */
+    if (id === 'vol') { game.cycleVolume(); return; }
+    if (id === 'theme') { game.cycleThemePref(); return; }
+    if (id === 'music') { game.cycleMusic(); return; }
+    if (id === 'resume') { game.settingsOpen = false; game.togglePause(); return; }
+    if (id === 'restart') { startGame(game.mode); return; }
+    if (id === 'pausemenu') { toMenu(); return; }
+    if (id === 'pausesettings') { game.settingsOpen = true; return; }
     if (id === 'diff') {
       var i = AG.AI.DIFFICULTY_ORDER.indexOf(game.difficulty);
       game.difficulty = AG.AI.DIFFICULTY_ORDER[(i + 1) % AG.AI.DIFFICULTY_ORDER.length];
+      persistSettings({ difficulty: game.difficulty });
       return;
     }
     if (id === 'help' || id === 'helpbtn') { game.help = !game.help; return; }
@@ -622,6 +786,7 @@ AG.Game = (function () {
   game.toggleMute = function () {
     var m = AG.Audio.toggleMute();
     game.muted = m;
+    AG.Settings.save({ muted: m });
     if (game.state === 'play') {
       game.effects.push(AG.Entities.makeFloatText(
         game.tanks[0].x, game.tanks[0].y - 80,
@@ -638,6 +803,11 @@ AG.Game = (function () {
     game.help = false;
     game.demo = false;
     game.mode = 'pve';
+    game.paused = false;        /* 离开对局即离开暂停态 */
+    game.settingsOpen = false;
+    game.preview = null;
+    game.drag = false;
+    resetJuice();
     game.wind = util.rand(-2, 2);
     game.menuTerrain = AG.Terrain.generate(null);
   }
@@ -648,6 +818,10 @@ AG.Game = (function () {
     game.time += dt;
     updateEffects(dt);
     updateWindStreaks(dt);
+    /* 音频持续层挂在游戏时钟路径：环境风声随风力调制、BGM 按状态推进
+     * 音序调度（暂停短路时二者自然停走；无手势/静音时内部零操作）。 */
+    AG.Audio.updateWind(game.wind);
+    AG.Audio.tickMusic(game.state, dt);
     if (game.state === 'menu') return;
 
     updateTanksCommon(dt);
@@ -708,9 +882,27 @@ AG.Game = (function () {
   /* —— 启动 —— */
   /* 逻辑与渲染解耦：游戏逻辑以固定步长时钟（60Hz）推进，
    * 不依赖渲染帧节奏（rAF 在后台标签被节流、或 headless 合成暂停时逻辑照常走）；
-   * rAF 只负责重绘。 */
+   * rAF 只负责重绘。
+   * 时间缩放通道（全部挂在本时钟路径上，与 rAF 无关）：
+   *   - 暂停：整体短路——update 不被调用，time/相位/计时器/AI/特效全部冻结；
+   *   - hit-stop 顿帧：timeScale=0 短窗（真实时间递减恢复）；
+   *   - 击杀慢镜头：timeScale=slowMoScale 窗口，走完自动恢复原速（timeScale=1）。 */
   var TICK = 1000 / 60;
-  setInterval(function () { update(1 / 60); }, TICK);
+  setInterval(function () {
+    if (game.paused) return; /* 暂停冻结：固定步长时钟路径整体短路 */
+    var raw = 1 / 60;
+    var j = game.juice;
+    if (j.hitStopLeft > 0) {
+      j.hitStopLeft -= raw;
+      j.timeScale = 0;
+    } else if (j.slowMoLeft > 0) {
+      j.slowMoLeft -= raw;
+      j.timeScale = j.slowMoLeft <= 0 ? 1 : j.slowMoScale;
+    } else {
+      j.timeScale = 1;
+    }
+    update(raw * j.timeScale);
+  }, TICK);
 
   function renderFrame() {
     view.render(game, ctx);
@@ -720,6 +912,19 @@ AG.Game = (function () {
 
   function boot() {
     AG.Input.init(game, canvas);
+    /* 恢复持久化设置（存储不可用/损坏时 Settings 内部静默降级默认值）：
+     * 音量/静音/音乐直接套用到音频面（无手势绝不触碰 AudioContext——
+     * setVolume/setMuted 只记录与翻状态，不创建节点），难度/地形偏好入镜像。 */
+    var st = AG.Settings.load();
+    AG.Audio.setVolume(st.volume);
+    if (st.muted) {
+      AG.Audio.setMuted(true);
+      game.muted = true;
+    }
+    AG.Audio.setMusic(st.music);
+    if (AG.AI.DIFFICULTIES[st.difficulty]) game.difficulty = st.difficulty;
+    game.settingsView.theme = st.theme;
+    game.settingsView.music = st.music;
     var params = new URLSearchParams(window.location.search);
     if (params.get('demo') === '1') {
       startGame(true);

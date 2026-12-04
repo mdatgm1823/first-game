@@ -48,7 +48,7 @@ global.document = {
   }
 };
 
-['util.js', 'audio.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
+['util.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
   .forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 
 var failures = [];
@@ -184,15 +184,36 @@ function pumpBackToP1(g) {
   var kh2 = g.help === false && g.state === 'play';
   check('K6 对局按 h×2：help 开→关对称翻转（帮助键接线）', kh1 && kh2);
 
-  /* Escape 双分支：help 在位时仅关帮助；help 关闭时回主菜单 */
+  /* Escape 分支（i2 语义变更：对局态 Esc/P = 暂停切换，回主菜单改经暂停
+   * 面板按钮——帮助在位时仍仅关帮助，优先级最高）：
+   * ① help 在位时仅关帮助且留在局内（不进暂停）；
+   * ② help 关闭时按 Esc 进入暂停（paused=true、对局态保持）；
+   * ③ 暂停态再按 Esc 恢复（paused=false、state=play）；
+   * ④ 对局态按 p 暂停/再按恢复（对称切换）；
+   * ⑤ 回主菜单改经暂停面板 pausemenu 按钮真实可达（buttonClick 接线）。 */
   pressKey('h');
   var pre1 = g.help === true;
   pressKey('Escape');
-  var ke1 = g.help === false && g.state === 'play';
+  var ke1 = g.help === false && g.state === 'play' && g.paused === false;
+  check('K6 对局按 h 再按 Escape：仅关帮助且留在局内、不进暂停（Escape 分支①）', pre1 && ke1);
   pressKey('Escape');
-  var ke2 = g.state === 'menu' && g.help === false;
-  check('K6 对局按 h 再按 Escape：仅关帮助且留在局内（Escape 分支①）', pre1 && ke1);
-  check('K6 对局 help 关闭按 Escape：回主菜单（Escape 分支②）', ke2);
+  var ke2 = g.state === 'play' && g.paused === true && g.help === false;
+  check('K6 对局 help 关闭按 Escape：进入暂停（Escape 分支②，i2 暂停语义）', ke2);
+  pressKey('Escape');
+  var ke3 = g.state === 'play' && g.paused === false;
+  check('K6 暂停态按 Escape：恢复对局（paused=false、state=play、状态无损）', ke3);
+  pressKey('p');
+  var kp = g.state === 'play' && g.paused === true;
+  pressKey('p');
+  var kp2 = g.state === 'play' && g.paused === false;
+  check('K6 对局按 p×2：暂停→恢复对称切换（P 键暂停接线）', kp && kp2);
+  pressKey('p');
+  var menuBtn = null;
+  AG.View.buttons(g).forEach(function (b) { if (b.id === 'pausemenu') menuBtn = b; });
+  var hadPauseMenuBtn = !!menuBtn;
+  if (menuBtn) g.buttonClick('pausemenu');
+  check('K6 暂停面板回主菜单按钮：menu 态（回主菜单经面板按钮可达）',
+    hadPauseMenuBtn && g.state === 'menu' && g.paused === false);
 })();
 
 /* —— K5：胜负面空格再来一局（泵帧跑完整局自然到达 gameover） —— */

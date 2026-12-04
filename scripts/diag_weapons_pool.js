@@ -60,7 +60,7 @@ global.document = {
   }
 };
 
-['util.js', 'audio.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
+['util.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
   .forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 
 var failures = [];
@@ -216,18 +216,25 @@ function dragFireOnce(g, t0, wIdx) {
   return false;
 }
 
-function drainViaDrag(wIdx) {
+function drainViaDragOnce(wIdx) {
   var w = AG.Weapons.get(wIdx);
   var g = freshPlayerGame();
   var t0 = g.tanks[0];
   var shots = 0;
   while (AG.Entities.ammoLeft(t0, w) > 0) {
-    /* 防误杀：顶满敌方 HP，避免排水期间提前触发胜负结算 */
+    /* 防误杀：顶满双方 HP——敌方防提前判胜、己方防散射子弹药自溅射致死
+     * （死亡序列经 overTimer 走完后 actorGate 全拒，拖拽路径假红）。
+     * 发射/存量判据与 HP 无关，顶 HP 只防误杀、不弱化漏斗防线。 */
+    g.tanks[0].hp = 9999;
+    g.tanks[0].dead = false;
     g.tanks[1].hp = 9999;
     g.tanks[1].dead = false;
     g.overTimer = 0;
     if (!dragFireOnce(g, t0, wIdx)) {
-      return { fail: 'releaseDrag 全部候选瞄准点均未发射（存量 ' + AG.Entities.ammoLeft(t0, w) + '）' };
+      /* stage='fire'：发射阶段失败（多为己方弹坑把炮台埋进陡壁——tank 每
+       * 帧贴附 groundY，候选点预览采样全被截断），属地形巧合可局级重试。 */
+      return { ok: false, stage: 'fire',
+        fail: 'releaseDrag 全部候选瞄准点均未发射（存量 ' + AG.Entities.ammoLeft(t0, w) + '）' };
     }
     shots++;
     pumpFlightIntercept(g);
@@ -241,10 +248,23 @@ function drainViaDrag(wIdx) {
   var rejected = g.projectiles.length === 0 && g.phase === 'aim'
     && AG.Entities.ammoLeft(t0, w) === left && left === 0;
   return {
-    ok: rejected,
+    ok: rejected, stage: 'refuse',
     fail: 'drag 打空 ' + shots + ' 发后补发未被拒（left=' + left + ' proj=' + g.projectiles.length + '）',
     shots: shots, full: w.ammo
   };
+}
+
+function drainViaDrag(wIdx) {
+  var r = null;
+  for (var tries = 0; tries < 3; tries++) {
+    r = drainViaDragOnce(wIdx);
+    if (r.ok === true || r.stage !== 'fire') return r;
+    /* 发射阶段失败 × 随机地形巧合：换一局重试（至多 3 局）。真坏的拖拽
+     * 路径（注入 releaseDrag 恒不发射）在任意随机地形下都失败——3 局全败
+     * 照样红，判别力不弱化；补发拒绝类失败（stage='refuse'）不重试。 */
+  }
+  r.fail = '连续 3 局（随机地形重试）发射阶段均失败：' + r.fail;
+  return r;
 }
 
 var LIMITED = [];
