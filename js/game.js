@@ -11,6 +11,9 @@ AG.Game = (function () {
   var game = {
     state: 'menu',           // menu | play | gameover
     phase: 'aim',            // aim | flight | postfx | turnSwitch
+    mode: 'pve',             // pve | demo | two（双人热座）
+    difficulty: 'veteran',   // rookie | veteran | elite（仅 pve 局生效）
+    themeName: null,         // 本局地形主题 id（观测面）
     turn: 0,
     round: 1,
     wind: 0,
@@ -61,8 +64,23 @@ AG.Game = (function () {
     return [px, Math.min(ax, 1170)];
   }
 
-  function startGame(demo) {
-    game.demo = demo;
+  /* 模式归一：兼容历史布尔签名 startGame(true/false) 与字符串 'pve'|'demo'|'two' */
+  function normalizeMode(m) {
+    if (m === true || m === 'demo') return 'demo';
+    if (m === 'two') return 'two';
+    return 'pve';
+  }
+
+  function modeNames(mode) {
+    if (mode === 'demo') return ['AI · 甲', 'AI · 乙'];
+    if (mode === 'two') return ['P1', 'P2'];
+    return ['你', 'AI 敌军'];
+  }
+
+  function startGame(modeArg) {
+    var mode = normalizeMode(modeArg);
+    game.demo = mode === 'demo';
+    game.mode = mode;
     game.state = 'play';
     game.round = 1;
     game.winner = null;
@@ -79,11 +97,17 @@ AG.Game = (function () {
     game.shake = 0;
 
     var spots = tankSpots();
-    game.terrain = AG.Terrain.generate(spots);
-    var t0 = AG.Entities.makeTank(0, spots[0], 1, demo ? 'AI · 甲' : '你');
-    var t1 = AG.Entities.makeTank(1, spots[1], -1, demo ? 'AI · 乙' : 'AI 敌军');
+    /* 地形主题：pve/two 每局随机；demo 固定缺省（草地）——demo 行为面不变 */
+    var theme = mode === 'demo' ? null : AG.Terrain.randomTheme();
+    game.themeName = (theme || AG.Terrain.THEMES[0]).id;
+    game.terrain = AG.Terrain.generate(spots, theme);
+    var names = modeNames(mode);
+    var t0 = AG.Entities.makeTank(0, spots[0], 1, names[0]);
+    var t1 = AG.Entities.makeTank(1, spots[1], -1, names[1]);
     AG.Entities.resetAmmo(t0);
     AG.Entities.resetAmmo(t1);
+    AG.Entities.resetItems(t0);
+    AG.Entities.resetItems(t1);
     t0.barrel.angle = t0.angle = 45;
     t0.barrel.power = t0.power = 55;
     t1.barrel.angle = t1.angle = 45;
@@ -93,8 +117,14 @@ AG.Game = (function () {
 
     game.turn = 0;
     game.wind = util.rand(-4, 4);
-    beginTurn(demo ? '演示局 · AI 对战开始' : '第 1 回合 · 你的回合');
-    if (demo) {
+    beginTurn(mode === 'demo' ? '演示局 · AI 对战开始'
+      : mode === 'two' ? '双人局 · P1 先手操作'
+        : '第 1 回合 · 你的回合');
+    if (mode === 'two') {
+      AG.ConsoleTwo.log('局开始 tank0=' + t0.name + ' tank1=' + t1.name
+        + ' theme=' + game.themeName + ' wind=' + game.wind.toFixed(1));
+    }
+    if (mode === 'demo') {
       AG.ConsoleDemo.log('局开始 wind=' + game.wind.toFixed(1));
     }
   }
@@ -108,7 +138,15 @@ AG.Game = (function () {
   }
 
   function isAITurn() {
-    return game.demo || game.turn === 1;
+    return game.mode !== 'two' && (game.demo || game.turn === 1);
+  }
+
+  /* 当前人类行动方（双人局双方轮流；pve 只有 P1；demo/AI 回合为 null） */
+  function activeActor() {
+    if (game.state !== 'play' || game.phase !== 'aim') return null;
+    if (game.mode === 'two') return game.turn;
+    if (game.demo || game.turn === 1) return null;
+    return 0;
   }
 
   function beginTurn(text) {
@@ -116,6 +154,9 @@ AG.Game = (function () {
     game.preview = null;
     game.drag = false;
     game.banner = { text: text, t: 0, dur: 1.6 };
+    if (game.mode === 'two') {
+      AG.ConsoleTwo.log('回合 ' + game.round + ' 操作者=' + game.tanks[game.turn].name);
+    }
     if (isAITurn()) {
       game.ai = { stage: 'think', t: 0, plan: null };
     } else {
@@ -128,9 +169,15 @@ AG.Game = (function () {
     game.turn = 1 - game.turn;
     if (game.turn === 0) game.round += 1;
     game.wind = util.rand(-10, 10);
-    beginTurn(game.demo
-      ? (game.turn === 0 ? '第 ' + game.round + ' 回合 · AI 甲行动' : '第 ' + game.round + ' 回合 · AI 乙行动')
-      : (game.turn === 0 ? '第 ' + game.round + ' 回合 · 你的回合' : '敌方行动中…'));
+    var label;
+    if (game.mode === 'two') {
+      label = game.tanks[game.turn].name + ' 操作';
+    } else if (game.mode === 'demo') {
+      label = game.turn === 0 ? 'AI 甲行动' : 'AI 乙行动';
+    } else {
+      label = game.turn === 0 ? '你的回合' : '敌方行动中…';
+    }
+    beginTurn('第 ' + game.round + ' 回合 · ' + label);
   }
 
   /* —— 发射 —— */
@@ -138,11 +185,20 @@ AG.Game = (function () {
     return AG.Weapons.get(tank.weaponIdx);
   }
 
+  /* 三连散射的炮口扇形偏角（度） */
+  function spreadOffsets(sp) {
+    var arr = [];
+    for (var i = 0; i < sp.count; i++) {
+      arr.push((i - (sp.count - 1) / 2) * sp.angleStep);
+    }
+    return arr;
+  }
+
   function fire(tank) {
     var weapon = activeWeapon(tank);
     /* 弹药防线（唯一发射漏斗）：耗尽即拒绝——键盘（firePressed）、
      * 拖拽松开（releaseDrag）、AI（updateAI）三条路径都经此处，
-     * 限量弹种不可能经任何路径打出负数弹药。 */
+     * 全部限量条目（含新增散射/钻地）不可能经任何路径打出负数弹药。 */
     if (AG.Entities.ammoLeft(tank, weapon) <= 0) {
       game.preview = null;
       game.effects.push(AG.Entities.makeFloatText(
@@ -151,13 +207,17 @@ AG.Game = (function () {
     }
     AG.Entities.spendAmmo(tank, weapon);
     var m = AG.AI.muzzlePos(tank);
-    var v = AG.Physics.muzzleVelocity(tank.barrel.angle, tank.barrel.power, tank.facing, weapon.speedMul);
-    game.projectiles.push(AG.Entities.makeProjectile({
-      x: m.x, y: m.y,
-      vx: v.vx, vy: v.vy,
-      weapon: weapon,
-      ownerIdx: tank.idx
-    }));
+    var offsets = weapon.spread ? spreadOffsets(weapon.spread) : [0];
+    for (var i = 0; i < offsets.length; i++) {
+      var v = AG.Physics.muzzleVelocity(
+        tank.barrel.angle + offsets[i], tank.barrel.power, tank.facing, weapon.speedMul);
+      game.projectiles.push(AG.Entities.makeProjectile({
+        x: m.x, y: m.y,
+        vx: v.vx, vy: v.vy,
+        weapon: weapon,
+        ownerIdx: tank.idx
+      }));
+    }
     game.stats.shots[tank.idx] += 1;
     game.phase = 'flight';
     game._flightAcc = 0;
@@ -180,6 +240,13 @@ AG.Game = (function () {
       var d = util.dist(x, y, t.x, t.y - 10);
       var dmg = AG.Weapons.dmgAt(d, weapon);
       if (dmg <= 0.3) continue;
+      /* 护盾充能：受击伤害减半并消耗 1 层 */
+      if (t.shield > 0) {
+        dmg *= 0.5;
+        t.shield -= 1;
+        game.effects.push(AG.Entities.makeFloatText(
+          t.x + util.rand(-6, 6), t.y - 78, '护盾抵消', '#9fd0ff'));
+      }
       t.hp -= dmg;
       t.flash = 0.35;
       game.effects.push(AG.Entities.makeFloatText(
@@ -246,6 +313,17 @@ AG.Game = (function () {
       /* 倒序遍历：命中即移除；集束分裂的新弹丸 push 到尾部，本轮不重复处理 */
       for (var i = game.projectiles.length - 1; i >= 0; i--) {
         var p = game.projectiles[i];
+        /* 钻地弹嵌入段：固定步长时钟上的延时引信，匀速下钻后引爆 */
+        if (p.embedded) {
+          p.fuseLeft -= phys.STEP;
+          p.x += p.vx * phys.STEP;
+          p.y += 60 * phys.STEP;
+          if (p.fuseLeft <= 0) {
+            game.projectiles.splice(i, 1);
+            applyExplosion(p.x, p.y, p.weapon, p.ownerIdx, p);
+          }
+          continue;
+        }
         phys.integrate(p, phys.STEP, game.wind, p.weapon.windMul);
         p.steps += 1;
         if (p.steps % 4 === 0) {
@@ -257,6 +335,16 @@ AG.Game = (function () {
           game.projectiles.splice(i, 1);
           if (!p.sub && p.weapon.cluster) {
             splitCluster(p);
+          } else if (!p.sub && p.weapon.fuse && ev.type === 'terrain') {
+            /* 钻地延时引爆：入口小坑 + 嵌入下钻，引信走完在弹体位置结算 */
+            AG.Terrain.dig(game.terrain, ev.x, ev.y, p.weapon.blast * 0.3);
+            p.embedded = true;
+            p.fuseLeft = p.weapon.fuse;
+            p.vx *= 0.1;
+            p.vy = 0;
+            p.x = ev.x;
+            p.y = ev.y + 6;
+            game.projectiles.push(p); /* 放回尾部：嵌入段自下一子步起处理 */
           } else {
             applyExplosion(ev.x, ev.y, p.weapon, p.ownerIdx, p);
           }
@@ -283,7 +371,7 @@ AG.Game = (function () {
     if (ai.stage === 'think') {
       ai.t += dt;
       if (ai.t >= 0.55) {
-        ai.plan = AG.AI.plan(game, self, enemy);
+        ai.plan = AG.AI.plan(game, self, enemy, AG.AI.activeDifficulty(game));
         /* 弹种同步：解算（solve）按 plan 弹种的弹道参数求角度/力度，
          * 实弹必须发射同一弹种，否则解算与实际弹道不一致。
          * 同步后 HUD 也能如实显示 AI 当前弹种。 */
@@ -382,14 +470,21 @@ AG.Game = (function () {
     if (game.banner) game.banner.t += dt;
   }
 
-  /* —— 玩家 UI 动作（由 Input 调用） —— */
-  function playerCanAct() {
-    return game.state === 'play' && game.phase === 'aim' && !isAITurn();
+  /* —— 玩家 UI 动作（由 Input 调用） ——
+   * 行动方门禁：所有人类动作面接受显式 actorIdx；与当前行动方不符（或当前
+   * 无人类行动方）即整体拒绝——双人热座「严格轮流」的唯一门，非本回合方
+   * 的发射/瞄准/选择调用不产生任何状态变化（弹药存量不动）。 */
+  function actorGate(actorIdx) {
+    var actor = activeActor();
+    if (actor === null) return null;
+    if (actorIdx !== undefined && actorIdx !== null && actorIdx !== actor) return null;
+    return actor;
   }
 
-  game.adjustAngle = function (d) {
-    if (!playerCanAct()) return;
-    var t = game.tanks[0];
+  game.adjustAngle = function (d, actorIdx) {
+    var actor = actorGate(actorIdx);
+    if (actor === null) return;
+    var t = game.tanks[actor];
     t.angle = util.clamp(t.angle + d, 5, 88);
     if (game.moveBeepCooldown <= 0) {
       AG.Audio.move();
@@ -397,9 +492,10 @@ AG.Game = (function () {
     }
   };
 
-  game.adjustPower = function (d) {
-    if (!playerCanAct()) return;
-    var t = game.tanks[0];
+  game.adjustPower = function (d, actorIdx) {
+    var actor = actorGate(actorIdx);
+    if (actor === null) return;
+    var t = game.tanks[actor];
     t.power = util.clamp(t.power + d, 5, 100);
     if (game.moveBeepCooldown <= 0) {
       AG.Audio.move();
@@ -407,9 +503,10 @@ AG.Game = (function () {
     }
   };
 
-  game.selectWeapon = function (idx) {
-    if (!playerCanAct()) return;
-    var t = game.tanks[0];
+  game.selectWeapon = function (idx, actorIdx) {
+    var actor = actorGate(actorIdx);
+    if (actor === null) return;
+    var t = game.tanks[actor];
     var wpn = AG.Weapons.get(idx);
     if (AG.Entities.ammoLeft(t, wpn) <= 0) {
       game.effects.push(AG.Entities.makeFloatText(t.x, t.y - 70, wpn.name + ' 已耗尽', '#e06a5a'));
@@ -419,14 +516,46 @@ AG.Game = (function () {
     AG.Audio.weaponSwitch();
   };
 
-  game.firePressed = function () {
-    if (!playerCanAct()) return;
-    fire(game.tanks[0]);
+  game.firePressed = function (actorIdx) {
+    var actor = actorGate(actorIdx);
+    if (actor === null) return;
+    fire(game.tanks[actor]);
   };
 
-  game.aimDrag = function (x, y) {
-    if (!playerCanAct()) return;
-    var t = game.tanks[0];
+  /* —— 道具使用（与发射漏斗同等防线：行动方门禁 + 限量存量耗尽即拒绝） ——
+   * 使用道具消耗本回合行动：结算间隙后照常切换回合。 */
+  game.useItem = function (itemIdx, actorIdx) {
+    var actor = actorGate(actorIdx);
+    if (actor === null) return;
+    var t = game.tanks[actor];
+    var item = AG.Items.get(itemIdx);
+    if (AG.Entities.itemsLeft(t, item) <= 0) {
+      game.effects.push(AG.Entities.makeFloatText(
+        t.x, t.y - 70, item.name + ' 已用完', '#e06a5a'));
+      return;
+    }
+    AG.Entities.spendItem(t, item);
+    if (item.id === 'repair') {
+      var healed = Math.max(0, Math.min(t.maxHp - t.hp, item.power));
+      t.hp += healed;
+      game.effects.push(AG.Entities.makeFloatText(
+        t.x, t.y - 76, '+' + healed + ' 修复', '#8fe08a'));
+    } else if (item.id === 'shield') {
+      t.shield += item.power;
+      game.effects.push(AG.Entities.makeFloatText(
+        t.x, t.y - 76, '护盾展开', '#9fd0ff'));
+    }
+    AG.Audio.weaponSwitch();
+    game.preview = null;
+    /* 道具使用 = 本回合行动：进入结算间隙后切换回合 */
+    game.phase = 'postfx';
+    game.postfxTimer = 0.55;
+  };
+
+  game.aimDrag = function (x, y, actorIdx) {
+    var actor = actorGate(actorIdx);
+    if (actor === null) return;
+    var t = game.tanks[actor];
     var cx = t.x, cy = t.y - 14;
     var vx = (x - cx) * t.facing;
     var vy = -(y - cy);
@@ -461,10 +590,14 @@ AG.Game = (function () {
     game.preview = { samples: samples };
   };
 
-  game.releaseDrag = function () {
-    if (!playerCanAct()) return;
+  game.releaseDrag = function (actorIdx) {
+    var actor = actorGate(actorIdx);
+    if (actor === null) {
+      game.preview = null;
+      return;
+    }
     if (game.preview && game.preview.samples && game.preview.samples.length >= 3) {
-      fire(game.tanks[0]);
+      fire(game.tanks[actor]);
     } else {
       game.preview = null;
     }
@@ -473,9 +606,15 @@ AG.Game = (function () {
   game.buttonClick = function (id) {
     AG.Audio.click();
     if (id === 'start') { startGame(false); return; }
+    if (id === 'two') { startGame('two'); return; }
     if (id === 'demo') { startGame(true); return; }
+    if (id === 'diff') {
+      var i = AG.AI.DIFFICULTY_ORDER.indexOf(game.difficulty);
+      game.difficulty = AG.AI.DIFFICULTY_ORDER[(i + 1) % AG.AI.DIFFICULTY_ORDER.length];
+      return;
+    }
     if (id === 'help' || id === 'helpbtn') { game.help = !game.help; return; }
-    if (id === 'again') { startGame(game.demo); return; }
+    if (id === 'again') { startGame(game.mode); return; }
     if (id === 'menu') { toMenu(); return; }
     if (id === 'mute') { game.toggleMute(); return; }
   };
@@ -498,6 +637,7 @@ AG.Game = (function () {
     game.state = 'menu';
     game.help = false;
     game.demo = false;
+    game.mode = 'pve';
     game.wind = util.rand(-2, 2);
     game.menuTerrain = AG.Terrain.generate(null);
   }
@@ -528,8 +668,17 @@ AG.Game = (function () {
       if (game.overTimer <= 0) {
         game.state = 'gameover';
         game.demoRestartTimer = 0;
-        if (game.winner === 0) AG.Audio.victory();
-        else AG.Audio.defeat();
+        if (game.mode === 'two') {
+          AG.Audio.victory();
+          AG.ConsoleTwo.log('局结束 winner=' + game.tanks[game.winner].name
+            + ' rounds=' + game.round
+            + ' shots=' + game.stats.shots[0] + '/' + game.stats.shots[1]
+            + ' hits=' + game.stats.hits[0] + '/' + game.stats.hits[1]);
+        } else if (game.winner === 0) {
+          AG.Audio.victory();
+        } else {
+          AG.Audio.defeat();
+        }
         if (game.demo) {
           AG.ConsoleDemo.log('局结束 winner=' + (game.winner === 0 ? 'player' : 'ai')
             + ' shots=' + game.stats.shots[0] + '/' + game.stats.shots[1]
@@ -574,10 +723,20 @@ AG.Game = (function () {
     var params = new URLSearchParams(window.location.search);
     if (params.get('demo') === '1') {
       startGame(true);
+    } else if (params.get('two') === '1') {
+      startGame('two');
     }
   }
 
   boot();
+
+  /* 行动方判定公开面（双人热座/AI 回合的机械观测锚经由它断言） */
+  game.isAITurn = isAITurn;
+  game.activeActor = activeActor;
+  /* 开局/重开/再来一局的键盘面接线：input.js 三处键位（菜单空格/回车开局、
+   * 胜负面空格/回车再来一局、对局中 R 重开）经 game 对象调用 startGame——
+   * 挂上内部同一函数，三条键位路径共用同一开局入口（与 buttonClick 一致）。 */
+  game.startGame = startGame;
 
   /* 暴露只读面（供调试/演示工具使用） */
   return {

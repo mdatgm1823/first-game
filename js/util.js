@@ -51,6 +51,16 @@ AG.ConsoleDemo = (function () {
   return { log: log };
 })();
 
+/* 双人热座日志通道（与 [demo] 同一 console.log 通道，前缀 [two]） */
+AG.ConsoleTwo = (function () {
+  function log(msg) {
+    if (window.console && console.log) {
+      console.log('[two] ' + msg);
+    }
+  }
+  return { log: log };
+})();
+
 /* 弹道物理：重力 + 风力，固定子步长积分。
  * 玩家实际弹丸、AI 解算、拖拽轨迹预览共用同一积分与命中判定，
  * 保证 AI「知道」的物理与实际发生的物理完全一致。 */

@@ -3,6 +3,45 @@
 AG.AI = (function () {
   var util = AG.Util;
 
+  /* —— 难度三档（作用于解算后误差注入：幅度与失手率随档位单调分级，精英最准） ——
+   * veteran 逐字保持历史误差公式（缺省档 → 既有对局手感与统计分布不变）。 */
+  var DIFFICULTIES = {
+    rookie: {
+      name: '新兵',
+      errALo: 2.0, errAHi: 4.8, capA: 3.0, roundA: 0.16,
+      errPLo: 3.0, errPHi: 7.0, capP: 3.5, roundP: 0.12,
+      missP: 0.25, critP: 0.03,
+      missMulA: 2.2, missMulP: 2.0, critMulA: 0.5, critMulP: 0.55
+    },
+    veteran: {
+      name: '老兵',
+      errALo: 0.8, errAHi: 2.6, capA: 1.8, roundA: 0.1,
+      errPLo: 1.5, errPHi: 4.5, capP: 2.5, roundP: 0.08,
+      missP: 0.12, critP: 0.1,
+      missMulA: 2.1, missMulP: 2.0, critMulA: 0.45, critMulP: 0.5
+    },
+    elite: {
+      name: '精英',
+      errALo: 0.2, errAHi: 0.9, capA: 0.7, roundA: 0.04,
+      errPLo: 0.4, errPHi: 1.8, capP: 1.0, roundP: 0.03,
+      missP: 0.04, critP: 0.18,
+      missMulA: 1.8, missMulP: 1.7, critMulA: 0.5, critMulP: 0.5
+    }
+  };
+  var DIFFICULTY_ORDER = ['rookie', 'veteran', 'elite'];
+
+  function normalizeDifficulty(d) {
+    return DIFFICULTIES[d] ? d : 'veteran';
+  }
+
+  /* 当前对局实际生效的难度档（纯函数，供 game.updateAI 与机械锚共用）：
+   * 仅 pve 局读取玩家所选难度；demo 与双人局恒为缺省 veteran——
+   * 所选难度不得影响演示与双人热座。 */
+  function activeDifficulty(game) {
+    if (game && game.mode === 'pve') return normalizeDifficulty(game.difficulty);
+    return 'veteran';
+  }
+
   /* 炮口世界坐标（与 game.fire 共用的几何） */
   function muzzlePos(tank) {
     var a = tank.angle * Math.PI / 180;
@@ -12,18 +51,26 @@ AG.AI = (function () {
     };
   }
 
-  /* 弹种策略：远程且有重锤 → 概率用重锤；想要覆盖/压制 → 概率用集束 */
+  /* 弹种策略：远程重锤 / 中近距集束覆盖 / 中距三连散射 / 压制钻地；
+   * 只选有存量的条目。选弹带按本作坦克间距实际分布（740-1060px）
+   * 覆盖全部条目——任一弹种不因距离带收得过窄而成为死内容。 */
   function pickWeapon(self, enemy, terrain) {
     var dist = util.dist(self.x, self.y, enemy.x, enemy.y);
     var ent = AG.Entities;
     var heavy = AG.Weapons.get(1);
     var cluster = AG.Weapons.get(2);
+    var triple = AG.Weapons.get(3);
+    var bunker = AG.Weapons.get(4);
     var heavyLeft = ent.ammoLeft(self, heavy);
     var clusterLeft = ent.ammoLeft(self, cluster);
+    var tripleLeft = ent.ammoLeft(self, triple);
+    var bunkerLeft = ent.ammoLeft(self, bunker);
 
-    if (dist > 620 && heavyLeft > 0 && Math.random() < 0.45) return 1;
-    if (dist < 460 && clusterLeft > 0 && Math.random() < 0.35) return 2;
-    if (heavyLeft > 0 && Math.random() < 0.15) return 1;
+    if (dist > 620 && heavyLeft > 0 && Math.random() < 0.32) return 1;
+    if (dist < 940 && clusterLeft > 0 && Math.random() < 0.2) return 2;
+    if (dist > 620 && dist < 1060 && tripleLeft > 0 && Math.random() < 0.26) return 3;
+    if (bunkerLeft > 0 && Math.random() < 0.16) return 4;
+    if (heavyLeft > 0 && Math.random() < 0.12) return 1;
     return 0;
   }
 
@@ -100,8 +147,10 @@ AG.AI = (function () {
     return score;
   }
 
-  /* 制定一次射击计划（含误差注入与「手感波动」） */
-  function plan(game, self, enemy) {
+  /* 制定一次射击计划（含解算后误差注入与「手感波动」）。
+   * difficulty 可省略（缺省 veteran——历史调用面与统计分布不变）。 */
+  function plan(game, self, enemy, difficulty) {
+    var d = DIFFICULTIES[normalizeDifficulty(difficulty)];
     var weaponIdx = pickWeapon(self, enemy, game.terrain);
     var weapon = AG.Weapons.get(weaponIdx);
     var sol = solve(game, self, enemy, weapon, game.wind);
@@ -110,16 +159,17 @@ AG.AI = (function () {
     var angle = sol ? sol.angle : 45;
     var power = sol ? sol.power : 60;
 
-    /* 误差：基础误差 + 随游戏进程轻微爬升；偶发「失手」与「神来一笔」 */
-    var errA = util.rand(0.8, 2.6) + Math.min(1.8, game.round * 0.1);
-    var errP = util.rand(1.5, 4.5) + Math.min(2.5, game.round * 0.08);
+    /* 误差：基础误差 + 随游戏进程轻微爬升；偶发「失手」与「神来一笔」。
+     * 各参数随难度档分级（幅度与失手率单调：精英 < 老兵 < 新兵）。 */
+    var errA = util.rand(d.errALo, d.errAHi) + Math.min(d.capA, game.round * d.roundA);
+    var errP = util.rand(d.errPLo, d.errPHi) + Math.min(d.capP, game.round * d.roundP);
     var luck = Math.random();
-    if (luck < 0.12) {        /* 失手 */
-      errA *= 2.1;
-      errP *= 2.0;
-    } else if (luck > 0.9) {  /* 神来一笔 */
-      errA *= 0.45;
-      errP *= 0.5;
+    if (luck < d.missP) {          /* 失手 */
+      errA *= d.missMulA;
+      errP *= d.missMulP;
+    } else if (luck > 1 - d.critP) {  /* 神来一笔 */
+      errA *= d.critMulA;
+      errP *= d.critMulP;
     }
     angle += util.rand(-errA, errA);
     power *= 1 + util.rand(-errP, errP) / 100;
@@ -136,6 +186,9 @@ AG.AI = (function () {
   }
 
   return {
+    DIFFICULTIES: DIFFICULTIES,
+    DIFFICULTY_ORDER: DIFFICULTY_ORDER,
+    activeDifficulty: activeDifficulty,
     muzzlePos: muzzlePos,
     plan: plan,
     solve: solve

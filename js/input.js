@@ -40,16 +40,20 @@ AG.Input = (function () {
         return;
       }
       if (game.state === 'gameover') {
-        if (k === ' ' || k === 'Enter') game.startGame(false);
+        if (k === ' ' || k === 'Enter') game.startGame(game.mode);
         return;
       }
       if (game.state === 'play') {
         if (k === ' ') { game.firePressed(); return; }
         if (k === 'Enter') { game.firePressed(); return; }
-        if (k === 'r' || k === 'R') { game.startGame(game.demo); return; }
+        if (k === 'r' || k === 'R') { game.startGame(game.mode); return; }
         if (k === '1') { game.selectWeapon(0); return; }
         if (k === '2') { game.selectWeapon(1); return; }
         if (k === '3') { game.selectWeapon(2); return; }
+        if (k === '4') { game.selectWeapon(3); return; }
+        if (k === '5') { game.selectWeapon(4); return; }
+        if (k === 'q' || k === 'Q') { game.useItem(0); return; }
+        if (k === 'e' || k === 'E') { game.useItem(1); return; }
       }
     });
 
@@ -82,11 +86,18 @@ AG.Input = (function () {
       };
     }
 
+    /* 人类行动方在场（pve 的 P1 回合 / 双人局的当前操作者回合）才可拖拽瞄准 */
+    function humanCanAim() {
+      return game.state === 'play' && game.phase === 'aim'
+        && typeof game.activeActor === 'function'
+        && game.activeActor() !== null;
+    }
+
     canvas.addEventListener('pointermove', function (ev) {
       var p = toGameCoords(ev);
       game.mouse.x = p.x;
       game.mouse.y = p.y;
-      if (game.drag && game.state === 'play' && game.phase === 'aim' && game.turn === 0) {
+      if (game.drag && humanCanAim()) {
         game.aimDrag(p.x, p.y);
       } else {
         game.mouse.overButton = view.buttonAt(game, p.x, p.y);
@@ -106,7 +117,7 @@ AG.Input = (function () {
         game.toggleHelp();
         return;
       }
-      if (game.state === 'play' && game.phase === 'aim' && game.turn === 0) {
+      if (humanCanAim()) {
         game.drag = true;
         game.aimDrag(p.x, p.y);
       }

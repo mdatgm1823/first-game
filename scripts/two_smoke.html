@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>双人热座冒烟 harness（测试脚手架，非产品页面）</title>
+</head>
+<body>
+<!-- 冒烟 harness：iframe 加载产品入口 index.html?two=1，
+     经产品真实输入面（合成键盘事件 → Input 层监听器）驱动 P1/P2 轮流发射，
+     产品的 [two] 控制台日志与父页观测日志共同构成冒烟证据。 -->
+<iframe id="f" src="../index.html?two=1" width="1280" height="800"></iframe>
+<script>
+(function () {
+  var f = document.getElementById('f');
+  var presses = 0;
+  var lastTurn = -1;
+  var turnSwitches = 0;
+  var started = false;
+
+  function sampleGame() {
+    try {
+      var w = f.contentWindow;
+      if (w && w.AG && w.AG.Game && w.AG.Game.game) {
+        var g = w.AG.Game.game;
+        if (g.mode !== 'two') {
+          console.log('[two-smoke] FAIL mode=' + g.mode);
+          return;
+        }
+        if (g.turn !== lastTurn) {
+          if (lastTurn !== -1) turnSwitches++;
+          lastTurn = g.turn;
+        }
+        if (!started && g.state === 'play') {
+          started = true;
+          console.log('[two-smoke] product-started mode=' + g.mode
+            + ' tank0=' + g.tanks[0].name + ' tank1=' + g.tanks[1].name);
+        }
+      }
+    } catch (e) { /* 跨帧就绪前静默 */ }
+  }
+
+  function press() {
+    try {
+      var w = f.contentWindow;
+      if (!w || !w.document) return;
+      sampleGame();
+      if (started && w.AG && w.AG.Game && w.AG.Game.game
+        && w.AG.Game.game.state === 'play') {
+        w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ' }));
+        presses++;
+      }
+    } catch (e) {
+      console.log('[two-smoke] dispatch-error ' + e.message);
+    }
+  }
+
+  f.addEventListener('load', function () {
+    console.log('[two-smoke] iframe-loaded');
+    var iv = setInterval(press, 400);
+    /* 虚拟时间下 setTimeout 照常虚拟化：总观测窗 12s 后输出汇总 */
+    setTimeout(function () {
+      clearInterval(iv);
+      sampleGame();
+      console.log('[two-smoke] summary presses=' + presses
+        + ' turnSwitches=' + turnSwitches
+        + ' lastTurn=' + lastTurn
+        + ' state=' + (function () {
+          try { return f.contentWindow.AG.Game.game.state; } catch (e) { return 'n/a'; }
+        })());
+    }, 12000);
+  });
+})();
+</script>
+</body>
+</html>

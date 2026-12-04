@@ -2,8 +2,10 @@
 AG.Weapons = (function () {
   var util = AG.Util;
 
-  /* 三种弹：标准（无限）/ 重锤（低速重弹、受风小、大伤害大弹坑、限量）/
-   * 集束（命中后分裂散射、二次爆炸、限量、受风大） */
+  /* 五种弹：标准（无限）/ 重锤（低速重弹、受风小、大伤害大弹坑、限量）/
+   * 集束（命中后分裂散射、二次爆炸、限量、受风大）/
+   * 三连散射（炮口扇形分裂 3 发、限量）/ 钻地（嵌入地表延时引爆、限量、受风极小）。
+   * 每条目独立 dmg/blast/ammo/speedMul/windMul（fire 唯一漏斗按条目扣减）。 */
   var LIST = [
     {
       id: 'standard',
@@ -32,6 +34,26 @@ AG.Weapons = (function () {
       cluster: { count: 5, dmg: 13, blast: 22, vSpread: 170, vUp: 210, speedMul: 0.9, windMul: 1.2 },
       coreColor: '#9fe08a', trailColor: 'rgba(140, 220, 120,',
       radius: 4
+    },
+    {
+      id: 'triple',
+      name: '三连散射',
+      desc: '炮口分裂 3 发扇形弹幕',
+      dmg: 16, blast: 26, ammo: 4,
+      speedMul: 1.05, windMul: 1.15,
+      spread: { count: 3, angleStep: 4.5 },
+      coreColor: '#f0e35a', trailColor: 'rgba(230, 220, 100,',
+      radius: 4
+    },
+    {
+      id: 'bunker',
+      name: '钻地弹',
+      desc: '钻入地表延时引爆，弹坑巨大',
+      dmg: 46, blast: 50, ammo: 2,
+      speedMul: 0.9, windMul: 0.4,
+      fuse: 0.5,
+      coreColor: '#c9a2e8', trailColor: 'rgba(180, 140, 220,',
+      radius: 6
     }
   ];
 
@@ -53,6 +75,37 @@ AG.Weapons = (function () {
   return { LIST: LIST, get: get, count: count, dmgAt: dmgAt };
 })();
 
+/* —— 道具池（限量，使用走 game.useItem 漏斗：行动方门禁 + 存量防线与发射同等） —— */
+AG.Items = (function () {
+  var util = AG.Util;
+
+  var LIST = [
+    {
+      id: 'repair',
+      name: '修复包',
+      desc: '立即恢复 30 HP（消耗本回合）',
+      count: 1,
+      power: 30
+    },
+    {
+      id: 'shield',
+      name: '护盾',
+      desc: '展开护盾：下次受击伤害减半（消耗本回合）',
+      count: 1,
+      power: 1
+    }
+  ];
+
+  function get(idx) {
+    return LIST[util.clamp(idx, 0, LIST.length - 1)];
+  }
+  function count() {
+    return LIST.length;
+  }
+
+  return { LIST: LIST, get: get, count: count };
+})();
+
 /* —— 实体工厂（由 game 持有与更新） —— */
 AG.Entities = (function () {
   var util = AG.Util;
@@ -71,6 +124,8 @@ AG.Entities = (function () {
       power: 55,       // 力度 0..100
       weaponIdx: 0,
       ammo: {},        // 每局重置：{weaponId: 剩余}
+      items: {},       // 每局重置：{itemId: 剩余}
+      shield: 0,       // 护盾充能（>0 时受击伤害减半并消耗 1 层）
       dead: false,
       flash: 0,        // 受击白闪计时
       barrel: { angle: 45, power: 55 }, // AI 演出用的平滑显示值
@@ -85,13 +140,30 @@ AG.Entities = (function () {
     }
   }
 
+  function resetItems(tank) {
+    var list = AG.Items.LIST;
+    for (var i = 0; i < list.length; i++) {
+      tank.items[list[i].id] = list[i].count;
+    }
+  }
+
   function ammoLeft(tank, weapon) {
     return tank.ammo[weapon.id] === undefined ? weapon.ammo : tank.ammo[weapon.id];
+  }
+
+  function itemsLeft(tank, item) {
+    return tank.items[item.id] === undefined ? item.count : tank.items[item.id];
   }
 
   function spendAmmo(tank, weapon) {
     if (tank.ammo[weapon.id] !== undefined && tank.ammo[weapon.id] !== Infinity) {
       tank.ammo[weapon.id] -= 1;
+    }
+  }
+
+  function spendItem(tank, item) {
+    if (tank.items[item.id] !== undefined && tank.items[item.id] !== Infinity) {
+      tank.items[item.id] -= 1;
     }
   }
 
@@ -164,8 +236,11 @@ AG.Entities = (function () {
   return {
     makeTank: makeTank,
     resetAmmo: resetAmmo,
+    resetItems: resetItems,
     ammoLeft: ammoLeft,
+    itemsLeft: itemsLeft,
     spendAmmo: spendAmmo,
+    spendItem: spendItem,
     makeProjectile: makeProjectile,
     makeParticle: makeParticle,
     burstEffects: burstEffects,

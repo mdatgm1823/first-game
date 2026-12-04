@@ -1,30 +1,79 @@
 /* 炮火阵地 · 可破坏地形（1D 高度图：中点位移生成 + 弹坑挖掘 + 离屏位图缓存）
  * 碰撞面向屏外两侧各延伸 MARGIN px：满力远弹在边界外仍有地面可落，
- * 避免「飞出边界即失联」导致弹道物理不闭合（AI 解算依赖碰撞闭合）。 */
+ * 避免「飞出边界即失联」导致弹道物理不闭合（AI 解算依赖碰撞闭合）。
+ * 主题池：草地/荒漠/雪原 ≥3 套配色 + 形态参数（粗糙度/起伏/基准高度），
+ * 挖掘/贴地/压平/缓存绘制行为跨主题完全一致（差异只在配色与形状参数）。 */
 AG.Terrain = (function () {
   var util = AG.Util;
   var W = 1280;
   var MARGIN = 100;
   var COLS = W + MARGIN * 2 + 1; /* 世界 x ∈ [-100, 1380] */
 
+  /* 主题描述表：colors 为调色板、form 为形态参数。
+   * 草地（首项）逐字保持既有参数——缺省生成与历史行为完全一致。 */
+  var THEMES = [
+    {
+      id: 'grassland', name: '草地',
+      colors: {
+        top: '#5da24a',
+        topLight: 'rgba(140, 210, 110, 0.9)',
+        layers: ['#5da24a', '#4a7a3c', '#7a5a3a', '#5d4430', '#3c2d20'],
+        dark: 'rgba(0,0,0,0.14)',
+        light: 'rgba(255,255,255,0.05)'
+      },
+      form: { rough: 200, amp: 60, baseYLo: 560, baseYHi: 640 }
+    },
+    {
+      id: 'desert', name: '荒漠',
+      colors: {
+        top: '#d9b36c',
+        topLight: 'rgba(255, 231, 160, 0.95)',
+        layers: ['#d9b36c', '#c29a55', '#a3793f', '#8a6337', '#6b4a2a'],
+        dark: 'rgba(60,30,0,0.18)',
+        light: 'rgba(255,240,200,0.08)'
+      },
+      form: { rough: 300, amp: 92, baseYLo: 600, baseYHi: 680 }
+    },
+    {
+      id: 'snow', name: '雪原',
+      colors: {
+        top: '#e9f0f8',
+        topLight: 'rgba(255, 255, 255, 0.95)',
+        layers: ['#e9f0f8', '#c3d3e8', '#8fa3c0', '#6d7f9c', '#4c5a72'],
+        dark: 'rgba(30,50,90,0.14)',
+        light: 'rgba(255,255,255,0.10)'
+      },
+      form: { rough: 110, amp: 34, baseYLo: 540, baseYHi: 600 }
+    }
+  ];
+
+  function randomTheme() {
+    return THEMES[Math.floor(Math.random() * THEMES.length)];
+  }
+  /* 兼容面：stub 地形（无 theme 槽）回退草地——既有锚与外部地形对象不破 */
+  function themeOf(t) {
+    return t && t.theme ? t.theme : THEMES[0];
+  }
+
   /* 世界 x → 数组列（已钳制） */
   function colAt(x) {
     return util.clamp(Math.round(x) + MARGIN, 0, COLS - 1);
   }
 
-  /* 生成一张地形：高度数组 + 离屏渲染缓存 */
-  function generate(seedFlattenXs) {
+  /* 生成一张地形：高度数组 + 离屏渲染缓存。theme 可省略（缺省草地）。 */
+  function generate(seedFlattenXs, theme) {
+    var th = theme || THEMES[0];
     var h = new Array(COLS);
-    var baseY = util.rand(560, 640);
+    var baseY = util.rand(th.form.baseYLo, th.form.baseYHi);
 
     /* 中点位移：在 2^k+1 控制点网格上生成（1025 点），再插值到全列——
      * 直接在非二幂列数上做位移会引用未定义节点（NaN）。 */
     var N = 1024; /* 2^10 */
     var g = new Array(N + 1);
-    g[0] = baseY + util.rand(-60, 60);
-    g[N] = baseY + util.rand(-60, 60);
+    g[0] = baseY + util.rand(-th.form.amp, th.form.amp);
+    g[N] = baseY + util.rand(-th.form.amp, th.form.amp);
     var step = N;
-    var rough = 200;
+    var rough = th.form.rough;
     while (step > 1) {
       var half = step >> 1;
       for (var gx = half; gx < N; gx += step) {
@@ -53,7 +102,7 @@ AG.Terrain = (function () {
       h[i] = util.clamp(g[i0] * (1 - t) + g[i1] * t, 300, 720);
     }
 
-    /* 炮台落点附近压平 */
+    /* 炮台落点附近压平（跨主题同一算法） */
     if (seedFlattenXs) {
       for (var f = 0; f < seedFlattenXs.length; f++) {
         var cx = seedFlattenXs[f];
@@ -72,6 +121,7 @@ AG.Terrain = (function () {
       margin: MARGIN,
       heights: h,
       maxDepth: 760,
+      theme: th,
       cache: null
     };
     terrain.groundY = function (px) {
@@ -85,8 +135,10 @@ AG.Terrain = (function () {
     return terrain;
   }
 
-  /* —— 离屏绘制（只画屏内 0..W） —— */
-  function paintColumn(ctx, h, xWorld) {
+  /* —— 离屏绘制（只画屏内 0..W；配色取自地形主题，缺省草地） —— */
+  function paintColumn(terrain, ctx, xWorld) {
+    var th = themeOf(terrain);
+    var h = terrain.heights;
     var x = Math.round(xWorld);
     if (x < 0 || x > W) return;
     var top = h[colAt(xWorld)];
@@ -94,24 +146,24 @@ AG.Terrain = (function () {
     if (top >= 800) return;
     /* 土层：按深度三段着色 */
     var grad = ctx.createLinearGradient(0, top, 0, 800);
-    grad.addColorStop(0, '#5da24a');   /* 草皮层 */
-    grad.addColorStop(0.045, '#4a7a3c');
-    grad.addColorStop(0.12, '#7a5a3a'); /* 泥土 */
-    grad.addColorStop(0.6, '#5d4430');
-    grad.addColorStop(1, '#3c2d20');   /* 深层岩土 */
+    var layers = th.colors.layers;
+    var stops = [0, 0.045, 0.12, 0.6, 1];
+    for (var s = 0; s < layers.length; s++) {
+      grad.addColorStop(stops[s], layers[s]);
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(x, top, 1, 800 - top);
-    /* 草皮高光 */
-    ctx.fillStyle = 'rgba(140, 210, 110, 0.9)';
+    /* 表层高光 */
+    ctx.fillStyle = th.colors.topLight;
     ctx.fillRect(x, top, 1, 2);
     /* 深度噪点（伪随机，稳定） */
     var n = ((x * 73856093) >>> 0) % 97;
     if (n < 26 && top + 40 < 800) {
-      ctx.fillStyle = 'rgba(0,0,0,0.14)';
+      ctx.fillStyle = th.colors.dark;
       ctx.fillRect(x, top + 34 + (n % 18) * 4, 1, 3);
     }
     if (n % 13 === 0 && top + 90 < 800) {
-      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fillStyle = th.colors.light;
       ctx.fillRect(x, top + 80 + (n % 11) * 6, 1, 2);
     }
   }
@@ -119,7 +171,7 @@ AG.Terrain = (function () {
   function paintAll(terrain) {
     var ctx = terrain.cache.getContext('2d');
     for (var x = 0; x <= terrain.width; x++) {
-      paintColumn(ctx, terrain.heights, x);
+      paintColumn(terrain, ctx, x);
     }
   }
 
@@ -143,13 +195,15 @@ AG.Terrain = (function () {
       var ctx = terrain.cache.getContext('2d');
       var px0 = Math.max(0, x0), px1 = Math.min(terrain.width, x1);
       for (var x2 = px0; x2 <= px1; x2++) {
-        paintColumn(ctx, h, x2);
+        paintColumn(terrain, ctx, x2);
       }
     }
     return changed;
   }
 
   return {
+    THEMES: THEMES,
+    randomTheme: randomTheme,
     generate: generate,
     dig: dig,
     paintAll: paintAll,
