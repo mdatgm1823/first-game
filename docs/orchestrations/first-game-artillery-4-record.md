@@ -126,3 +126,9 @@ first-game-artillery-3-i2 止损保留交付 + diag_timed_mode 非确定性退�
 - 终态时间戳：2026-12-05T05:37:00.957Z
 - 超线：-271152ms（终态时间戳 − 预算线；正值即穿越预算线）
 
+### 终态 stopped_scope_cut （2026-12-05T05:37:00.957Z）
+
+- phase：stopped_scope_cut
+- 编排实例：first-game-artillery-4 7118b2b2c81c33525c391c9dec2c51ced6397cf8c76c848b91adec6873eb5198
+- 归因：wall-clock budget stop-start (计划内收缩): remaining 271194ms < stopStartThresholdMs 2700000ms before iteration first-game-artillery-4-d2 — the next iteration is not started, already-absorbed rounds keep their deliveries (budget totalWallClockMs=14400000ms, anchor startedAt=2026-12-05T01:41:32.109Z, budget line=2026-12-05T05:41:32.109Z, decided at=2026-12-05T05:37:00.915Z)
+
