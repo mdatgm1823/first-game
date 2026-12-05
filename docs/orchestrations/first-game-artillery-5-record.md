@@ -30,3 +30,18 @@
 - 协议版本：0.19.0
 - 编排实例：first-game-artillery-5 5c9011365b05f62d27418bd900a8d294a68c80d8281541d5a1b388f50f7ffb03
 
+### 迭代 first-game-artillery-5-s1 attempt-1 （2026-12-05T07:32:59.332Z）
+
+- seriesName：first-game-artillery-5-s1
+- branch：first-game-artillery-5-s1
+- iteration worktree：/Users/midan/GitHub/first-game-worktrees/next-release-iterations/first-game-artillery-5-s1
+- series 终态：succeeded
+- ab-review：（本切片未启用 ab-review 命令）
+- freeze assertion[0]：verdict=passed exit=0（期望 0）command="for s in scripts/diag_*.js; do case \"$s\" in *diag_ai_stats*) continue;; esac; node \"$s\" >/dev/null 2>&1 || { echo \"diag 失败: $s\"; exit 1; }; done\necho \"DIAG_SUITE_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/0.json
+- freeze assertion[1]：verdict=passed exit=0（期望 0）command="node scripts/diag_ai_stats.js 12 >/dev/null 2>&1 || { echo \"AI 统计诊断失败\"; exit 1; }\necho \"AI_STATS_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/1.json
+- freeze assertion[2]：verdict=passed exit=0（期望 0）command="for s in scripts/smoke_*.sh; do case \"$s\" in *smoke_demo*) continue;; esac; sh \"$s\" >/dev/null 2>&1 || { echo \"smoke 失败: $s\"; exit 1; }; done\necho \"SMOKE_SUITE_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/2.json
+- freeze assertion[3]：verdict=passed exit=0（期望 0）command="sh scripts/smoke_demo.sh 900000 >/dev/null 2>&1 || { echo \"demo 冒烟失败\"; exit 1; }\necho \"DEMO_SMOKE_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/3.json
+- freeze assertion[4]：verdict=passed exit=0（期望 0）command="node scripts/diag_pixel_front.js >/dev/null 2>&1 || { echo \"像素层诊断失败\"; exit 1; }\nnode scripts/diag_field_hud.js >/dev/null 2>&1 || { echo \"现场 HUD 诊断失败\"; exit 1; }\necho \"PIXEL_FIELD_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/4.json
+- freeze assertion[5]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/5.json
+- freeze assertion[6]：verdict=passed exit=0（期望 0）command="test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/6.json
+- squash 代收：a4a4f4d806c868bce53db3a8062c6dadf93df974（branch=first-game-artillery-5-s1）
