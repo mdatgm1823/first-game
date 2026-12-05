@@ -53,3 +53,17 @@
 - freeze assertion[1]：verdict=passed exit=0（期望 0）command="git ls-files --error-unmatch docs/orchestrations/first-game-artillery-7-slices-p2.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-7-hi-def.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-p2/attempt-1/1.json
 - squash 代收：641d2315ebefe7a3697ec53b15c09fa5f83558be（branch=first-game-artillery-7-p2）
 - 工件展开：1 轮（源=docs/orchestrations/first-game-artillery-7-slices-p2.json，artifact sha256=0eef913f599537583feb0140d2b69d22db049a8bf418319a9a176d603ff048ea）
+### 迭代 first-game-artillery-7-d1 attempt-1 （2026-12-05T15:34:43.834Z）
+
+- seriesName：first-game-artillery-7-d1
+- branch：first-game-artillery-7-d1
+- iteration worktree：/Users/midan/GitHub/first-game-worktrees/next-release-iterations/first-game-artillery-7-d1
+- series 终态：succeeded
+- ab-review：（本切片未启用 ab-review 命令）
+- freeze assertion[0]：verdict=passed exit=0（期望 0）command="sh scripts/diag_suite.sh" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-d1/attempt-1/0.json
+- freeze assertion[1]：verdict=passed exit=0（期望 0）command="sh scripts/smoke_suite.sh" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-d1/attempt-1/1.json
+- freeze assertion[2]：verdict=passed exit=0（期望 0）command="node scripts/diag_hud_architecture.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-d1/attempt-1/2.json
+- freeze assertion[3]：verdict=passed exit=0（期望 0）command="node scripts/diag_audio_hygiene.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-d1/attempt-1/3.json
+- freeze assertion[4]：verdict=passed exit=0（期望 0）command="node scripts/diag_field_hud.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-d1/attempt-1/4.json
+- freeze assertion[5]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-d1/attempt-1/5.json
+- squash 代收：95ad7bf677b3506f274b8827d1b03736323e5924（branch=first-game-artillery-7-d1）
