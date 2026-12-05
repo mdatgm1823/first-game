@@ -45,3 +45,12 @@
 - freeze assertion[5]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/5.json
 - freeze assertion[6]：verdict=passed exit=0（期望 0）command="test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/assertions/first-game-artillery-5-s1/attempt-1/6.json
 - squash 代收：a4a4f4d806c868bce53db3a8062c6dadf93df974（branch=first-game-artillery-5-s1）
+### 预算结算 stopped_series_not_converged （2026-12-05T09:32:59.636Z）
+
+- 编排实例：first-game-artillery-5 budget-settlement stopped_series_not_converged 372d9633979e2da5d1cea70c46591753e6bd45d24daf9e4f738e765b0e6e2ff8
+- 预算：totalWallClockMs=14400000ms，stopStartThresholdMs=2700000ms
+- 锚 startedAt：2026-12-05T05:38:33.456Z
+- 预算线（startedAt + totalWallClockMs）：2026-12-05T09:38:33.456Z
+- 终态时间戳：2026-12-05T09:32:59.625Z
+- 超线：-333831ms（终态时间戳 − 预算线；正值即穿越预算线）
+
