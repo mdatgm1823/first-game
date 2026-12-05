@@ -50,9 +50,26 @@ function check(name, cond) {
   console.log((cond ? 'ok  ' : 'FAIL') + ' ' + name);
 }
 
+/* 确定性平坦地形（与 diag_touch_reach 同型——第 2 轮 C4 归因的同根因修复）：
+ * 段 2 的「最后一发合法打出」依赖 aimDrag 产生 ≥3 弹道采样点（releaseDrag
+ * 门禁 preview.samples≥3），随机地形偶发在炮口前方生成近峰使弹道 <3 采样
+ * 点不发射——suite 级偶发红（suite_run1 实录）。压平 y=740 后弹道恒在高处
+ * 飞行、发射确定性发生；锚测的是耗尽拒绝防线，不是随机地形能否挡住弹道。 */
+function flatTerrain(y) {
+  var COLS = 1481; /* = W + MARGIN*2 + 1（terrain.js 常量同值） */
+  var h = [];
+  for (var i = 0; i < COLS; i++) h.push(y);
+  return {
+    width: 1280, margin: 100, heights: h, maxDepth: 760,
+    groundY: function () { return y; },
+    cache: { width: 0, height: 0 }
+  };
+}
+
 function freshPlayerGame() {
   AG.Game.startGame(false);
   var g = AG.Game.game;
+  g.terrain = flatTerrain(740);
   for (var i = 0; i < 30; i++) capturedTick(1 / 60); /* 过掉开场横幅计时 */
   g.phase = 'aim';
   return g;

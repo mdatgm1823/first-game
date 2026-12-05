@@ -168,6 +168,7 @@ AG.Tokens = (function () {
     titleStep: 0.12,     // 标题逐字间隔
     transWipe: 0.5,      // 径向擦除转场时长
     transFade: 0.45,     // 暗场转场时长
+    radialOpen: 0.12,    // 触控弧带展开渐入时长（d2 触控一等交互件）
     camKill: { dur: 0.9, zoomAmp: 0.16, focusAmp: 0.004 },  // 击杀聚焦窗
     camPulse: { dur: 0.35, zoomPerBlast: 0.00035 },          // 爆炸冲击波（幅度随 blast）
     camPan: { dur: 0.5, amp: 14 }                            // 回合切换微运镜

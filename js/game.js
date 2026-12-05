@@ -101,6 +101,7 @@ AG.Game = (function () {
     fieldHud: {
       gauge: { t: 0, active: false },
       wheel: { t: 0, active: false, kind: null, idx: -1 },
+      radial: { open: false, kind: null, t: 0, tankIdx: -1, entries: [] },
       ghosts: { angle: 1, power: 1, fire: 1, weapon: 1, item: 1 },
       ghostFade: { angle: false, power: false, fire: false, weapon: false, item: false }
     },
@@ -1100,7 +1101,9 @@ AG.Game = (function () {
   game.togglePause = function () {
     if (game.state !== 'play') return false;
     game.paused = !game.paused;
-    /* 暂停解除 ⇒ 无叠加面板（不变量兜底：任何路径恢复对局都不残留设置面板） */
+    /* 进入暂停即收起弧带（update 短路不跑、失效检查不执行——显式关）；
+     * 暂停解除 ⇒ 无叠加面板（不变量兜底：任何路径恢复对局都不残留设置面板） */
+    if (game.paused) closeRadial();
     if (!game.paused) game.settingsOpen = false;
     return game.paused;
   };
@@ -1185,6 +1188,15 @@ AG.Game = (function () {
       return;
     }
     if (id === 'help' || id === 'helpbtn') { game.help = !game.help; return; }
+    /* 触控元操作栏（d2 触控一等交互件）：暂停/静音/帮助/重开的触控等价
+     * 入口 + 弹种/道具弧带开钮（openRadial 自带门禁：AI 回合/demo 不展开）。
+     * 与既有按钮同一行为面（按下脉冲/点击音已由 buttonClick 开头给出）。 */
+    if (id === 'meta.pause') { game.togglePause(); return; }
+    if (id === 'meta.mute') { game.toggleMute(); return; }
+    if (id === 'meta.help') { game.toggleHelp(); return; }
+    if (id === 'meta.restart') { startGame(game.mode); return; }
+    if (id === 'meta.wheel') { game.openRadial('weapon'); return; }
+    if (id === 'meta.item') { game.openRadial('item'); return; }
     if (id === 'again') { startGame(game.mode); return; }
     if (id === 'menu') { toMenu(); return; }
     if (id === 'mute') { game.toggleMute(); return; }
@@ -1233,6 +1245,11 @@ AG.Game = (function () {
     game.fieldHud = {
       gauge: { t: 0, active: false, tankIdx: -1 },
       wheel: { t: 0, active: false, kind: null, idx: -1, tankIdx: -1 },
+      /* 触控径向弧带（d2 触控一等交互件）：展开态状态面。entries 仅在
+       * 展开事件构建一次（J6 逐帧零 alloc——渲染帧只读引用，锚
+       * diag_touch_reach 断言渲染间引用不变）；行动方失效/相位离开
+       * aim/暂停即关闭（updateFieldHud 失效检查 + togglePause 显式关）。 */
+      radial: { open: false, kind: null, t: 0, tankIdx: -1, entries: [] },
       /* 新对局首回合键位幽灵标签全量在场（首回合键位可达性锚） */
       ghosts: { angle: 1, power: 1, fire: 1, weapon: 1, item: 1 },
       ghostFade: { angle: false, power: false, fire: false, weapon: false, item: false },
@@ -1256,6 +1273,94 @@ AG.Game = (function () {
     fh.wheel.tankIdx = actorIdx;
     fh.wheel.t = 0;
   }
+
+  /* —— 触控径向弧带（d2 触控一等交互件：弹种/道具的触控路径补齐） ——
+   * aim 相位现场展开（meta.wheel / meta.item 钮触发）、扇区点选执行对应
+   * game 漏斗（selectWeapon / useItem——行动方门禁/存量防线全部复用）。
+   * 门禁与拖拽瞄准同款（play + aim + 未暂停 + 人类行动方在场）：AI 回合
+   * /demo 局/飞行相位点钮不展开。 */
+  function radialCanOpen() {
+    return game.state === 'play' && !game.paused && game.phase === 'aim'
+      && typeof game.activeActor === 'function' && game.activeActor() !== null;
+  }
+
+  /* 弧带条目构建（仅展开事件调用一次：J6 逐帧零 alloc 的承载点——
+   * 渲染帧只读 entries 引用；存量/池盘点与反馈轮 fieldHudState 同源） */
+  function buildRadialEntries(actor, kind) {
+    var t = game.tanks[actor];
+    var entries = [];
+    var i;
+    if (kind === 'weapon') {
+      var n = AG.Weapons.count() + (AG.Wild.wildOn(game) ? AG.Weapons.ruleCount() : 0);
+      for (i = 0; i < n; i++) {
+        var wpn = AG.Weapons.entryAt(i);
+        var left = AG.Entities.ammoLeft(t, wpn);
+        entries.push({
+          label: wpn.name,
+          ammo: left === Infinity ? '∞' : '×' + left,
+          color: wpn.coreColor,
+          idx: i,
+          current: i === t.weaponIdx
+        });
+      }
+    } else {
+      for (i = 0; i < AG.Items.LIST.length; i++) {
+        var it = AG.Items.LIST[i];
+        var il = AG.Entities.itemsLeft(t, it);
+        entries.push({
+          label: it.name,
+          ammo: '×' + il,
+          color: it.id === 'repair' ? '#8fe08a' : '#9fd0ff',
+          idx: i,
+          current: false
+        });
+      }
+    }
+    return entries;
+  }
+
+  function closeRadial() {
+    var fh = game.fieldHud;
+    if (!fh.radial.open && !fh.radial.kind && fh.radial.entries.length === 0) return;
+    fh.radial.open = false;
+    fh.radial.kind = null;
+    fh.radial.t = 0;
+    fh.radial.tankIdx = -1;
+    fh.radial.entries = []; /* 关闭态零持有 */
+  }
+  game.closeRadial = closeRadial;
+
+  game.openRadial = function (kind) {
+    if (kind !== 'weapon' && kind !== 'item') return false;
+    if (!radialCanOpen()) return false;
+    var fh = game.fieldHud;
+    /* 同钮再点 = 收起（toggle） */
+    if (fh.radial.open && fh.radial.kind === kind) {
+      closeRadial();
+      return false;
+    }
+    var actor = game.activeActor();
+    fh.radial.open = true;
+    fh.radial.kind = kind;
+    fh.radial.t = 0;
+    fh.radial.tankIdx = actor;
+    fh.radial.entries = buildRadialEntries(actor, kind);
+    return true;
+  };
+
+  /* 扇区点选执行：关闭弧带后走既有漏斗（行动方门禁/存量防线复用——
+   * 耗尽弹种的拒绝反馈 FloatText 由 selectWeapon/useItem 自有路径给出） */
+  game.radialPick = function (idx) {
+    var fh = game.fieldHud;
+    if (!fh.radial.open) return false;
+    var kind = fh.radial.kind;
+    var e = fh.radial.entries[idx];
+    closeRadial();
+    if (!e) return false;
+    if (kind === 'weapon') game.selectWeapon(e.idx);
+    else game.useItem(e.idx);
+    return true;
+  };
   /* 键位幽灵标签渐进披露：对应操作执行后标记单向淡出（不回到 1）；
    * actorIdx 更新显示锚（最后人类操作者——发射后飞行相位淡出过程仍可见） */
   function ghostFade(key, actorIdx) {
@@ -1268,6 +1373,13 @@ AG.Game = (function () {
     var HUDT = AG.Tokens.HUD;
     var fh = game.fieldHud;
     var total = HUDT.hudFadeIn + HUDT.hudHold + HUDT.hudFadeOut;
+    /* 弧带失效检查：展开门禁不成立（相位离开 aim / 行动方不在场）即关闭
+     * ——发射后、回合切换后弧带不残留（暂停由 togglePause 显式关闭：
+     * update 在暂停态短路不跑）。 */
+    if (fh.radial.open) {
+      if (!radialCanOpen()) closeRadial();
+      else if (fh.radial.t < 1) fh.radial.t = Math.min(1, fh.radial.t + dt / AG.Tokens.MOTION.radialOpen);
+    }
     if (fh.gauge.active) {
       fh.gauge.t += dt;
       if (fh.gauge.t >= total) {

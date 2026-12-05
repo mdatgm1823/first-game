@@ -216,7 +216,7 @@ VH/800)`）在纵横比 > 1.6 的手机横屏**由 CSS 高度决定**（高度�
 | J1 | 字号档 | 次要信息（事件名/幽灵标签）≥18 画布px；一般读数（HP/风值/弹药存量）≥22 画布px；关键判读（计时/回合归属/当前弹种名）≥26 画布px | diag 扫描 HUD 注册面的字号常量逐项断言（换算表入锚注释：最差视口系数 0.45、40cm 判读视角 ≥0.2°，DPR3 @0.06mm） |
 | J2 | 对比度 | 任一 HUD 文字与其**有效衬底**（半透明衬底/暗描边 over 真实渲染域底色的合成色，经区块底两态/顶栏全宽层/bloom 提亮/vignette·fog rgb 随 t 插值叠层链——机械混合计算；d1 第 2 轮按 §十四 C1 忠实化、第 3 轮按 §十五 D1-C1R 升级为真实绘制坐标收集〔位置域=stub 收集的真实渲染帧文本操作，手写几何表废除〕）对比度 ≥4.5:1；告急/强调大字号 ≥3:1（告急色经注册表 urgentColor 字段承载，§十四 C2；真实告急绘制点活检） | diag 内对比度纯函数逐令牌对断言（真实渲染域模型） |
 | J3 | 触控热区 | 触控可交互件命中区 ≥98 画布px（=0.45 系数下 44.1 CSS px）；相邻触控件边缘间距 ≥27 画布px（=12.15 CSS px，误触防线） | diag 断言触控注册面几何 |
-| J4 | 拇指热区 | play 态触控交互件中心 y ≥ 画布高×0.55，且在左右 1/6 边缘带或下半中央带（双手持机拇指弧带）；热区外交互件必须存在等效替代路径 | diag 断言注册面坐标；多模态盘点锚交叉覆盖 |
+| J4 | 拇指热区 | play 态触控交互件中心 y ≥ 画布高×0.55，且在左右 1/6 边缘带或下半中央带（双手持机拇指弧带）；热区外交互件必须存在等效替代路径 | diag 断言注册面坐标——x 域承载为画面内有界三带分类（j4Band：[0,W] 内归类 edgeL/center/edgeR，画面外即红；第 2 轮 C2 将原恒真三段并集判别化）；多模态盘点锚交叉覆盖 |
 | J5 | 安全区 | viewport-fit=cover + env(safe-area-inset) 换算进画布坐标系；交互件/文字不得进入换算后的危险区 | 换算纯函数存在 + d2 diag 断言其行为 |
 | J6 | 帧预算 | 新 HUD/交互件全部走「状态面纯函数 → 绘制」既有管线，逐帧零 alloc、注册面常量结构；固定步长时钟不动 | diag 断言状态面无 DOM 访问、注册面为常量结构 |
 
@@ -698,3 +698,177 @@ Builder 采纳并升级为**机制修复**：位置域不再手写。
   复跑全部 exit 0（view.js 三处行为修复不触及这些锚的断言面——原样绿）；
   diag_suite/smoke_suite 全家复跑 exit 0（干净树门禁下）。
 
+
+## 十六、d2 实现轮交付记录（输入抽象与触控落地，2026-12-05）
+
+切片 first-game-artillery-7-d2（动作一等抽象 + 触控落地 + J3/J4/J5/J6）交付
+留痕。锚面 scripts/diag_touch_reach.js（T1–T8 断言清单见锚头注释）。
+
+### R1 · 动作注册表两层落地
+
+- **第一层 AG.Input.ACTIONS**：意图动作 → 模态绑定声明（funnel 入口集合 +
+  keyboard/touch 绑定表）。动作清单 10 项覆盖既有 game 漏斗全部 12 入口
+  （adjustAngle/adjustPower/aimDrag/firePressed/releaseDrag/selectWeapon/
+  useItem/togglePause/toggleMute/toggleHelp/startGame/toMenu）；每动作
+  keyboard/touch 各 ≥1 = ≥2 模态可达（锚 T1.2/T1.3）。
+- **第二层键盘查表执行**：HOLD_BINDS（持续键状态机）+ TAP_BINDS（分立键
+  按序匹配 + when 谓词）+ WHEN 谓词表——键位行为与历史逐字等价
+  （diag_input_keys 全锚复跑绿为等价性证明）；Escape 链四分支顺序敏感逻辑
+  保留特例函数（行为面由 K6 四分支锚承载）。注册表↔接线一致性由
+  diag_touch_reach T2 全表逐条目驱动断言（包装漏斗记录调用+参数对照）。
+- **触控执行层**：META_BAR 六钮并入 play 态按钮面（view.buttonAt 同面命中、
+  game.buttonClick 同面分发）+ 径向弧带扇区命中（view.radialSectorAt）——
+  同一漏斗（selectWeapon/useItem/togglePause/toggleMute/toggleHelp/startGame）。
+
+### R2 · 径向轮的拇指弧带适形（J4 几何推导）
+
+全环径向轮在「全部扇区中心 y≥440 + 轮完整在画面内 + 扇区命中区 ≥98 画布px
++ n≥8」联立下**几何无解**：环带中心下限约束 y_c-rMid≥440 与画面约束
+y_c+rOut≤800 给出 rMid+rOut≤360，而扇区命中下限（n=8 弦长下限 rIn≥128、
+厚度 ≥98 → rOut≥226）给出 rMid+rOut = (128+226)/2+226 = **403 > 360**——
+逐档数值代入均违约。**适形案：扇区沿共同圆心径向排布的大半径浅弧带**
+（RADIAL_BAND：圆心 (640,1600) 沉在画布外下方、rIn=1062/rOut=1160、总弧半角
+27°）——全部扇区中心直接落在 J4 域内（y∈[490.2,587.2]≥440〔n=10 档实测；
+cy-rMid=489 是弧带带顶点、扇区中心恒偏移 ±w/2 取不到 489——第 2 轮 C5
+留痕更正〕；x∈[182.8,1097.2] 画面内三带分类〔第 2 轮 C2 判别化，见 R8〕），
+J4 字面逐条满足、无需豁免条款。
+「径向」语义保留：扇区沿共同圆心的径向排布+扇区点选（与既有反馈轮绘制面
+同形态扩展）。
+
+### R3 · 0.45 系数换算表（J3/J5 档位；支持域=系数 ≥0.45 充要谓词：横屏
+CSS 宽 ≥576 且 CSS 高 ≥360）
+
+| 判据 | CSS px 下限 | ÷0.45 → 画布px | 落地面 |
+| --- | --- | --- | --- |
+| J3 命中区 | 44（触控下限） | 97.8 → **98** | META_BAR size=98、弧带厚度=98 |
+| J3 误触间距 | 12 | 26.7 → **27** | META_BAR gap=27 |
+| J5 底部 inset | 21（home indicator） | 46.7 → 危险区 y>753.3 | META_BAR y+h=738、弧带 y≤654 |
+| J5 左右 inset | 47（刘海横屏） | 104.4 → 危险区 x<104.4/x>1175.6 | META_BAR x∈[278.5,1001.5]、弧带外缘 [113.4,1166.6] |
+
+弧带扇区最小弦长（n=10 最挤档）= 2×1062×sin(2.7°) ≈ 100.1 ≥ 98；n=8 档
+127.5、道具 n=2 档 505。展开面与 META_BAR 命中面最小净距 36.3 ≥27（角步
+0.25°×三圈采样，锚 T4.5 实测；§十五前文书写的 36.2 为 27° 修正前参数的
+旧值——第 2 轮 C5 留痕更正）。
+
+### R4 · J5 安全区换算面
+
+index.html `viewport-fit=cover` + `:root` 自定义属性桥（--sai-* = env(...)，
+宿主不支持 env 时 fallback 0px）；AG.Input.readSafeAreaInsetsCss 运行时读取
+（读取失败/非数值一律 0——file:// 直开与 stub 环境行为一致）；
+AG.Input.safeAreaCanvasCoords 纯函数按 contain 系数换算进画布坐标系
+（画布 px = CSS px ÷ scale）——锚 T6 逐档行为断言+注册面危险区断言。
+
+### R5 · J6 帧预算承载
+
+META_BAR/RADIAL_BAND 为模块级常量结构（锚断言同一引用）；metaBarButtons
+常量面→按钮实例纯函数（条件件隐藏时连续重排、间距恒 27）；radial.entries
+仅在展开事件构建一次（game.buildRadialEntries——存量/池盘点与反馈轮
+fieldHudState 同源），渲染帧经 fieldHudState 引用直传（零拷贝，锚 T7.4
+断言渲染间引用不变）；弧带 alpha 由固定步长时钟逻辑步推进（updateFieldHud
+消费 radialOpen=0.12s 令牌、渲染只读，锚 T7.5 纯渲染间逐位不变）。
+
+### R6 · 判据域适形声明（≥2 模态的热区外件）
+
+「每个动作 ≥2 模态可达」的判据域=对局漏斗动作（contract 列举面）。三类
+热区外既有件按 J4「等效替代路径」条款处置（锚 T5.4/T5.5 断言替代路径
+注册面+行为面在场）：①顶部 40×40 mute/helpbtn 小钮=热区外既有指针路径
+（d1 信息架构基线不回退），替代路径=META_BAR meta.mute/meta.help；
+②暂停面板四钮（300×52，d1 基线）替代路径=键盘 p/Esc/r+meta.pause/
+meta.restart；③设置面板/菜单 UI 按钮动作=pointer 事件触控同源（天然可达）
++部分键盘绑定（menuStart/backOrMenu 条目如实声明）。暂停态 META_BAR 让位
+暂停面板（buttons() 分支既有语义——面板是暂停态唯一动作面），meta.pause
+恢复路径=面板继续钮/键盘 p。
+
+## 十七、d2 实现轮第 2 轮质疑处置记录（C1–C6，2026-12-06）
+
+上一轮 Challenger 六条质疑（C1=P1、C2–C6=P2 pending）逐条处置留痕。
+
+### C1（P1）· META_BAR 纯命中面 → 命中+绘制一体
+
+质疑成立（可发现性维度功能缺失：play 态任何渲染帧零 META_BAR 绘制操作，
+三处「常驻拇指区一排」宣称与实现矛盾、弧带唯一展开入口不可见）。修复四件：
+
+1. **drawMetaBar**（view.js）：play 态非暂停时绘制 META_BAR 全件（暂停态让位
+   暂停面板，与 buttons() 命中分支同语义）；复用 drawButton 既有管线（渐变/
+   按下态 pressT/hover 渐近辉光——触控件以按下态承担 hover 视觉语义）。
+2. **drawButton 字号 opt**：第 7 参 opt.fontPx 覆盖标签字号，META_BAR 用
+   26 画布px = J1 关键判读档（0.45 最差档 11.7 CSS px → 0.30°）；缺省 20
+   不变（菜单/面板按钮路径行为零变化）。
+3. **展开态 label 状态面**：对应弧带展开中的弹种/道具钮 label=「收起」
+   （同钮 toggle 语义可发现；metaBarLabel 实例化换算，注册面常量与命中
+   几何不变）。
+4. **T9 渲染面锚**（diag_touch_reach 新组，记录型 ctx 驱动真实 render）：
+   T9.1 六钮标签 fillText 在案（y∈[640,738] 注册面域）+ T9.1b 98×98 衬底
+   路径（arcTo@y=640 去重 ≥6）+ T9.2 展开态弧带 arc（RADIAL_BAND 圆心）
+   与条目文字、「收起」label 在案 + T9.3 相机动效窗对位（见下）。绘制面
+   回退（删除 drawMetaBar 调用）自此变红——可发现性与行为漏斗同锚承载。
+
+**连带修正（实现依赖假设被自查推翻）**：弧带绘制原在 drawFieldHud 的相机
+变换内，而命中面 radialSectorAt 消费屏幕逻辑坐标（gameCoordsFromRect 同层）
+——相机动效窗（camPan amp=14 微运镜 / camKill zoom 1.16 聚焦 / camPulse
+脉冲；弧带门禁 phase=aim 允许运镜窗内展开）内命中-绘制错位最大 14 画布px
+，扇区宽 54–67 画布px 量级下可跨扇区界（点视觉所在扇区命中判定落在相邻
+扇区）。修复：弧带绘制迁出相机变换（drawRadialBand 屏幕坐标层，render
+play 分支在相机 restore 后调用；仪器层徽标/量角器/蓄力环仍留相机变换内
+——世界锚定现场件与模态选择器的坐标系语义不同）。T9.3 机械承载：camera
+x=14/zoom=1.16 帧下弧带 arc 与 META_BAR 衬底的记录矩阵近似恒等（屏幕坐标
+层）；弧带回退进相机变换的形态在此红。
+
+### C2（P2）· J4 x 域谓词判别化
+
+质疑成立（cx≤W/6 ∪ (W/6,5W/6) ∪ ≥5W/6 三段并集覆盖整个实数轴——字面恒真
+断言；注入 RADIAL_BAND.cx 640→120 使部分扇区中心 x<0 仍全绿实证）。修复：
+锚 T5 谓词改为 **j4Band 画面内有界三带分类**（[0,W] 内归类 edgeL/center/
+edgeR；画面外即红）——同款 cx→120 注入（扇区中心 x∈[-97,337] 含负值）
+在此变红；画面内带间漂移按 J4 双手持机语义合法（拇指弧带覆盖画面全宽的
+下半部，y≥0.55H 仍是全量必要条件）。档案 §六 J4 行机械承载同步。
+
+### C3（P2）· buttonAt 零新建 + 判别式实例化
+
+质疑成立（命中路径每次 pointer 事件新建 6 对象+数组；T7.6 判别式只比较
+id，「返回新建对象」注入全绿误判实证）。修复两件：
+
+1. **buttons() play 态热面缓存**（view.js btnCache）：键=game 引用+数字签名
+   （muted / 操作者门禁 / settingsOpen 防御位；hudButtons 的全部逐事件可变
+   依赖）——同态复用同一实例数组，命中路径（buttonAt→buttons）与
+   updateButtonFx 逐帧消费共享零对象分配；菜单/暂停/胜负/设置面板面为低频
+   交互面维持每次重建（标签随面板态联动，不在 J6 帧预算面）。
+2. **T7.6 判别式实例同一化**：两次 buttonAt 严格 === 同一实例、且 ===
+   buttons() 按钮面内同 id 元素——返回新建对象的注入在此红。
+
+### C4（P2）· diag_suite 偶发失败归因 + 修复
+
+质疑成立（残余偶发率 ~5% 量级、无法归因）。本轮归因成功：**失败源=
+diag_touch_reach 的拖拽发射锚组（T3.10/T3.12/T3.13）对随机地形的敏感**——
+releaseDrag 发射门禁 preview.samples ≥3，随机地形（中点位移）偶发在炮口
+前方生成近峰使陡射弹道 <3 采样点落地：发射路径照常、fire 未触发、锚红。
+实测 20 次复跑 1 次红（5%，与上一轮 diag_suite 未归因首跑失败率同量级；
+失败锚固定 T3.10、其余 46 断言全绿）。修复：锚侧 flatTerrain 确定性构造
+（与真实 terrain 对象同构：heights 全列 y=740 < maxDepth、groundY 闭包
+——Physics.simulate 只消费 groundY/width/maxDepth）——弹道恒在高处飞行
+不撞地、发射确定性发生；锚测的是拖拽发射路径，不是随机地形能否挡住弹道
+（产品行为零变化）。修复后残余率定界：diag_touch_reach 修复后 20 次复跑
+零失败（修复前同法 20 次 1 失败）、diag_fire_guard 修复后 8 次 + suite 级
+4 实例并行（~120 node 进程）+ 串行 3 轮全零失败——拖拽发射×随机地形敏感
+家族（两脚本四处）全部消除，C4 残余偶发面闭合。
+
+### C5（P2）· 留痕数字更正
+
+三处按锚实测更正：R2「y∈[489,587.2]」→「y∈[490.2,587.2]」（489=带顶点
+cy-rMid、任何档位扇区中心取不到）；R3「最小净距 36.2」→「36.3」（27° 修正
+后参数实测值）；锚头注释「y∈[489,590]」→ 同步实测域。view.js RADIAL_BAND
+注释同步。
+
+**注入检验入库**（scripts/diag_touch_reach_inject.sh，可复跑零仓库修改）：
+四型注入各自必须红——INJ-a 删 drawMetaBar 调用（T9.1 红）/ INJ-b 弧带搬回
+相机变换（T9.3 红）/ INJ-c RADIAL_BAND.cx→120（T5.3 红；修复前该向量全绿
+误判）/ INJ-d buttonAt 返回新建对象（T7.6 红；修复前同型全绿误判）+ 基线
+绿——DIAG_INJECT_OK 承载；上轮 C4 的「注入证据依赖 /tmp 脚本存活」取舍
+以入库消除。
+
+### C6（P2）· wild/双人热座弧带行为锚补齐
+
+质疑成立（n=10 仅有纯几何断言、two 模式弧带行为面沉默）。修复：T3.15
+wild 局弧带行为锚（展开 10 扇区=Weapons.count()+ruleCount()、扇区点选 →
+selectWeapon(8) 换位炮生效 weaponIdx→8）；T3.16 双人热座双方弧带可达锚
+（P1 点选生效 → 轮转 P2（activeActor=turn）展开同 8 扇区 → 点选生效）。

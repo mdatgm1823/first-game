@@ -2,9 +2,19 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>炮火阵地 · Artillery Duel</title>
 <style>
+  /* J5 安全区：viewport-fit=cover 下 env(safe-area-inset-*) 经自定义属性
+   * 桥暴露给 JS（AG.Input.readSafeAreaInsetsCss 读取），再经
+   * safeAreaCanvasCoords 纯函数按 contain 系数换算进画布坐标系。宿主
+   * 不支持 env 时 fallback 0px=无危险区（file:// 直开行为一致）。 */
+  :root {
+    --sai-top: env(safe-area-inset-top, 0px);
+    --sai-bottom: env(safe-area-inset-bottom, 0px);
+    --sai-left: env(safe-area-inset-left, 0px);
+    --sai-right: env(safe-area-inset-right, 0px);
+  }
   html, body {
     margin: 0;
     padding: 0;

@@ -350,6 +350,22 @@ var g = AG.Game.game;
   AG.Game.startGame('two');
   pump(2);
   var t0 = g.tanks[0];
+  /* 场景可靠性修复（d2 轮交付面自检发现）：aimDrag 的弹道预览解算在随机
+   * 地形尖峰落入坦克前方近距弹道走廊时提前终止（samples<3，400 局扫描
+   * 旧场景 0.75% 局数触发）——releaseDrag 的「样本不足不发射」防线正确
+   * 拒发（无 fire 幽灵披露），本断言对全量 150 进程并行复跑偶发空转红。
+   * 压平坦克前方弹道走廊（heights 直写=机械锚 stub 面同族）保证场景恒
+   * 产出有效拖拽发射；断言语义（拖拽链披露时序）逐字不变。 */
+  (function () {
+    var h = g.terrain.heights;
+    var gy0 = g.terrain.groundY(t0.x);
+    var x0 = Math.max(0, Math.round(t0.x) - 40);
+    var x1 = Math.min(g.terrain.width - 1, Math.round(t0.x) + (t0.facing > 0 ? 560 : -560));
+    /* heights 直写（colAt=round(x)+100）；离屏缓存不置空（渲染路径消费
+     * cache.getContext——置 null 崩溃；锚断言走 groundY 逻辑面、缓存陈旧
+     * 对本锚无影响） */
+    for (var xx = x0; xx <= x1; xx++) h[xx + 100] = gy0;
+  })();
   g.drag = true;
   g.aimDrag(t0.x + t0.facing * 110, t0.y - 110);
   pump(1);

@@ -70,11 +70,116 @@ AG.View = (function () {
       { id: 'menu', x: W / 2 + 20, y: 560, w: 300, h: 56, label: '返回主菜单' }
     ];
   }
+  /* —— 触控一等交互件注册面（d2：J3/J4/J5 人机功效判据的机械承载面，
+   * diag_touch_reach 锚消费；常量结构——实例化经纯函数，逐帧零 alloc） ——
+   *
+   * META_BAR（play 态元操作栏，下半中央带）：
+   *   J4 拇指弧带：件中心 y = 689 ≥ 440（=800×0.55）、x 域 ⊂ 下半中央带
+   *   [213.33,1066.67]；J3 命中区 98×98 画布px（=0.45 系数律下 44.1 CSS px
+   *   触控下限）、相邻边缘间距 27 画布px（=12.15 CSS px 误触防线）；
+   *   J5 安全区：y+h=738 ≤ 753.3（最差支持档底 inset 21 CSS px ÷0.45）、
+   *   x 域 ⊂ [104.4,1175.6]（左右 inset 47 CSS px ÷0.45）。
+   *   弹种/道具两钮为操作者面条件件（人类行动方在场才实例化——与徽标
+   *   F5 门禁同语义），隐藏时连续重排、间距恒 27。
+   *
+   * 顶部 40×40 小钮（mute/helpbtn）= 热区外既有件（J4 条款：等效替代路径
+   *   = META_BAR meta.mute / meta.help；指针路径保留——d1 信息架构基线）。 */
+  var META_BAR = {
+    y: 640, size: 98, gap: 27,
+    items: [
+      { id: 'meta.pause', label: '暂停' },
+      { id: 'meta.wheel', label: '弹种' },
+      { id: 'meta.item', label: '道具' },
+      { id: 'meta.restart', label: '重开' },
+      { id: 'meta.help', label: '帮助' },
+      { id: 'meta.mute', label: '声音' }
+    ]
+  };
+  /* meta.wheel / meta.item 的操作者面门禁（activeActor 在场） */
+  function metaBarItemLive(game, id) {
+    if (id !== 'meta.wheel' && id !== 'meta.item') return true;
+    return typeof game.activeActor === 'function' && game.activeActor() !== null;
+  }
+  /* 展开态 label 状态面（可发现性：同钮 toggle 语义可见——对应弧带展开中
+   * 该钮显示「收起」；命中几何与注册面常量不变，label 是实例化换算面） */
+  function metaBarLabel(game, id, base) {
+    var fh = game.fieldHud;
+    if (fh && fh.radial && fh.radial.open) {
+      if (id === 'meta.wheel' && fh.radial.kind === 'weapon') return '收起';
+      if (id === 'meta.item' && fh.radial.kind === 'item') return '收起';
+    }
+    return base;
+  }
+  /* 常量注册面 → 按钮实例（纯函数；条件件隐藏时连续重排） */
+  function metaBarButtons(game) {
+    var list = [];
+    var size = META_BAR.size, gap = META_BAR.gap;
+    var live = [];
+    var i;
+    for (i = 0; i < META_BAR.items.length; i++) {
+      if (metaBarItemLive(game, META_BAR.items[i].id)) live.push(META_BAR.items[i]);
+    }
+    var total = live.length * size + (live.length - 1) * gap;
+    var x = (W - total) / 2;
+    for (i = 0; i < live.length; i++) {
+      list.push({ id: live[i].id, x: x, y: META_BAR.y, w: size, h: size,
+        label: metaBarLabel(game, live[i].id, live[i].label) });
+      x += size + gap;
+    }
+    return list;
+  }
+
+  /* —— 触控径向弧带几何（弹种/道具展开面：径向轮的拇指弧带适形） ——
+   * 扇区沿共同圆心径向排布的大半径浅弧带：圆心沉在画布外下方，扇区带
+   * 全部落在 J4 拇指弧带域内（全环轮在「全扇区中心 y≥440 + 轮完整在
+   * 画面内 + 扇区命中区≥98 + n≥8」联立下无解——rMid+rOut≤360 画布px
+   * 与 rIn≥128 冲突；适形推导见 diag_touch_reach 锚注释与设计档案 §十六）。
+   *   J3：径向厚度 = 1160-1062 = 98 画布px；最小弦长（n=10 最挤档）
+   *   = 2×1062×sin(2.7°) ≈ 100.1 ≥ 98。
+   *   J4：扇区中心（rMid=1111）y ∈ [490.2,587.2] ≥ 440（n=10 档实测；
+   *   cy-rMid=489 是带顶点、扇区中心恒偏移 ±w/2 取不到 489）；x ∈
+   *   [182.8,1097.2]，画面内三带分类——J4 域判别见 diag_touch_reach T5。
+   *   J5：总弧半角 27°——扇区外缘 x=640±1160×sin(27°)=[113.4,1166.6] ⊂
+   *   危险区内界 [104.4,1175.6]（最差支持档左右 inset 47 CSS px ÷0.45，
+   *   margin 9 画布px）；弧带 y 域 ⊂ [440,654] ≤ 753.3 底安全区内界。
+   *   与 META_BAR 命中面不相交（θ≥25.3° 的弧带点 x≥1094 或 ≤186，在
+   *   META_BAR x 域外；中间扇区 y≤538 与 META_BAR y=640 净距 ≥27）。 */
+  var RADIAL_BAND = {
+    cx: 640, cy: 1600,
+    rIn: 1062, rOut: 1160,
+    halfArc: 27 * Math.PI / 180
+  };
+  /* 扇区角域（i=0 最左）：φ_i ∈ [-π/2-halfArc+i·w, -π/2-halfArc+(i+1)·w] */
+  function radialSectorWidth(n) {
+    return (2 * RADIAL_BAND.halfArc) / n;
+  }
+  /* 扇区命中纯函数（pointerdown 事件路径；展开态才可命中）。
+   * 返回 { kind, idx } 或 null——与 drawRadialBand 同一常量推导。 */
+  function radialSectorAt(game, x, y) {
+    var fh = game && game.fieldHud;
+    if (!fh || !fh.radial || !fh.radial.open) return null;
+    var n = fh.radial.entries.length;
+    if (n <= 0) return null;
+    var dx = x - RADIAL_BAND.cx, dy = y - RADIAL_BAND.cy;
+    var r = Math.sqrt(dx * dx + dy * dy);
+    if (r < RADIAL_BAND.rIn || r > RADIAL_BAND.rOut) return null;
+    var phi = Math.atan2(dy, dx);
+    var w = radialSectorWidth(n);
+    var rel = phi - (-Math.PI / 2 - RADIAL_BAND.halfArc);
+    if (rel < 0 || rel >= n * w) return null;
+    return { kind: fh.radial.kind, idx: Math.floor(rel / w) };
+  }
+
   function hudButtons(game) {
-    return [
+    /* play 态：META_BAR 触控一等件（下半中央带）+ 顶部小钮（热区外既有
+     * 指针路径保留，J4 替代路径=META_BAR 同动作大钮）；gameover 态：仅
+     * 顶部小钮（现状）。 */
+    var topBtns = [
       { id: 'mute', x: W - 56, y: 12, w: 40, h: 40, label: game.muted ? '🔇' : '🔊' },
       { id: 'helpbtn', x: W - 104, y: 12, w: 40, h: 40, label: '?' }
     ];
+    if (game.state !== 'play') return topBtns;
+    return metaBarButtons(game).concat(topBtns);
   }
   /* 设置面板（主菜单与暂停态共用同一行为面）：音量/静音/难度/地形偏好/音乐 */
   function themePrefLabel(game) {
@@ -107,16 +212,37 @@ AG.View = (function () {
       { id: 'pausesettings', x: W / 2 - 150, y: 540, w: 300, h: 52, label: '设 置' }
     ];
   }
+  /* play 态热面按钮缓存（d2 第 2 轮 C3 处置：命中路径零新建——同态复用
+   * 同一实例数组，buttonAt 返回的按钮对象跨事件稳定；updateButtonFx 的
+   * 逐帧 buttons() 消费同享零 alloc）。键 = game 引用 + 数字签名；签名位
+   * 覆盖 hudButtons 的全部逐事件可变依赖：muted（顶部小钮 label）、
+   * 操作者门禁（meta.wheel/item 条件件）、settingsOpen（不可达防御位——
+   * 未暂停热面行为面保持既有 hudButtons 语义）、弧带开合与 kind（第 3 轮
+   * C2 处置：metaBarLabel 展开态换算「收起」消费 fh.radial.open/kind——
+   * 签名漏位时缓存命中返回 label 停旧值的实例，与 metaBarButtons 实时
+   * 重建不等价；位 8=开合、位 16/32=weapon/item）。菜单/暂停/胜负/设置面板
+   * 面为低频交互面，维持每次重建（标签随面板态联动，不在 J6 帧预算面）。 */
+  var btnCache = { game: null, sig: -1, list: null };
   function buttons(game) {
     if (game.state === 'menu') {
       return game.settingsOpen ? settingsButtons(game) : menuButtons(game);
     }
     if (game.state === 'gameover') return overButtons().concat(hudButtons(game));
-    /* play 态：暂停面板 / 暂停中的设置面板 / 常规 HUD */
+    /* play 态：暂停面板 / 暂停中的设置面板 / 常规 HUD（缓存面） */
     if (game.paused) {
       return game.settingsOpen ? settingsButtons(game) : pauseButtons(game);
     }
-    return hudButtons(game);
+    var sig = (game.muted ? 1 : 0)
+      | (metaBarItemLive(game, 'meta.wheel') ? 2 : 0)
+      | (game.settingsOpen ? 4 : 0)
+      | (game.fieldHud && game.fieldHud.radial && game.fieldHud.radial.open ? 8 : 0)
+      | (game.fieldHud && game.fieldHud.radial && game.fieldHud.radial.kind === 'weapon' ? 16 : 0)
+      | (game.fieldHud && game.fieldHud.radial && game.fieldHud.radial.kind === 'item' ? 32 : 0);
+    if (btnCache.game === game && btnCache.sig === sig && btnCache.list) return btnCache.list;
+    btnCache.game = game;
+    btnCache.sig = sig;
+    btnCache.list = hudButtons(game);
+    return btnCache.list;
   }
   function buttonAt(game, mx, my) {
     var list = buttons(game);
@@ -147,7 +273,9 @@ AG.View = (function () {
   }
 
   /* —— 通用绘制小件 —— */
-  function drawButton(ctx, b, hot, t, th, game) {
+  /* opt（可选）：fontPx 覆盖标签字号（META_BAR 触控一等钮 26=J1 关键判读
+   * 档——0.45 最差档 11.7 CSS px→0.30°；菜单/面板按钮缺省 20 保持不变）。 */
+  function drawButton(ctx, b, hot, t, th, game, opt) {
     var hovered = hot && hot.id === b.id;
     /* 动效状态由 game 挂固定步长时钟推进（game.buttonFx），渲染只读取：
      * hoverT ∈ [0,1] 渐近、pressT 点击脉冲衰减；缩放 + 辉光呼吸可区分。 */
@@ -182,7 +310,7 @@ AG.View = (function () {
       ctx.shadowBlur = 0;
     }
     ctx.fillStyle = motion.mixHex('#d6e2f5', '#ffffff', Math.max(h, pr));
-    ctx.font = '600 20px ' + FONT;
+    ctx.font = '600 ' + (opt && opt.fontPx ? opt.fontPx : 20) + 'px ' + FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
@@ -1229,6 +1357,7 @@ AG.View = (function () {
       gauge: { visible: false, alpha: 0, angle: 0, power: 0, x: 0, y: 0, facing: 1 },
       charge: { visible: false, ratio: 0, x: 0, y: 0 },
       wheel: { visible: false, alpha: 0, kind: null, entries: [], x: 0, y: 0 },
+      radial: { open: false, alpha: 0, kind: null, tankIdx: -1, entries: [] },
       badge: { visible: false, label: '', color: '', ammo: '', x: 0, y: 0, facing: 1 },
       ghosts: []
     };
@@ -1240,6 +1369,16 @@ AG.View = (function () {
       if (!t) return null;
       var gy = game.terrain ? game.terrain.groundY(t.x) : null;
       return { tank: t, y: gy === null ? t.y : gy };
+    }
+
+    /* 触控径向弧带（展开态）：entries 引用直传（零拷贝——J6：条目数组
+     * 仅在展开事件构建，渲染帧只读；diag_touch_reach 断言渲染间引用不变） */
+    if (fh.radial && fh.radial.open && fh.radial.entries.length > 0) {
+      out.radial.open = true;
+      out.radial.alpha = Math.min(1, fh.radial.t / AG.Tokens.MOTION.radialOpen);
+      out.radial.kind = fh.radial.kind;
+      out.radial.tankIdx = fh.radial.tankIdx;
+      out.radial.entries = fh.radial.entries;
     }
 
     /* 量角器仪器面板：炮管根部角度弧刻度 + 度数文本 + 力度读数 */
@@ -1350,8 +1489,8 @@ AG.View = (function () {
    * 消费 fieldHudState 同一状态面。隐没层操作参数全部过 J1/J2 判据
    * （字号经 HUD_SPECS 注册面），「调整时淡入、驻留后淡出」生命周期
    * 不变——重定标只动形态与尺寸，不动时间结构） —— */
-  function drawFieldHud(ctx, game, th) {
-    var s = fieldHudState(game);
+  function drawFieldHud(ctx, game, th, sArg) {
+    var s = sArg || fieldHudState(game);
     if (!s.visible) return;
 
     /* 常驻弹种徽标（当前行动方坦克上方：色点+当前弹种名〔关键判读
@@ -1545,6 +1684,87 @@ AG.View = (function () {
     }
   }
 
+  /* —— 触控交互层（屏幕坐标固定层；render play 分支在相机变换 restore 后
+   * 调用——命中面 radialSectorAt/buttonAt 与绘制同一坐标系，相机动效窗
+   * （camPan amp=14 微运镜 / camKill zoom 1.16 聚焦 / camPulse 脉冲）不产生
+   * 命中-绘制错位。d2 第 2 轮 C1 修复的一部分：弧带原在 drawFieldHud 的
+   * 相机变换内，运镜/聚焦窗内与屏幕坐标命中面错位（扇区宽 54–67 画布px
+   * 量级下 14 画布px 偏移可跨扇区界），本迁移使命中几何=绘制几何逐位同源。
+   * 仪器层（徽标/量角器/蓄力环）仍留相机变换内——它们是世界锚定现场件，
+   * 与弧带（模态选择器）的坐标系语义不同。 —— */
+
+  /* META_BAR 元操作栏绘制（C1 修复：可发现性——纯命中面缺陷修复为命中+
+   * 绘制一体；三处宣称「常驻拇指区一排」自此与实现一致）。play 态常驻、
+   * 暂停态让位暂停面板（与 buttons() 命中分支同语义）；复用 drawButton
+   * 管线（渐变/按下态 pressT/hover 渐近辉光——触控件以按下态承担 hover
+   * 视觉语义），标签 26 画布px = J1 关键判读档（0.45 最差档 11.7 CSS px
+   * → 0.30°）。 */
+  function drawMetaBar(ctx, game, th) {
+    if (game.state !== 'play' || game.paused) return;
+    var list = metaBarButtons(game);
+    var hot = game.mouse.overButton;
+    for (var i = 0; i < list.length; i++) {
+      drawButton(ctx, list[i], hot, game.time, th, game, { fontPx: 26 });
+    }
+  }
+
+  /* 触控径向弧带（展开态绘制；META_BAR 弹种/道具钮触发的现场展开面）：
+   * 扇区色块+当前高亮（反馈轮同形态）沿 RADIAL_BAND 圆心径向排布，
+   * 条目名（critical 26px）与存量（reading 22px）径向错行水平放置——
+   * 字号/暗描边衬底经 HUD_SPECS 注册条目（wheel.entry/wheel.ammo）消费
+   * （J1 字号档 / J2 有效衬底链继承；J3/J4/J5 几何判据见 RADIAL_BAND 注）。
+   * 绘制坐标 = RADIAL_BAND 常量（屏幕坐标）——与 radialSectorAt 命中几何
+   * 逐位同源（同一常量推导，锚 T9 断言）。 */
+  function drawRadialBand(ctx, game, th, sArg) {
+    var s = sArg || fieldHudState(game);
+    if (!s.radial.open || s.radial.alpha <= 0.01) return;
+    var rd = s.radial;
+    var rn = rd.entries.length;
+    var rw = radialSectorWidth(rn);
+    var rPhi0 = -Math.PI / 2 - RADIAL_BAND.halfArc;
+    var rName = RADIAL_BAND.rIn + 34;
+    var rAmmo = RADIAL_BAND.rOut - 20;
+    ctx.save();
+    for (var ri = 0; ri < rn; ri++) {
+      var re = rd.entries[ri];
+      var ra0 = rPhi0 + ri * rw - 0.008;
+      var ra1 = rPhi0 + (ri + 1) * rw + 0.008;
+      ctx.beginPath();
+      ctx.arc(RADIAL_BAND.cx, RADIAL_BAND.cy, RADIAL_BAND.rOut, ra0, ra1);
+      ctx.arc(RADIAL_BAND.cx, RADIAL_BAND.cy, RADIAL_BAND.rIn, ra1, ra0, true);
+      ctx.closePath();
+      ctx.fillStyle = re.color;
+      ctx.globalAlpha = rd.alpha * (re.current ? 0.95 : 0.4);
+      ctx.fill();
+      if (re.current) {
+        ctx.globalAlpha = rd.alpha;
+        ctx.strokeStyle = th.ui.accent;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+      var rmid = rPhi0 + (ri + 0.5) * rw;
+      var namX = RADIAL_BAND.cx + Math.cos(rmid) * rName;
+      var namY = RADIAL_BAND.cy + Math.sin(rmid) * rName;
+      var ammX = RADIAL_BAND.cx + Math.cos(rmid) * rAmmo;
+      var ammY = RADIAL_BAND.cy + Math.sin(rmid) * rAmmo;
+      ctx.globalAlpha = rd.alpha;
+      ctx.font = hudFont('wheel.entry', 700);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = hudSpec('wheel.entry').bg;
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(re.label, namX, namY);
+      ctx.fillStyle = th.ui.textHi;
+      ctx.fillText(re.label, namX, namY);
+      ctx.font = hudFont('wheel.ammo');
+      ctx.strokeStyle = hudSpec('wheel.ammo').bg;
+      ctx.strokeText(re.ammo, ammX, ammY);
+      ctx.fillStyle = th.ui.textHi;
+      ctx.fillText(re.ammo, ammX, ammY);
+    }
+    ctx.restore();
+  }
+
   function drawHelp(ctx, th) {
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 14, 0.82)';
@@ -1562,6 +1782,9 @@ AG.View = (function () {
       ['Q / E', '使用道具：修复包 / 护盾（消耗本回合）'],
       ['空格 或 回车', '发射'],
       ['鼠标拖拽', '从炮台拖出方向与力度，松开发射'],
+      ['触控 · 底部操作栏', '暂停 / 弹种 / 道具 / 重开 / 帮助 / 声音（对局中常驻拇指区）'],
+      ['触控 · 弹种 / 道具', '点「弹种」或「道具」展开弧形轮，点扇区选择（弧带外点击收起）'],
+      ['触控 · 瞄准', '与鼠标拖拽同手势：拖出方向与力度，松开发射'],
       ['P / Esc', '暂停或继续（对局中；面板在位先关面板）；菜单/胜负面 Esc 回主菜单'],
       ['M / R', '静音切换 / 重开一局'],
       ['H', '打开 / 关闭本说明'],
@@ -1571,7 +1794,7 @@ AG.View = (function () {
     ];
     ctx.font = '500 17px ' + FONT;
     for (var i = 0; i < rows.length; i++) {
-      var y = 168 + i * 26;
+      var y = 162 + i * 22; /* 16 行触控说明扩充后行距 22（尾行 y=492 不压底部文本区） */
       ctx.textAlign = 'right';
       ctx.fillStyle = '#8fd0ff';
       ctx.fillText(rows[i][0], W / 2 - 30, y);
@@ -2093,12 +2316,18 @@ AG.View = (function () {
       drawGameOverUI(ctx, game, th);
     } else {
       drawHud(ctx, game, th);
-      /* 现场 HUD：与像素层同一相机变换（对位），文字保持全分辨率矢量精绘 */
+      /* 现场 HUD：与像素层同一相机变换（对位），文字保持全分辨率矢量精绘
+       * （状态面单次调用，drawFieldHud/drawRadialBand 共享同一 s——J6） */
+      var fhS = fieldHudState(game);
       ctx.save();
       applyCameraTransform(ctx, cp);
       drawTankLabels(ctx, game, th);
-      drawFieldHud(ctx, game, th);
+      drawFieldHud(ctx, game, th, fhS);
       ctx.restore();
+      /* 触控交互层：META_BAR 元操作栏 + 弧带展开面（屏幕坐标固定层，
+       * 命中=绘制同坐标系——见 drawMetaBar/drawRadialBand 注） */
+      drawMetaBar(ctx, game, th);
+      drawRadialBand(ctx, game, th, fhS);
       if (game.paused) drawPausePanel(ctx, game, th); /* 冻结画面之上暂停遮罩/面板 */
     }
     drawVignetteOn(ctx);
@@ -2159,6 +2388,14 @@ AG.View = (function () {
     J1_TIERS: J1_TIERS,
     briefingState: briefingState,
     BRIEF_GEO: BRIEF_GEO,
-    LOAD_GLYPHS: LOAD_GLYPHS
+    LOAD_GLYPHS: LOAD_GLYPHS,
+    /* 触控一等交互件公开面（diag_touch_reach 机械锚与 input 分发共用
+     * 同一实现）：META_BAR 元操作栏常量注册面（J3/J4/J5 几何承载）、
+     * RADIAL_BAND 弧带几何常量（径向轮适形推导入注释）、radialSectorAt
+     * 扇区命中纯函数、metaBarButtons 常量面→按钮实例纯函数。 */
+    META_BAR: META_BAR,
+    RADIAL_BAND: RADIAL_BAND,
+    radialSectorAt: radialSectorAt,
+    metaBarButtons: metaBarButtons
   };
 })();
