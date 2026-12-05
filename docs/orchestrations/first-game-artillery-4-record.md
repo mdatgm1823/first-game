@@ -117,3 +117,12 @@ first-game-artillery-3-i2 止损保留交付 + diag_timed_mode 非确定性退�
 - freeze assertion[11]：verdict=passed exit=0（期望 0）command="node scripts/diag_input_keys.js && sh scripts/smoke_keys.sh && sh scripts/smoke_two_player.sh && sh scripts/smoke_visual.sh" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-4/assertions/first-game-artillery-4-d1/attempt-1/11.json
 - freeze assertion[12]：verdict=passed exit=0（期望 0）command="test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-4/assertions/first-game-artillery-4-d1/attempt-1/12.json
 - squash 代收：671658a50a42837b272b4ab16e0841a34119d480（branch=first-game-artillery-4-d1）
+### 预算结算 stopped_scope_cut （2026-12-05T05:37:00.974Z）
+
+- 编排实例：first-game-artillery-4 budget-settlement stopped_scope_cut c6d114173ca719a41098676e7b9b553bb1c05098fe4a2e20fa47990382543340
+- 预算：totalWallClockMs=14400000ms，stopStartThresholdMs=2700000ms
+- 锚 startedAt：2026-12-05T01:41:32.109Z
+- 预算线（startedAt + totalWallClockMs）：2026-12-05T05:41:32.109Z
+- 终态时间戳：2026-12-05T05:37:00.957Z
+- 超线：-271152ms（终态时间戳 − 预算线；正值即穿越预算线）
+
