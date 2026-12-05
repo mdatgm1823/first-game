@@ -54,3 +54,9 @@
 - 终态时间戳：2026-12-05T09:32:59.625Z
 - 超线：-333831ms（终态时间戳 − 预算线；正值即穿越预算线）
 
+### 终态 stopped_series_not_converged （2026-12-05T09:32:59.625Z）
+
+- phase：stopped_series_not_converged
+- 编排实例：first-game-artillery-5 f442d112724b9f8dc2e31c454719588ec1484996f66cefb969c1117a9a6b773a
+- 归因：iteration first-game-artillery-5-s2 series first-game-artillery-5-s2 did not reach a usable terminal phase: Child Workflow execution failed: external execution first-game-artillery-5-s2 did not reach a terminal phase within 7200000ms
+
