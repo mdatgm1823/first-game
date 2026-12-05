@@ -31,3 +31,19 @@
 - 协议版本：0.19.0
 - 编排实例：first-game-artillery-6 848e19b6d0799ef5fbbdd8ee4e0bb65f35b9524537c9ce569c43c3017839820c
 
+### 迭代 first-game-artillery-6-r0 attempt-1 （2026-12-05T10:42:05.088Z）
+
+- seriesName：first-game-artillery-6-r0
+- branch：first-game-artillery-6-r0
+- iteration worktree：/Users/midan/GitHub/first-game-worktrees/next-release-iterations/first-game-artillery-6-r0
+- series 终态：succeeded
+- ab-review：（本切片未启用 ab-review 命令）
+- freeze assertion[0]：verdict=passed exit=0（期望 0）command="node scripts/diag_rival_personas.js && node scripts/diag_audio_identity.js 2>/dev/null || node scripts/diag_audio_layers.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/0.json
+- freeze assertion[1]：verdict=passed exit=0（期望 0）command="sh scripts/smoke_voiced.sh && sh scripts/smoke_file.sh && sh scripts/smoke_http.sh" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/1.json
+- freeze assertion[2]：verdict=passed exit=0（期望 0）command="sh scripts/smoke_demo.sh 900000" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/2.json
+- freeze assertion[3]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/3.json
+- freeze assertion[4]：verdict=passed exit=0（期望 0）command="for s in scripts/diag_*.js; do case \"$s\" in *diag_ai_stats*) continue;; esac; node \"$s\" >/dev/null 2>&1 || { echo \"diag 失败: $s\"; exit 1; }; done\necho \"DIAG_FAMILY_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/4.json
+- freeze assertion[5]：verdict=passed exit=0（期望 0）command="node scripts/diag_ai_stats.js 12 && node scripts/diag_fire_guard.js && node scripts/diag_behavior_anchors.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/5.json
+- freeze assertion[6]：verdict=passed exit=0（期望 0）command="for s in scripts/smoke_*.sh; do case \"$s\" in *smoke_demo*) continue;; esac; sh \"$s\" >/dev/null 2>&1 || { echo \"smoke 失败: $s\"; exit 1; }; done\necho \"SMOKE_FAMILY_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/6.json
+- freeze assertion[7]：verdict=passed exit=0（期望 0）command="test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/7.json
+- squash 代收：6f4aec69a61c6749e783d5eaa8c787b96d92f95e（branch=first-game-artillery-6-r0）
