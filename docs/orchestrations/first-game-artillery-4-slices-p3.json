@@ -1,0 +1,54 @@
+{
+  "planVersion": 1,
+  "objective": "有声的对手戏 VOICED RIVALRY（音频/叙事/内容创意设计轮 p3 冻结切片，推导链见 docs/design/artillery-4-audio-narrative.md §五）：对局的戏剧维度两面合流——对手侧「宿敌登场」（人格=行为偏移×反应台词×身份三层同源，难度×人格正交、缺省中立零扰动）与声音侧「暮光主题曲」（MOTIF 动机材料五变奏+战况张力纯函数自适应混音+事件音效情绪语义表）。质询面③世界观命名以命名纪律承载（新增内容按暮光军语生成、存量命名不改）；质询面④生涯统计与成就落选归档（设计档案 §六）。人格与音频改动全部在当前代收基线之上实现（d1/d2 等先行迭代交付以实际 HEAD 为准），既有全家锚回归保持。",
+  "constraints": [
+    "零构建零依赖交付不变：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载外部资源文件），运行时不联网；美术与声音程序化生成（Canvas + WebAudio）；入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。音频与叙事突破在此边界内实现——限制的是依赖，不是想象力：真语音/TTS/外部音频资产均越界，台词形态裁决为无线电滴声（程序化 WebAudio）+文本横幅。",
+    "断言环境事实：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟一律走仓库 scripts/smoke_*.sh 已实证形状（断言命令不得直接引用 chrome-headless-shell）；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；台词横幅驻留计时、混音层与告急/高光音效触发全部由 game 侧固定步长时钟逻辑步推进、渲染只读取（game.banner 同款纪律）；demo/two/timed 观测面约定不破。",
+    "回归底线：既有功能（AI 对战/双人热座/弹种+道具/暂停/设置/暮光视觉基线/限时决斗，及代收基线上已交付的各模式）不得降级或移除；难度三档精度参数（js/ai.js DIFFICULTIES 误差注入/失手率/暴击率）逐字快照不变、AG.AI.plan 既有签名与缺省路径行为逐位一致（人格为纯函数选项面，默认零偏移=既有行为逐位一致，windMul/gravity 参数化先例）；中立路径（缺省未选人格/demo/two/AI 离线统计）AI 行为零扰动（diag_difficulty S 组统计锚与 diag_ai_stats 分布锚在中立路径逐字不变）；既有音效语义逐字保持（爆炸三层/风声单调调制/命中音高四级上行，diag_audio_layers B/C/F 组与 A/E 组不动），D 组（合成 BGM）按动机方向更新数值面属本轮契约工作、语义结构保持（D1 调度在场/D2 变奏间可区分/D3 静音零节点）。",
+    "人格纪律：人格=风格层（策略偏移+台词），难度=精度层（误差注入参数逐字不变），两层不得混义；人格偏移仅在 pve/timed 玩家所选人格生效，缺省人格=中立（零偏移零台词），demo/two 恒中立；台词与偏移确定性（事件+局内计数器驱动，禁 Math.random 驱动台词选择与策略偏移）；静音/无手势/音频异常不影响台词文本面与游戏逻辑（既有「音频故障不影响游戏」纪律延伸）；命名纪律承载质询面③——新增内容（人格名/变奏名/台词语气）按暮光军语生成并确立军衔×代号纪律表，存量命名（游戏名/弹种名/难度名/主题名/模式名）不改。",
+    "assertions 必须零依赖可跑（沿用 scripts/ 已实证模板，新增行为加 scripts/diag_* 锚与 scripts/smoke_* 冒烟）；不得在产品代码中为断言加后门或探测逻辑；音频锚用记录型 stub AudioContext 的已实证形状（osc 频率/参数事件序列断言，不依赖真实音频输出）；断言不依赖像素精确哈希；提交纪律：commit message 用简体中文；每轮自然终态树干净、全部改动已提交；AC 与断言不写「contracts 工件入库」类子句；不引入 node_modules/pnpm/packages 结构。"
+  ],
+  "budget": { "totalWallClockMs": 14400000, "stopStartThresholdMs": 2700000 },
+  "rounds": [
+    {
+      "id": "first-game-artillery-4-d3",
+      "seriesName": "first-game-artillery-4-d3",
+      "branch": "first-game-artillery-4-d3",
+      "kind": "development",
+      "goal": "本轮让每一局听起来、读起来像一场戏——对手是可记忆的角色，战局的起落被听见（意图：对手戏与情感起落——趣味性的情绪维度；推导链：对局的戏剧结构——他者性三层原料 × 动机变奏与张力映射原理，详见 docs/design/artillery-4-audio-narrative.md §五）。①对手人格系统（对手侧）——人格表 ≥3 个可选人格+缺省中立：每人格含身份（军衔×代号+一句话自述，命名纪律=暮光军语，难度层沿用既有军衔名）、行为偏移（AI 弹种权重/道具倾向纯函数选项面，默认零偏移=既有行为逐位一致）、事件台词表（每事件类目克制条数）；难度×人格正交（难度三档精度参数逐字快照不变、同人格跨难度精度一致）；人格偏移仅 pve/timed 玩家所选人格生效，菜单人格选择器（难度选择器同构），two/demo/AI 离线统计恒中立零扰动。②台词系统（反应层）——事件触发器（AI 命中直击/失手/被暴击/残血告急/开局问候/胜败）确定性选择台词（同事件序同台词序，禁随机驱动）；台词横幅 game.banner 同构（驻留计时挂固定步长时钟逻辑步）；radio blip 前缀音效（人格专属音高=MOTIF 动机材料移调，人格间可区分）；静音/音频故障不影响台词文本面。③音频身份（声音侧）——MOTIF 动机材料（频率序列纯数据）+五变奏（menu/play/victory/defeat/desperation，确定性变换：移调/音序重排/节拍缩放/配器波形，音程向量共享结构机械可判、变奏间两两可区分）；victory/defeat 音效改用动机变奏（旧独立四音序列移除）；battleTension 战况张力纯函数（HP 占比差+残血输入）→混音参数单调映射（play 变奏紧张层增益/风声情绪参数）+张力阈值确定性切换 desperation 变奏；事件音效情绪语义表（发射=行动宣告/爆炸=结局揭示/命中四级=反馈梯度/风声=环境呼吸/BGM=局势基调/blip=对手在场，audio.js 注释+设计档案文档化）+新增绝境告急音与击杀高光音（时刻设计假设池的听觉承接面）。④机械锚——新增 diag_rival_personas（人格表盘点/行为偏移可区分/难度参数逐字快照/难度×人格正交/台词触发确定性与非触发零台词/中立路径 plan 输出逐位一致/two-demo 恒中立/blip 人格可区分）、diag_audio_identity（动机材料盘点/五变奏音程向量共享结构/变奏两两可区分/victory-defeat 用动机变奏/battleTension 单调与边界/混音参数单调/张力阈值切换确定性/静音面零节点/新增告急高光音效分层）与 smoke_voiced（浏览器冒烟：加载+人格选择器在位+对局泵帧零异常+台词横幅公开面，visual_smoke 同款 harness 形状）；既有全家 diag_*/smoke_* 复跑全部 exit 0（diag_audio_layers D 组数值面按动机方向更新——语义结构保持，B/C/F/A/E 组逐字不动）；README 与游戏内帮助相应更新（人格选择/台词/音频身份说明）。",
+      "scope": [
+        "范围内：对手人格系统（人格表 ≥3 可选+中立缺省：身份/行为偏移选项面/台词表；难度×人格正交；two/demo 恒中立；菜单人格选择器）；台词系统（事件触发器+确定性选择+横幅逻辑步推进+radio blip 动机移调）；音频身份（MOTIF 材料五变奏+victory/defeat 动机化+battleTension 纯函数+混音单调映射+desperation 阈值切换+事件音效情绪语义表+新增告急/高光音效）；命名纪律表（军衔×代号，档案+注释）；为上述新增行为新增 diag/smoke 机械锚；diag_audio_layers D 组数值面按动机方向更新；README 与游戏内帮助相应更新。",
+        "范围外：生涯统计与成就（设计档案 §六 归档，复活须生涯数据表设计+叙事模板+结算面方案）；玩法与视觉创意（归 p1/p2 已冻结切片）；高光运镜与慢镜头（p2 归档，复活前置不变）；载体多样化（p1 归档）；真语音/TTS/外部音频资产（零依赖红线）；全局改名（弹种/模式/难度/主题名不改）；改编排基础设施；联网；重写主循环时钟结构。",
+        "裁决面：Challenger 对难度×人格正交（难度参数逐字快照与中立路径零扰动）、台词确定性（同事件序同台词序）、动机变奏共享结构与锚面更新边界（D 组数值面 vs B/C/F/A/E 组逐字不动）、battleTension 单调映射、推导链与 AC 一致性对抗；人格数量、台词文本、变奏具体音高/节拍取值、张力阈值在本轮 Builder 判断。"
+      ],
+      "constraints": [
+        "零构建零依赖交付不变（纯静态 HTML/CSS/JS，程序化美术与声音，入口 index.html 内静态 <canvas>，全部 JS .js 文件 node --check 可解析，运行时不联网）；台词形态=程序化 radio blip+文本横幅，真语音/TTS/外部音频资产越界不采用。",
+        "难度三档精度参数（DIFFICULTIES 误差注入/失手率/暴击率）逐字快照不变；AG.AI.plan 人格选项面默认值与既有行为逐位一致（windMul/gravity 先例）；中立路径（缺省/demo/two/AI 离线统计）AI 行为零扰动（node scripts/diag_difficulty.js、node scripts/diag_ai_stats.js 12 回归必须过）；暂停冻结语义不回退（node scripts/diag_pause.js 回归必须过）；键位接线语义零改动（node scripts/diag_input_keys.js 回归必须过）。",
+        "台词横幅驻留计时、混音层与告急/高光音效触发全部由 game 侧固定步长时钟逻辑步推进（禁 rAF 驱动逻辑）；台词选择确定性（事件+局内计数器，禁 Math.random 驱动台词与偏移）；静音/无手势/音频异常不影响台词文本面与游戏逻辑；既有音效语义逐字保持：爆炸三层/风声单调调制/命中音高四级上行（node scripts/diag_audio_layers.js B/C/F/A/E 组回归必须过），D 组数值面按动机方向更新后语义结构保持（D1/D2/D3 语义锚逐条存活）。",
+        "命名纪律：新增内容（人格军衔×代号/变奏名/台词语气）按暮光军语生成，纪律表入设计档案与模块注释；存量命名（游戏名/弹种名/难度名/主题名/模式名）不改（node scripts/diag_difficulty.js U 组难度名 label 锚回归必须过）。",
+        "断言零依赖可跑、不在产品代码加测试后门；demo/two/timed 观测面约定不破（node scripts/diag_viewport.js、sh scripts/smoke_demo.sh 回归必须过）；提交纪律：commit message 用简体中文；终态树干净、全部改动已提交。AC 与断言不写「contracts 工件入库」类子句；不引入 node_modules/pnpm/packages 结构。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 人格表 WHEN 机械盘点 THEN ≥3 个可选人格+缺省中立（中立=零偏移零台词）；每人格含身份（军衔×代号+自述）、行为偏移参数、事件台词表三类字段；军衔×代号命名纪律表在模块注释与设计档案在案（机械锚：node scripts/diag_rival_personas.js 人格盘点面）",
+        "GIVEN 同难度不同人格 WHEN 同条件解算 THEN 行为偏移确定性可区分（弹种选择/道具倾向输出可区分）；GIVEN 同人格跨难度 THEN 精度行为恒由难度决定（误差注入参数同该难度原值逐位一致）；难度三档参数与既有值逐字快照一致（机械锚：node scripts/diag_rival_personas.js 正交面；回归 node scripts/diag_difficulty.js）",
+        "GIVEN 中立路径（缺省未选人格/demo/two/AI 离线统计）WHEN 解算 THEN plan 输出与既有行为逐位一致（零偏移）、零台词触发；diag_difficulty S 组统计锚与 diag_ai_stats 分布锚在中立路径复跑不变（机械锚：node scripts/diag_rival_personas.js 中立面；回归 node scripts/diag_ai_stats.js 12、node scripts/diag_difficulty.js）",
+        "GIVEN 台词触发事件 WHEN AI 命中直击/失手/被暴击/残血/开局/胜败 THEN 确定性选择台词（同事件序同台词序）、非触发时刻零台词；横幅驻留计时由固定步长时钟逻辑步推进（非 rAF）；radio blip 音高按人格派生自 MOTIF 材料且人格间可区分；静音与音频异常下台词文本面照常（机械锚：node scripts/diag_rival_personas.js 台词/blip 面；回归 node scripts/diag_pause.js）",
+        "GIVEN MOTIF 动机材料 WHEN 机械盘点 THEN ≥5 变奏（menu/play/victory/defeat/desperation）与材料共享音程向量结构（确定性变换可判）、变奏间两两可区分；victory/defeat 音效使用动机变奏（旧独立四音序列移除）；张力的 desperation 切换为阈值确定性（机械锚：node scripts/diag_audio_identity.js 动机面；回归 node scripts/diag_audio_layers.js D 组更新后语义锚、B/C/F/A/E 组逐字不动）",
+        "GIVEN battleTension 纯函数 WHEN 输入战况（双方 HP 占比/残血） THEN 输出单调映射张力（玩家占比降则张力升、残血加成成立）、边界值确定；混音参数随张力单调（紧张层增益/风声情绪参数）；绝境告急音与击杀高光音分层在案（机械锚：node scripts/diag_audio_identity.js 混音面）",
+        "GIVEN 人格与音频 WHEN 全模式盘点 THEN pve/timed 人格可选（菜单选择器在位）、two/demo 恒中立零行为扰动；缺省各模式音频面变化限于动机变奏与混音（既有音效原语语义逐字保持）；demo 观测面零异常（机械锚：node scripts/diag_rival_personas.js 模式面；回归 node scripts/diag_viewport.js、node scripts/diag_timed_mode.js、sh scripts/smoke_demo.sh 900000）",
+        "GIVEN 既有交付 WHEN 全家回归（仓库既有 scripts/diag_*.js 全体〔不含 diag_ai_stats 另列〕+ node scripts/diag_ai_stats.js 12 + 仓库既有 scripts/smoke_*.sh 全体〔smoke_demo 另列〕+ 新增 diag_rival_personas/diag_audio_identity/smoke_voiced）THEN 全部 exit 0 且既有功能（AI 对战/双人热座/弹种+道具/暂停/设置/暮光基线/限时决斗及代收基线上已交付各模式）不降级；浏览器面：sh scripts/smoke_voiced.sh（加载+人格选择器+泵帧零异常+横幅公开面）",
+        "GIVEN 系列终态 WHEN 核对 THEN 树干净、简体中文 commit message（机械锚：git status --porcelain + git log 检查）"
+      ],
+      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        { "command": "for s in scripts/diag_*.js; do case \"$s\" in *diag_ai_stats*) continue;; esac; node \"$s\" >/dev/null 2>&1 || { echo \"diag 失败: $s\"; exit 1; }; done\necho \"DIAG_SUITE_OK\"", "expectExit": 0, "timeoutMs": 600000 },
+        { "command": "node scripts/diag_ai_stats.js 12 >/dev/null 2>&1 || { echo \"AI 统计诊断失败\"; exit 1; }\necho \"AI_STATS_OK\"", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "for s in scripts/smoke_*.sh; do case \"$s\" in *smoke_demo*) continue;; esac; sh \"$s\" >/dev/null 2>&1 || { echo \"smoke 失败: $s\"; exit 1; }; done\necho \"SMOKE_SUITE_OK\"", "expectExit": 0, "timeoutMs": 600000 },
+        { "command": "sh scripts/smoke_demo.sh 900000 >/dev/null 2>&1 || { echo \"demo 冒烟失败\"; exit 1; }\necho \"DEMO_SMOKE_OK\"", "expectExit": 0, "timeoutMs": 180000 },
+        { "command": "node scripts/diag_rival_personas.js >/dev/null 2>&1 || { echo \"人格系统诊断失败\"; exit 1; }\nnode scripts/diag_audio_identity.js >/dev/null 2>&1 || { echo \"音频身份诊断失败\"; exit 1; }\necho \"RIVAL_AUDIO_OK\"", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"", "expectExit": 0, "timeoutMs": 30000 }
+      ]
+    }
+  ]
+}
