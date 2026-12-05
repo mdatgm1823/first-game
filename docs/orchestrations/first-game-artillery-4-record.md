@@ -27,3 +27,10 @@
 计划工件在 start 前完成 5 处修正：objective、方法论约束③废除（两可时回原理重推导，不以大胆裁平局）、
 p1 五轴重构（新颖性/意图链完整性/推导质量/可行性/回归面——新颖性=侦测惯例换皮的推导失实）、
 p1 AC3、p2 质询面。双面校验重跑通过。方法论源文件 docs/backlog/game-evolution.md 同步落修正节。
+
+### 开轮前修正二（2026-12-05 10:0x，操作者自纠）
+
+撤销刚加的 ag-diag-rerun 与既有 ag-browser-smoke-rerun 两条 playbook：rerun-assertion 的安全条件是
+「复跑命令 === 被匹配断言命令」，匹配面宽于复跑面时会放过真实失败（假推进）。改为：切片 assertions
+禁止引用 chrome 命令（约束冻结），flake 一律止损升级。同时 r0 善后轮入列（rounds 首位）：合入
+first-game-artillery-3-i2 止损保留交付 + diag_timed_mode 非确定性退出根因修复（5×确定性证明）。

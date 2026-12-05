@@ -1,16 +1,100 @@
 {
   "planVersion": 1,
-  "objective": "设计驱动的下一弧（运营者指令 2026-12-05 09:3x：「这些创意问题不需要我们在这里一一讨论，acae 完全可以在编排内 plan 一个甚至多个独立的设计迭代，以对抗的方式寻求新的创意」）。三个独立设计轮（玩法创意 / 视觉UX 创意 / 音频叙事创意）以对抗方式寻求并裁决新创意，各自冻结恰 1 个开发轮切片；静态轮先跑、展开轮追加尾部——设计全部定稿后统一进入实现。两原则（意图门/第一性原理）为一切设计裁决的硬方法；大胆面是诚实推导的推论而非原则——推导指向突破则突破，指向保守则保守即为正确。",
+  "objective": "第四编排（含止损善后）：r0 善后轮先恢复确定性验证并合入第三编排 i2 止损保留交付（反弹弹/重力异常弹/工程弹/限时决斗），随后三个独立设计轮（玩法/视觉UX/音频叙事）以对抗方式寻求新创意、各冻结恰 1 个开发轮切片；静态轮先跑、展开轮追加尾部。两原则（意图门/第一性原理）为设计裁决硬方法；大胆面是诚实推导的推论而非原则。",
   "constraints": [
     "零构建零依赖交付不变：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载外部资源文件），运行时不联网；美术与声音程序化生成（Canvas + WebAudio）；入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。视觉与玩法突破在此边界内实现——限制的是依赖，不是想象力。",
     "方法论硬原则（起草纪律源 = docs/backlog/game-evolution.md 的规划方法论节，设计会话开工前必读）：①意图门——任何设计条目须回答「服务什么玩家意图」，答不出不进计划；②第一性原理——从乐趣本源推导，禁止类型惯例类比，每个决策可写出原理×意图推导链；两可时回到意图门与原理重新推导，不以大胆做平局裁断（大胆面是推论非原则；惯例在推导中幸存即正当）。切片每轮 goal 以意图句开头。",
     "假设池重定性：docs/backlog/game-evolution.md 中的假设条目（像素风/去状态栏/载体多样化/武器=规则修改器/炮术竞技场等）为运营者原始意图陈述与未审假设——设计轮的原料而非清单，设计会话自主推导、可采纳可推翻可越过；运营者点名的方向（趣味性最高优先级）为意图输入，不构成实现义务。",
-    "回归底线：每个展开的开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（AI 对战/双人热座/五弹种+道具/暂停/设置/暮光视觉基线）不得降级或移除。",
+    "回归底线：每个展开的开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（AI 对战/双人热座/五弹种+道具/暂停/设置/暮光视觉基线）不得降级或移除。另外：切片 assertions 不得引用 chrome-headless-shell 命令（playbook 复跑的安全性要求「复跑命令===被匹配断言命令」，故切片视觉冒烟一律走仓库 scripts/smoke_*.sh 已实证形状），偶发抖动一律止损升级人工，不做命令级自动复跑。",
     "断言环境事实：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟用本机 chrome-headless-shell（$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell）+ python3 http.server 本地回环随机端口；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
     "提交纪律：commit message 用简体中文；每轮自然终态树干净；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。",
     "合成 contract 可能携带 kernel 仓库样板条款（packages/kernel/、pnpm test、host-isolation）：编排器自身仓库的固定注入，与本仓库无关，忽略之。自校验工具：node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）；扩展面可用 node 直接 import validateOrchestrationPlan 预验。"
   ],
   "rounds": [
+    {
+      "id": "first-game-artillery-4-r0",
+      "seriesName": "first-game-artillery-4-r0",
+      "branch": "first-game-artillery-4-r0",
+      "goal": "本轮让「限时决斗」交付得以安全入库、验证恢复确定性（意图：玩家玩到的每一局都建立在可信的机械锚之上）。止损善后轮：第三编排 first-game-artillery-3 因冻结断言 node scripts/diag_timed_mode.js 非确定性 exit 1 止损（输出尾部 DIAG_OK 在前、node localStorage ExperimentalWarning 在后；现复跑 exit 0），交付分支 first-game-artillery-3-i2（反弹弹/重力异常弹/工程弹/限时决斗，18 文件 +1873 行，树干净）未代收。任务：①将分支 first-game-artillery-3-i2 合入当前基线（该分支自 docs-only 提交前切出、触碰 js/ 与 scripts/，预期无冲突；冲突则以 i2 侧为准并留痕）；②根因查明 diag_timed_mode.js 的非确定性退出（localStorage 条件访问/退出路径/异步竞态三个候选）并修复为确定性退出——修复不得掩盖真实产品缺陷：若查明是产品行为缺陷而非诊断缺陷，如实修产品并留痕；③全部既有机械锚保持绿（回归全家复跑）。",
+      "scope": [
+        "范围内：i2 分支合入、诊断确定性修复（或如实转产品修复）、全锚回归复核。",
+        "范围外：新功能开发（归 p1-p3/d1-d3）、改编排基础设施、移动端适配。",
+        "裁决面：Challenger 复核根因归因（诊断缺陷 vs 产品缺陷）与修复不掩盖性。"
+      ],
+      "constraints": [
+        "提交纪律：简体中文 message；终态树干净全部已提交。",
+        "AC 不写「contracts 入库」类子句。",
+        "回归底线：既有 diag_*/smoke_* 全部 exit 0。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 分支 first-game-artillery-3-i2 WHEN 合入 THEN 零丢失（diff 对账）且冲突处置留痕",
+        "GIVEN node scripts/diag_timed_mode.js WHEN 连续运行 5 次 THEN 全部 exit 0 且根因修复有留痕（诊断缺陷或产品缺陷归因如实）",
+        "GIVEN 仓库既有 diag_*/smoke_* 全家 WHEN 复跑 THEN 全部 exit 0",
+        "GIVEN 系列终态 WHEN 核对 THEN 树干净、简体中文 commit message"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "for i in 1 2 3 4 5; do node scripts/diag_timed_mode.js >/dev/null 2>&1 || { echo \"第 $i 次运行失败\"; exit 1; }; done\necho \"TIMED_DIAG_5X_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "node scripts/diag_bounce_weapon.js && node scripts/diag_gravity_field.js && node scripts/diag_build_weapon.js",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        },
+        {
+          "command": "sh scripts/smoke_timed.sh",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        },
+        {
+          "command": "sh scripts/smoke_file.sh && sh scripts/smoke_http.sh",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        },
+        {
+          "command": "sh scripts/smoke_demo.sh 900000",
+          "expectExit": 0,
+          "timeoutMs": 180000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_ai_stats.js 12 && node scripts/diag_fire_guard.js && node scripts/diag_behavior_anchors.js",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "node scripts/diag_two_player.js && node scripts/diag_difficulty.js && node scripts/diag_terrain_themes.js && node scripts/diag_weapons_pool.js && node scripts/diag_balance.js",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "node scripts/diag_viewport.js && node scripts/diag_settings.js && node scripts/diag_pause.js && node scripts/diag_juice.js && node scripts/diag_audio_layers.js && node scripts/diag_art_tokens.js && node scripts/diag_postfx.js && node scripts/diag_motion.js && node scripts/diag_camera.js",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "node scripts/diag_input_keys.js && sh scripts/smoke_keys.sh && sh scripts/smoke_two_player.sh && sh scripts/smoke_visual.sh",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    },
     {
       "id": "first-game-artillery-4-p1",
       "seriesName": "first-game-artillery-4-p1",
@@ -38,7 +122,11 @@
         "GIVEN 胜出方向 WHEN 对照五轴 THEN 新颖性与推导质量有正面对抗记录，非惯例搬运",
         "GIVEN 系列终态 WHEN 核对 THEN 两份工件均已 commit、树干净"
       ],
-      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
       "assertions": [
         {
           "command": "test -f docs/design/artillery-4-gameplay.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-4-slices-p1.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==1, \"rounds!=1\"\nx=r[0]\nassert x.get(\"kind\") in (None,\"development\"), \"kind\"\nassert \"expansion\" not in x, \"expansion on dev round\"\nfor k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n    assert k in x, \"missing \"+k\nassert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\nassert x[\"id\"]==\"first-game-artillery-4-d1\", \"id\"\nassert x[\"goal\"].lstrip().startswith(\"本轮让玩家\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
@@ -79,7 +167,11 @@
         "GIVEN 胜出视觉方向 WHEN 对照意图门 THEN 身份/可读性/情感意图链完整",
         "GIVEN 系列终态 WHEN 核对 THEN 两份工件均已 commit、树干净"
       ],
-      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
       "assertions": [
         {
           "command": "test -f docs/design/artillery-4-visual.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-4-slices-p2.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==1, \"rounds!=1\"\nx=r[0]\nassert x.get(\"kind\") in (None,\"development\"), \"kind\"\nassert \"expansion\" not in x, \"expansion on dev round\"\nfor k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n    assert k in x, \"missing \"+k\nassert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\nassert x[\"id\"]==\"first-game-artillery-4-d2\", \"id\"\nassert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
@@ -120,7 +212,11 @@
         "GIVEN 胜出方向 WHEN 对照意图门 THEN 情绪/身份意图链完整",
         "GIVEN 系列终态 WHEN 核对 THEN 两份工件均已 commit、树干净"
       ],
-      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
       "assertions": [
         {
           "command": "test -f docs/design/artillery-4-audio-narrative.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-4-slices-p3.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==1, \"rounds!=1\"\nx=r[0]\nassert x.get(\"kind\") in (None,\"development\"), \"kind\"\nassert \"expansion\" not in x, \"expansion on dev round\"\nfor k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n    assert k in x, \"missing \"+k\nassert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\nassert x[\"id\"]==\"first-game-artillery-4-d3\", \"id\"\nassert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
@@ -136,18 +232,9 @@
     }
   ],
   "recordPath": "docs/orchestrations/first-game-artillery-4-record.md",
-  "budget": { "totalWallClockMs": 14400000, "stopStartThresholdMs": 2700000 },
-  "playbooks": [
-    {
-      "id": "ag-browser-smoke-rerun",
-      "scope": "assertion-failed",
-      "match": { "commandIncludes": ["chrome-headless-shell"] },
-      "action": {
-        "kind": "rerun-assertion",
-        "expectExit": 0,
-        "command": "test -f index.html\nBIN=\"$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell\"\ntest -x \"$BIN\"\nPORT=$(python3 -I -c 'import socket;s=socket.socket();s.bind((\"127.0.0.1\",0));print(s.getsockname()[1]);s.close()')\nDOM=/tmp/ag-artillery-dom.$$.html\nCON=/tmp/ag-artillery-console.$$.log\npython3 -m http.server \"$PORT\" --bind 127.0.0.1 >/dev/null 2>&1 &\nSRV=$!\ntrap 'kill $SRV 2>/dev/null' EXIT\ni=0\nwhile [ \"$i\" -lt 50 ]; do\n  if curl -s -o /dev/null \"http://127.0.0.1:$PORT/index.html\"; then break; fi\n  i=$((i+1))\n  sleep 0.2\ndone\n\"$BIN\" --headless --disable-gpu --window-size=1280,800 --virtual-time-budget=8000 --dump-dom --enable-logging=stderr --v=0 \"http://127.0.0.1:$PORT/index.html\" > \"$DOM\" 2> \"$CON\"\ngrep -qi \"<canvas\" \"$DOM\" || { echo \"A2: DOM 中无 canvas\"; exit 1; }\nif grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v \"favicon\" | head -n 5 | grep -q .; then\n  echo \"A2: 页面异常/资源缺失:\"\n  grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v favicon | head -n 5\n  exit 1\nfi\necho \"A2_SMOKE_OK\""
-      },
-      "maxApplications": 1
-    }
-  ]
+  "budget": {
+    "totalWallClockMs": 14400000,
+    "stopStartThresholdMs": 2700000
+  },
+  "playbooks": []
 }
