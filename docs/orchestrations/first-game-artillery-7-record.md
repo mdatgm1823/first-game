@@ -81,3 +81,12 @@
 - freeze assertion[4]：verdict=passed exit=0（期望 0）command="node scripts/diag_field_hud.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-d2/attempt-1/4.json
 - freeze assertion[5]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-d2/attempt-1/5.json
 - squash 代收：5d94e319d9511b624c7df36c02e8cf6f89b20e48（branch=first-game-artillery-7-d2）
+### 预算结算 stopped_scope_cut （2026-12-05T17:24:47.624Z）
+
+- 编排实例：first-game-artillery-7 budget-settlement stopped_scope_cut 08d0798e3fdac00136f9a769490c6df9e5e25202aa76f12c1b921c0ea467c1bb
+- 预算：totalWallClockMs=21600000ms，stopStartThresholdMs=2700000ms
+- 锚 startedAt：2026-12-05T10:42:52.715Z
+- 预算线（startedAt + totalWallClockMs）：2026-12-05T16:42:52.715Z
+- 终态时间戳：2026-12-05T17:24:47.610Z
+- 超线：2514895ms（终态时间戳 − 预算线；正值即穿越预算线）
+
