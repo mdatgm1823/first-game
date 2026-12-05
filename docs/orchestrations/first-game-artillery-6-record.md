@@ -56,3 +56,9 @@
 - 终态时间戳：2026-12-05T10:42:05.200Z
 - 超线：-17568868ms（终态时间戳 − 预算线；正值即穿越预算线）
 
+### 终态 stopped_replan_requested （2026-12-05T10:42:05.200Z）
+
+- phase：stopped_replan_requested
+- 编排实例：first-game-artillery-6 e9ca82ed2ac3aa32217b37f1793fe599ec1e5b788a6c33311534a2d78a1c5324
+- 归因：operator intervention int-mxa8soev-d192bae0 (replan) at an iteration boundary: the remaining plan rounds are not executed — 五支柱单设计轮过重（运营者指出）：注意力稀释+实现浅交付风险。r0 善后轮跑完吸收后停机，拆分为两个聚焦设计轮另起新编排（可读与可达 / 高清视觉）
+
