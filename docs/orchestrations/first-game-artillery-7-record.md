@@ -21,3 +21,13 @@
 | 队列/runs-dir | 复用 `first-game-artillery-orch` / `~/.local/state/first-game-artillery-7-runs`（新建） |
 | 预案 | 无（复跑面必须等于匹配面；flake 止损升级） |
 | 前置 | #6 r0 吸收后 main 含宿敌交付（s2 善后完成）——p1/p2 设计消费基线 |
+### 产物固定 （2026-12-05T10:42:52.674Z）
+
+- 产物：autonomous-iteration（宿主 Runner skill，编排执行产物）
+- 已批准位置：/Users/midan/.agents/skills/autonomous-iteration
+- 已批准寻址：/Users/midan/.claude/skills/autonomous-iteration/scripts/real_relay.py
+- 快照位置：/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/artifact（编排实例目录内，开发树之外）
+- 摘要 sha256：0ca9cf88cae6e3d418d2120946715cd40d6b1fa21cf00e35cd49c57c1d32917b
+- 协议版本：0.19.0
+- 编排实例：first-game-artillery-7 a99b8a968f61653e680adeed50a71735200ba919274228a2fbc14a4511558c0b
+
