@@ -20,3 +20,13 @@
 | 主线 | main（编排 worktree `next-release` 已在 main 上） |
 | 队列/runs-dir | 复用 `first-game-artillery-orch` / `~/.local/state/first-game-artillery-5-runs`（新建） |
 | 预案 | 无（playbook 复跑面必须等于匹配面——#3 止损教训；flake 一律止损升级） |
+### 产物固定 （2026-12-05T05:38:33.419Z）
+
+- 产物：autonomous-iteration（宿主 Runner skill，编排执行产物）
+- 已批准位置：/Users/midan/.agents/skills/autonomous-iteration
+- 已批准寻址：/Users/midan/.claude/skills/autonomous-iteration/scripts/real_relay.py
+- 快照位置：/Users/midan/.local/state/acae/orchestrations/first-game-artillery-5/artifact（编排实例目录内，开发树之外）
+- 摘要 sha256：0ca9cf88cae6e3d418d2120946715cd40d6b1fa21cf00e35cd49c57c1d32917b
+- 协议版本：0.19.0
+- 编排实例：first-game-artillery-5 5c9011365b05f62d27418bd900a8d294a68c80d8281541d5a1b388f50f7ffb03
+
