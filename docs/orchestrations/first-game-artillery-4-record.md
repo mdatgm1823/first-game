@@ -34,3 +34,13 @@ p1 AC3、p2 质询面。双面校验重跑通过。方法论源文件 docs/backl
 「复跑命令 === 被匹配断言命令」，匹配面宽于复跑面时会放过真实失败（假推进）。改为：切片 assertions
 禁止引用 chrome 命令（约束冻结），flake 一律止损升级。同时 r0 善后轮入列（rounds 首位）：合入
 first-game-artillery-3-i2 止损保留交付 + diag_timed_mode 非确定性退出根因修复（5×确定性证明）。
+### 产物固定 （2026-12-05T01:41:32.077Z）
+
+- 产物：autonomous-iteration（宿主 Runner skill，编排执行产物）
+- 已批准位置：/Users/midan/.agents/skills/autonomous-iteration
+- 已批准寻址：/Users/midan/.claude/skills/autonomous-iteration/scripts/real_relay.py
+- 快照位置：/Users/midan/.local/state/acae/orchestrations/first-game-artillery-4/artifact（编排实例目录内，开发树之外）
+- 摘要 sha256：0ca9cf88cae6e3d418d2120946715cd40d6b1fa21cf00e35cd49c57c1d32917b
+- 协议版本：0.19.0
+- 编排实例：first-game-artillery-4 06a32cee803df245beed664fb9a8fc1872fce1301482257f0c7d669df4b64216
+
