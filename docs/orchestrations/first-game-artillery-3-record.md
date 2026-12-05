@@ -93,3 +93,9 @@
 - 终态时间戳：2026-12-05T01:37:29.352Z
 - 超线：-10046299ms（终态时间戳 − 预算线；正值即穿越预算线）
 
+### 终态 stopped_assertion_failed （2026-12-05T01:37:29.352Z）
+
+- phase：stopped_assertion_failed
+- 编排实例：first-game-artillery-3 b129a7ea7cc0ba582fa512790387bde99da7f1c4f4e9a13d97639d5a35949b16
+- 归因：iteration first-game-artillery-3-i2 freeze assertion failed (exit 1, expected 0): node scripts/diag_timed_mode.js; no frozen playbook clause matched the shape
+
