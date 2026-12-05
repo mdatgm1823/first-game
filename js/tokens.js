@@ -162,20 +162,33 @@ AG.Tokens = (function () {
 
   /* —— 辉光后期令牌（diag_postfx 机械锚面） ——
    * tierGlow：命中等级 → bloom 叠加强度（严格递增：kill > direct > near > graze）；
-   * weaponGlow：弹种 → bloom 强度下限（两两互异，heavy 弹飞行中溢出最强）。 */
+   * weaponGlow：弹种 → bloom 强度下限（两两互异，heavy 弹飞行中溢出最强；
+   *   i2 三新弹种 append 同表——新弹种尾迹/弹体同进辉光管线）。 */
   var POSTFX = {
     glowScale: 4,        // glow 缓冲降采样倍率（W/4 × H/4）
     glowBase: 0.34,      // 静态基础 bloom 叠加 alpha
     tierGlow: { none: 0.34, graze: 0.38, near: 0.50, direct: 0.66, kill: 0.85 },
-    weaponGlow: { standard: 0.50, heavy: 0.90, cluster: 0.70, triple: 0.55, bunker: 0.80 },
+    weaponGlow: {
+      standard: 0.50, heavy: 0.90, cluster: 0.70, triple: 0.55, bunker: 0.80,
+      bounce: 0.58, gravity: 0.76, build: 0.45
+    },
     vignetteOuter: 'rgba(4, 6, 12, 0.42)',
     fogTopFrac: 0.62     // 氛围雾叠层起始高度（画面比例）
+  };
+
+  /* —— 限时决斗模式令牌（diag_timed_mode 机械锚面；数值即定义表） ——
+   * turnSeconds：每回合行动窗口秒数（参数化，只作用于 timed 模式玩家回合）；
+   * warnFrac：告急阈值（剩余窗口比例 <25% 时触发变色+脉冲，每回合至多一次）。 */
+  var TIMED = {
+    turnSeconds: 15,
+    warnFrac: 0.25
   };
 
   return {
     WORLD_THEMES: WORLD_THEMES,
     MOTION: MOTION,
     POSTFX: POSTFX,
+    TIMED: TIMED,
     byId: byId,
     forTheme: forTheme,
     randomId: randomId,

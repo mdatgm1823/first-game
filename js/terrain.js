@@ -2,7 +2,7 @@
  * 碰撞面向屏外两侧各延伸 MARGIN px：满力远弹在边界外仍有地面可落，
  * 避免「飞出边界即失联」导致弹道物理不闭合（AI 解算依赖碰撞闭合）。
  * 主题池：草地/荒漠/雪原 ≥3 套配色 + 形态参数（粗糙度/起伏/基准高度），
- * 挖掘/贴地/压平/缓存绘制行为跨主题完全一致（差异只在配色与形状参数）。 */
+ * 挖掘/堆土/贴地/压平/缓存绘制行为跨主题完全一致（差异只在配色与形状参数）。 */
 AG.Terrain = (function () {
   var util = AG.Util;
   var W = 1280;
@@ -201,11 +201,41 @@ AG.Terrain = (function () {
     return changed;
   }
 
+  /* 堆土造台（工程弹，dig 的几何镜像）：把命中圆覆盖列的表面向上抬到圆顶
+   * （yTop = cy - sqrt(r²-dx²)），仅当圆顶高于现有表面时抬升——
+   * 幂等（同点重复堆土无变化返回 false）、边界安全（colAt 钳制屏外列）、
+   * 跨主题一致（纯几何，与配色/形态参数无关）、缓存失效与 dig 同一纪律。 */
+  function build(terrain, cx, cy, r) {
+    var h = terrain.heights;
+    var x0 = Math.floor(cx - r) - 1;
+    var x1 = Math.ceil(cx + r) + 1;
+    var changed = false;
+    for (var x = x0; x <= x1; x++) {
+      var dx = x - cx;
+      if (Math.abs(dx) >= r) continue;
+      var yTop = cy - Math.sqrt(r * r - dx * dx);
+      var col = colAt(x);
+      if (yTop < h[col]) {
+        h[col] = yTop;
+        changed = true;
+      }
+    }
+    if (changed) {
+      var ctx = terrain.cache.getContext('2d');
+      var px0 = Math.max(0, x0), px1 = Math.min(terrain.width, x1);
+      for (var x2 = px0; x2 <= px1; x2++) {
+        paintColumn(terrain, ctx, x2);
+      }
+    }
+    return changed;
+  }
+
   return {
     THEMES: THEMES,
     randomTheme: randomTheme,
     generate: generate,
     dig: dig,
+    build: build,
     paintAll: paintAll,
     colAt: colAt
   };

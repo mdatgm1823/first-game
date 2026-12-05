@@ -10,6 +10,9 @@
  *   K6 既有键位接线（'1'/'2'/'3' 弹种 / 'm' 静音 / 'h' 帮助 / Escape 双分支
  *      ——帮助在位关闭、帮助关闭回菜单）：既有交付面的键级驱动锚，
  *      同 C2 判例家族的接线面断裂（分支被删/调用目标改坏）在此变红；
+ *   K7 i2 机制弹种键位（'6'/'7'/'8' → selectWeapon 5/6/7：反弹/重力异常/
+ *      工程弹）：三新弹种的键位接线断言——分支被删（改坏）时玩家键盘
+ *      无法切换机制弹而全部行为锚沉默，在此变红；
  *   K5 胜负面空格再来一局：泵帧跑完整局自然进入 gameover 后按键，
  *      局以同模式重开（gameover 分支接线）。
  * 用法: node scripts/diag_input_keys.js */
@@ -168,6 +171,20 @@ function pumpBackToP1(g) {
   var k3 = g.tanks[0].weaponIdx === 2;
   check('K6 对局按 5→1/2/3：weaponIdx 0→4→0→1→2（标准/重锤/集束既有弹种键位接线）',
     w0 && k1 && k2 && k3);
+
+  /* K7（i2 机制弹种键位）：'6'/'7'/'8' → selectWeapon 5/6/7（反弹/重力异常/
+   * 工程）。同 K2/K6 键驱动模板：满存量下 selectWeapon 放行，逐键切换
+   * 判别每次接线目标，全程零内部状态写入。 */
+  pressKey('6');
+  var k7a = g.tanks[0].weaponIdx === 5;
+  pressKey('7');
+  var k7b = g.tanks[0].weaponIdx === 6;
+  pressKey('8');
+  var k7c = g.tanks[0].weaponIdx === 7;
+  pressKey('1'); /* 回标准弹：三键全部判别后回到已知锚点 */
+  var k7d = g.tanks[0].weaponIdx === 0;
+  check('K7 对局按 6/7/8/1：weaponIdx 0→5→6→7→0（反弹/重力异常/工程弹键位接线）',
+    k7a && k7b && k7c && k7d);
 
   /* 'm' → toggleMute（muted 对称翻转） */
   var m0 = g.muted;

@@ -54,6 +54,42 @@ AG.Weapons = (function () {
       fuse: 0.5,
       coreColor: '#c9a2e8', trailColor: 'rgba(180, 140, 220,',
       radius: 6
+    },
+    /* —— i2 机制突破三弹种（append 尾部：既有五弹种索引 0-4 与参数逐字不回退） ——
+     * bounce：首次触地以固定能量衰减系数（bounce.keep）反弹恰一次
+     *   （bounce.count=1），第二次触地按常规引信引爆；
+     * gravity：引爆展开短期重力异常场（gravityField.radius/life/force 参数化，
+     *   场内存活弹丸每逻辑步受指向场心的径向加速度，对地形/坦克零伤害）；
+     * build：落点堆土（build.radius 邻域抬升，与 dig 对称），土台挡弹、坦克爬升。 */
+    {
+      id: 'bounce',
+      name: '反弹弹',
+      desc: '首次触地反弹一次，二次触地引爆',
+      dmg: 30, blast: 34, ammo: 3,
+      speedMul: 1.08, windMul: 1.0,
+      bounce: { keep: 0.62, count: 1 },
+      coreColor: '#7de0d2', trailColor: 'rgba(120, 220, 205,',
+      radius: 5
+    },
+    {
+      id: 'gravity',
+      name: '重力异常弹',
+      desc: '引爆展开重力异常场，弯曲场内弹道',
+      dmg: 12, blast: 30, ammo: 2,
+      speedMul: 1.0, windMul: 0.9,
+      gravityField: { radius: 150, life: 3.2, force: 520 },
+      coreColor: '#b48aff', trailColor: 'rgba(170, 130, 255,',
+      radius: 5
+    },
+    {
+      id: 'build',
+      name: '工程弹',
+      desc: '落点堆土造台，挡弹与爬坡皆可',
+      dmg: 8, blast: 26, ammo: 2,
+      speedMul: 0.95, windMul: 0.7,
+      build: { radius: 34 },
+      coreColor: '#d8b48a', trailColor: 'rgba(215, 180, 130,',
+      radius: 6
     }
   ];
 
@@ -174,6 +210,8 @@ AG.Entities = (function () {
       weapon: opts.weapon,
       ownerIdx: opts.ownerIdx,
       sub: !!opts.sub,       // 集束子弹标记
+      bounces: 0,            // 反弹弹计数（非反弹弹恒 0，无行为影响）
+      bouncePts: [],         // 反弹点记录（=地形交点；观测面/机械锚读取）
       trail: [],
       steps: 0,
       dead: false

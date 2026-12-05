@@ -35,10 +35,12 @@ AG.AI = (function () {
   }
 
   /* 当前对局实际生效的难度档（纯函数，供 game.updateAI 与机械锚共用）：
-   * 仅 pve 局读取玩家所选难度；demo 与双人局恒为缺省 veteran——
-   * 所选难度不得影响演示与双人热座。 */
+   * pve 与 timed（pve 规则叠加计时压力）局读取玩家所选难度；
+   * demo 与双人局恒为缺省 veteran——所选难度不得影响演示与双人热座。 */
   function activeDifficulty(game) {
-    if (game && game.mode === 'pve') return normalizeDifficulty(game.difficulty);
+    if (game && (game.mode === 'pve' || game.mode === 'timed')) {
+      return normalizeDifficulty(game.difficulty);
+    }
     return 'veteran';
   }
 
@@ -51,9 +53,11 @@ AG.AI = (function () {
     };
   }
 
-  /* 弹种策略：远程重锤 / 中近距集束覆盖 / 中距三连散射 / 压制钻地；
-   * 只选有存量的条目。选弹带按本作坦克间距实际分布（740-1060px）
-   * 覆盖全部条目——任一弹种不因距离带收得过窄而成为死内容。 */
+  /* 弹种策略：远程重锤 / 中近距集束覆盖 / 中距三连散射 / 压制钻地 /
+   * 远中距反弹（弹跳越障）/ 中近距重力异常（干扰敌方后续弹道）/ 任意距工程堆土（造台护体）；
+   * 只选有存量的条目，全部耗尽回退标准弹（0）不卡死。选弹带按本作坦克
+   * 间距实际分布（740-1060px）覆盖全部条目——任一弹种不因距离带收得过窄
+   * 而成为死内容。 */
   function pickWeapon(self, enemy, terrain) {
     var dist = util.dist(self.x, self.y, enemy.x, enemy.y);
     var ent = AG.Entities;
@@ -61,20 +65,30 @@ AG.AI = (function () {
     var cluster = AG.Weapons.get(2);
     var triple = AG.Weapons.get(3);
     var bunker = AG.Weapons.get(4);
+    var bounce = AG.Weapons.get(5);
+    var gravity = AG.Weapons.get(6);
+    var build = AG.Weapons.get(7);
     var heavyLeft = ent.ammoLeft(self, heavy);
     var clusterLeft = ent.ammoLeft(self, cluster);
     var tripleLeft = ent.ammoLeft(self, triple);
     var bunkerLeft = ent.ammoLeft(self, bunker);
+    var bounceLeft = ent.ammoLeft(self, bounce);
+    var gravityLeft = ent.ammoLeft(self, gravity);
+    var buildLeft = ent.ammoLeft(self, build);
 
     if (dist > 620 && heavyLeft > 0 && Math.random() < 0.32) return 1;
     if (dist < 940 && clusterLeft > 0 && Math.random() < 0.2) return 2;
     if (dist > 620 && dist < 1060 && tripleLeft > 0 && Math.random() < 0.26) return 3;
     if (bunkerLeft > 0 && Math.random() < 0.16) return 4;
+    if (dist > 560 && bounceLeft > 0 && Math.random() < 0.18) return 5;
+    if (dist < 900 && gravityLeft > 0 && Math.random() < 0.14) return 6;
+    if (buildLeft > 0 && Math.random() < 0.10) return 7;
     if (heavyLeft > 0 && Math.random() < 0.12) return 1;
     return 0;
   }
 
-  /* 单次弹道模拟评分（solve 内部用） */
+  /* 单次弹道模拟评分（solve 内部用）：反弹弹按 weapon.bounce 模拟反弹段
+   * （与实弹同一 bounceReflect 链路），解算命中的是「第二次触地点」。 */
   function evalShot(phys, muzzle, self, enemy, weapon, wind, terrain, tanks, angle, power) {
     var sim = phys.simulate({
       x: muzzle.x, y: muzzle.y,
@@ -85,7 +99,8 @@ AG.AI = (function () {
       terrain: terrain,
       tanks: tanks,
       ownerIdx: self.idx,
-      hitRadius: phys.tankHitRadius(weapon)
+      hitRadius: phys.tankHitRadius(weapon),
+      bounce: weapon.bounce || null
     });
     if (!sim.hit) return null;
     var score = scoreHit(sim.hit, enemy, self, weapon);

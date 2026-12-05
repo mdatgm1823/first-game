@@ -6,7 +6,10 @@
  *        标准弹 ammo=Infinity、其余限量有限 ≥1；五弹种 dmg 两两不等（独立性证据）；
  *     C3 resetAmmo 覆盖全部弹种 id、resetItems 覆盖全部道具 id（HUD 存量
  *        显示的数据源——HUD 文案直接读这些字段）；
- *     C4 HUD 渲染不抛异常：满存量/全耗尽/pve/双人 四种状态 view.render 均可画。
+ *     C4 HUD 渲染不抛异常：满存量/全耗尽/pve/双人 四种状态 view.render 均可画；
+ *     C5（i2 扩展）机制弹种盘点：反弹弹 bounce.keep/count、重力弹
+ *        gravityField.radius/life/force、工程弹 build.radius 表层机械可读，
+ *        既有五弹种不带机制字段。
  *   K 组（键盘路径漏斗防线）：对每种限量弹种从满存量经 firePressed 逐一
  *      合法打空，再补一发被拒：无新弹丸、弹药不变、不为负。
  *   G 组（拖拽路径漏斗防线）：同上，经 aimDrag+releaseDrag 打空后补发被拒
@@ -127,6 +130,46 @@ function pumpFlightIntercept(g) {
       && typeof it.power === 'number' && typeof it.name === 'string';
   });
   check('C2 道具条目独立 count(限量)/power 字段', itemFieldsOk);
+
+  /* C5（i2 池盘点扩展）：三机制弹种在位且机制参数逐位钉值（防值漂移）——
+   *   bounce.keep 钉 0.62、bounce.count 钉 1（反弹恰一次）；
+   *   gravityField.radius/life/force 钉 150/3.2/520（场半径/寿命/强度）；
+   *   build.radius 钉 34（堆土邻域半径）；
+   * 既有五弹种（索引 0-4）不带任何机制字段（机制语义不泄漏进既有弹种）。
+   * 值锚与产品定义表同源——未来调参须同步更新本锚（值漂移在此变红）。 */
+  var ids = AG.Weapons.LIST.map(function (w) { return w.id; });
+  var bounceW = AG.Weapons.LIST[ids.indexOf('bounce')];
+  var gravityW = AG.Weapons.LIST[ids.indexOf('gravity')];
+  var buildW = AG.Weapons.LIST[ids.indexOf('build')];
+  var mechOk = true;
+  var mechDetail = [];
+  if (!bounceW || !bounceW.bounce || bounceW.bounce.keep !== 0.62
+    || bounceW.bounce.count !== 1) {
+    mechOk = false; mechDetail.push('bounce:钉值漂移');
+  }
+  if (!gravityW || !gravityW.gravityField
+    || gravityW.gravityField.radius !== 150
+    || gravityW.gravityField.life !== 3.2
+    || gravityW.gravityField.force !== 520) {
+    mechOk = false; mechDetail.push('gravity:钉值漂移');
+  }
+  if (!buildW || !buildW.build || buildW.build.radius !== 34) {
+    mechOk = false; mechDetail.push('build:钉值漂移');
+  }
+  for (var fi = 0; fi < 5; fi++) {
+    var fw = AG.Weapons.get(fi);
+    if (fw.bounce || fw.gravityField || fw.build) {
+      mechOk = false; mechDetail.push(fw.id + ':机制字段泄漏');
+    }
+  }
+  check('C5 机制弹种盘点：反弹弹 keep=' + (bounceW && bounceW.bounce ? bounceW.bounce.keep : 'n/a')
+    + '/count=' + (bounceW && bounceW.bounce ? bounceW.bounce.count : 'n/a')
+    + '、重力弹 radius=' + (gravityW && gravityW.gravityField ? gravityW.gravityField.radius : 'n/a')
+    + '/life=' + (gravityW && gravityW.gravityField ? gravityW.gravityField.life : 'n/a')
+    + '/force=' + (gravityW && gravityW.gravityField ? gravityW.gravityField.force : 'n/a')
+    + '、工程弹 radius=' + (buildW && buildW.build ? buildW.build.radius : 'n/a')
+    + ' 全部机械可读；既有五弹种无机制字段' + (mechDetail.length ? '（违例：' + mechDetail.join(',') + '）' : ''),
+    mechOk);
 })();
 
 (function () {
@@ -346,6 +389,54 @@ LIMITED.forEach(function (wIdx) {
   check('A [' + w.name + '] AI 路径：存量 0 后继续发射不含该弹种且存量保持 0'
     + (detailB ? '（' + detailB + '）' : ''), phaseB);
 });
+
+/* —— A3 组：AI 弹种策略抽取新弹种的分支可达性（防回退锚）——
+ * 受控 Math.random 序列（测试侧 stub + 恢复）+ 手工摆位控制 dist，
+ * 经 AG.AI.plan 公开导出面逐分支强制命中：pickWeapon 的三条新弹种随机
+ * 抽取分支（dist>560 bounce 0.18 / dist<900 gravity 0.14 / build 0.10）
+ * 各被一次固定序列命中（plan.weaponIdx 抽中 5/6/7），全部序列给 0.9
+ * （高于全部门槛）时回退标准弹 0——三分支被删/门槛改坏（不可达）时
+ * 本组变红，AI 整局抽不到机制弹而全部行为锚沉默在此暴露。 */
+(function () {
+  var origRandom = Math.random;
+  function withRandomSeq(seq, fn) {
+    var i = 0;
+    Math.random = function () {
+      return i < seq.length ? seq[i++] : 0.9; /* 队列耗尽：安全高值不命中 */
+    };
+    try {
+      return fn();
+    } finally {
+      Math.random = origRandom;
+    }
+  }
+  function stagedPlan(dist) {
+    var g = AG.Game.game;
+    var self = g.tanks[0];
+    var enemy = g.tanks[1];
+    self.ammo = {};
+    self.x = 200; self.y = 600; self.idx = 0;
+    enemy.x = 200 + dist; enemy.y = 600; enemy.idx = 1;
+    return AG.AI.plan(g, self, enemy, 'veteran');
+  }
+  AG.Game.startGame(true);
+  var gA3 = AG.Game.game;
+  var results = [];
+  /* 反弹分支（dist=1000>560）：分支1/3/4 先各消费一个 0.5 不命中，第 4 次消费 0.1<0.18 命中 */
+  results.push(['bounce 分支', withRandomSeq([0.5, 0.5, 0.5, 0.1], function () { return stagedPlan(1000).weaponIdx; })]);
+  /* 重力分支（dist=700<900）：分支1/2/3/4/5 先各消费 0.5，第 6 次消费 0.1<0.14 命中 */
+  results.push(['gravity 分支', withRandomSeq([0.5, 0.5, 0.5, 0.5, 0.5, 0.1], function () { return stagedPlan(700).weaponIdx; })]);
+  /* 工程分支（dist=1000，分支6 前置假不消费）：分支1/3/4/5 各消费 0.5，第 5 次消费 0.05<0.10 命中 */
+  results.push(['build 分支', withRandomSeq([0.5, 0.5, 0.5, 0.5, 0.05], function () { return stagedPlan(1000).weaponIdx; })]);
+  /* 全不命中回退：序列给 0.9（>全部门槛）→ weaponIdx 回退标准弹 0 */
+  results.push(['回退标准弹', withRandomSeq([], function () { return stagedPlan(1000).weaponIdx; })]);
+  var reachOk = results[0][1] === 5 && results[1][1] === 6
+    && results[2][1] === 7 && results[3][1] === 0;
+  check('A3 AI 弹种策略分支可达性：受控随机序列逐分支强制命中 → '
+    + results.map(function (r) { return r[0] + '=' + r[1]; }).join('/')
+    + '（bounce→5、gravity→6、build→7、全不命中→0）',
+    reachOk);
+})();
 
 /* —— B 组：新增弹种行为锚（分裂/延时引爆本身防回退） —— */
 (function () {

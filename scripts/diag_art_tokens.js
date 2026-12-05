@@ -161,10 +161,13 @@ var TT = AG.Terrain.THEMES;
   var tierOk = tg.kill > tg.direct && tg.direct > tg.near && tg.near > tg.graze && tg.graze >= tg.none;
   var wg = P.weaponGlow;
   var wvals = Object.keys(wg).map(function (kk2) { return wg[kk2]; });
-  var wUnique = wvals.length === 5 && new Set(wvals).size === 5;
+  /* i2 池扩展：weaponGlow 覆盖全部弹种 id（与 LIST 对齐）且值两两互异——
+   * 新弹种尾迹/弹体同进辉光管线（覆盖缺失即在此变红） */
+  var wCoversAll = AG.Weapons.LIST.every(function (w) { return wg[w.id] !== undefined; });
+  var wUnique = wvals.length === AG.Weapons.count() && new Set(wvals).size === AG.Weapons.count();
   check('T4 POSTFX 令牌：tierGlow 严格递增（kill=' + tg.kill + '>direct=' + tg.direct + '>near=' + tg.near + '>graze=' + tg.graze
-    + '）、weaponGlow 五弹种互异、vignette/雾参数在位',
-    tierOk && wUnique && typeof P.vignetteOuter === 'string' && P.vignetteOuter.length > 0 && P.fogTopFrac > 0 && P.fogTopFrac < 1);
+    + '）、weaponGlow 覆盖全部 ' + AG.Weapons.count() + ' 弹种且互异、vignette/雾参数在位',
+    tierOk && wUnique && wCoversAll && typeof P.vignetteOuter === 'string' && P.vignetteOuter.length > 0 && P.fogTopFrac > 0 && P.fogTopFrac < 1);
 })();
 
 /* —— K 组：世界主题与地形主题同源联动 —— */

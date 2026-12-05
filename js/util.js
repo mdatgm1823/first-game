@@ -120,7 +120,23 @@ AG.Physics = (function () {
     return out;
   }
 
-  /* 完整弹道模拟（AI 解算 / 预览用）：返回命中点或失联信息与采样轨迹 */
+  /* 反弹弹触地反射（纯函数：实弹 updateFlight 与 simulate 模拟共用同一实现，
+   * AI「知道」的反弹物理与实际发生的完全一致）：
+   * 位置钳到反弹点（=地形表面交点 ev.x/ev.y），速度向量整体按固定能量
+   * 衰减系数 bounce.keep 缩放、vy 分量反转（1D 高度图地表近似镜面）。
+   * 入射速度过小（反弹后 |vy|*keep ≤ G*STEP）时下一步自然再次触地——
+   * 由调用方的计数防线把该情形归入第二次触地常规引爆。 */
+  function bounceReflect(p, ev, bounce) {
+    p.x = ev.x;
+    p.y = ev.y;
+    p.vx = p.vx * bounce.keep;
+    p.vy = -Math.abs(p.vy) * bounce.keep;
+    return p;
+  }
+
+  /* 完整弹道模拟（AI 解算 / 预览用）：返回命中点或失联信息与采样轨迹。
+   * opts.bounce（反弹弹定义）传入时按与实弹同一 bounceReflect 链路模拟
+   * 反弹恰 bounce.count 次；不传则首次触地即命中（历史行为不变）。 */
   function simulate(opts) {
     var m = muzzleVelocity(opts.angle, opts.power, opts.facing, opts.speedMul);
     var p = { x: opts.x, y: opts.y, vx: m.vx, vy: m.vy };
@@ -131,6 +147,8 @@ AG.Physics = (function () {
     };
     var sampleEvery = opts.sampleEvery || 0;
     var samples = sampleEvery ? [] : null;
+    var simBounces = 0;
+    var bounce = opts.bounce || null;
     for (var i = 0; i < MAX_STEPS; i++) {
       integrate(p, STEP, opts.wind, opts.windMul);
       res.steps = i + 1;
@@ -138,6 +156,12 @@ AG.Physics = (function () {
         samples.push({ x: p.x, y: p.y });
       }
       var ev = classify(p, opts.terrain, opts.tanks || null, opts.ownerIdx, opts.hitRadius);
+      if (ev.type === 'terrain' && bounce && simBounces < bounce.count) {
+        /* 反弹段：与实弹 updateFlight 同一 bounceReflect 实现 */
+        bounceReflect(p, ev, bounce);
+        simBounces += 1;
+        continue;
+      }
       if (ev.type === 'terrain' || ev.type === 'tank') {
         res.hit = ev;
         break;
@@ -162,6 +186,7 @@ AG.Physics = (function () {
     MAX_STEPS: MAX_STEPS,
     integrate: integrate,
     muzzleVelocity: muzzleVelocity,
+    bounceReflect: bounceReflect,
     classify: classify,
     simulate: simulate,
     tankHitRadius: tankHitRadius

@@ -26,12 +26,13 @@ AG.View = (function () {
 
   function menuButtons(game) {
     return [
-      { id: 'diff', x: W / 2 - 150, y: 322, w: 300, h: 44, label: 'AI 难度：' + difficultyLabel(game) + ' ▸' },
-      { id: 'start', x: W / 2 - 150, y: 382, w: 300, h: 52, label: '开始游戏（对抗 AI）' },
-      { id: 'two', x: W / 2 - 150, y: 442, w: 300, h: 52, label: '双人热座（P1/P2 轮流）' },
-      { id: 'demo', x: W / 2 - 150, y: 502, w: 300, h: 52, label: '观看 AI 演示' },
-      { id: 'settings', x: W / 2 - 150, y: 562, w: 300, h: 52, label: '设 置' },
-      { id: 'help', x: W / 2 - 150, y: 622, w: 300, h: 52, label: '操作说明' }
+      { id: 'diff', x: W / 2 - 150, y: 296, w: 300, h: 44, label: 'AI 难度：' + difficultyLabel(game) + ' ▸' },
+      { id: 'start', x: W / 2 - 150, y: 348, w: 300, h: 48, label: '开始游戏（对抗 AI）' },
+      { id: 'timed', x: W / 2 - 150, y: 404, w: 300, h: 48, label: '限时决斗（' + (tokens.TIMED ? tokens.TIMED.turnSeconds : 15) + ' 秒/回合）' },
+      { id: 'two', x: W / 2 - 150, y: 460, w: 300, h: 48, label: '双人热座（P1/P2 轮流）' },
+      { id: 'demo', x: W / 2 - 150, y: 516, w: 300, h: 48, label: '观看 AI 演示' },
+      { id: 'settings', x: W / 2 - 150, y: 572, w: 300, h: 48, label: '设 置' },
+      { id: 'help', x: W / 2 - 150, y: 628, w: 300, h: 48, label: '操作说明' }
     ];
   }
   function overButtons() {
@@ -641,7 +642,7 @@ AG.View = (function () {
     ctx.textAlign = 'center';
     ctx.font = '600 15px ' + FONT;
     ctx.fillStyle = th.ui.textMid;
-    ctx.fillText('弹种 [1-5]', W / 2 - 130, H - 26);
+    ctx.fillText('弹种 [1-8]', W / 2 - 130, H - 26);
     ctx.font = '700 17px ' + FONT;
     ctx.fillStyle = wpn.coreColor;
     var ammoTxt = entAmmoText(active, wpn);
@@ -657,6 +658,10 @@ AG.View = (function () {
     ctx.font = '500 13px ' + FONT;
     ctx.fillStyle = th.ui.textLo;
     ctx.fillText('← → 角度 · ↑ ↓ 力度 · 空格/拖拽 发射 · Q/E 道具 · M 静音 · H 帮助 · R 重开 · P 暂停', W - 116, H - 26);
+
+    /* 限时决斗计时条（timedHudState 纯函数承载可见性/比例/告急判定） */
+    var tState = timedHudState(game);
+    if (tState.visible) drawTimedBar(ctx, game, tState, th);
 
     ctx.restore();
   }
@@ -685,6 +690,59 @@ AG.View = (function () {
     var active = game.tanks[game.turn] === tank;
     return (game.mode === 'two' && active && !tank.dead)
       ? tank.name + ' ◀ 操作中' : tank.name;
+  }
+
+  /* —— 限时决斗 HUD 状态（公开纯函数：绘制与 diag_timed_mode 机械锚共用） ——
+   * visible：计时条只在 timed 模式玩家回合 aim 相位可见（AI 回合/其他模式/
+   * 非行动相位恒 false——缺省 pve/demo/two 局无计时压力的锚面）；
+   * ratio：剩余窗口比例（turnTimer / turnSeconds，钳制 [0,1]）；
+   * warn：<25% 告急（turnWarned，每回合至多一次的翻转由 game 面承载）。 */
+  function timedHudState(game) {
+    var T = tokens.TIMED;
+    var visible = !!(game && game.mode === 'timed' && game.state === 'play'
+      && game.phase === 'aim'
+      && typeof game.isAITurn === 'function' && !game.isAITurn());
+    if (!visible) return { visible: false, ratio: 1, warn: false, seconds: 0 };
+    var ratio = T.turnSeconds > 0
+      ? Math.max(0, Math.min(1, game.turnTimer / T.turnSeconds)) : 0;
+    return {
+      visible: true,
+      ratio: ratio,
+      warn: !!game.turnWarned,
+      seconds: Math.max(0, game.turnTimer)
+    };
+  }
+
+  /* 计时条绘制：顶部中央横条（剩余窗口比例填充）；
+   * warn 告急 = 变红 + 宽度脉冲（挂 game.time 的渲染读取脉冲）。 */
+  function drawTimedBar(ctx, game, state, th) {
+    var bw = 220, bx = W / 2 - bw / 2, by = 84, bh = 12;
+    var frac = state.ratio;
+    var pulse = state.warn ? 1 + 0.06 * Math.sin(game.time * 12) : 1;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8, 12, 20, 0.62)';
+    roundRect(ctx, bx - 4, by - 4, bw + 8, bh + 8, 6);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    roundRect(ctx, bx, by, bw, bh, 4);
+    ctx.fill();
+    var fillW = Math.max(0, bw * frac * pulse);
+    ctx.fillStyle = state.warn ? '#ff5a4a' : th.ui.accent;
+    roundRect(ctx, bx, by, fillW, bh, 4);
+    ctx.fill();
+    if (state.warn) {
+      ctx.shadowColor = '#ff5a4a';
+      ctx.shadowBlur = 10 + 6 * Math.sin(game.time * 12);
+      roundRect(ctx, bx, by, fillW, bh, 4);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.font = '600 12px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = state.warn ? '#ff9a8a' : th.ui.textMid;
+    ctx.fillText('⏱ ' + state.seconds.toFixed(1) + 's', W / 2, by + bh + 12);
+    ctx.restore();
   }
 
   function drawHudSide(ctx, anchorX, tank, game, rightAlign, th) {
@@ -765,7 +823,7 @@ AG.View = (function () {
     var rows = [
       ['← →  或  A D', '调整射击角度'],
       ['↑ ↓  或  W S', '调整发射力度'],
-      ['1 - 5', '切换弹种（标准/重锤/集束/散射/钻地）'],
+      ['1 - 8', '切换弹种（标准/重锤/集束/散射/钻地/反弹/重力/工程）'],
       ['Q / E', '使用道具：修复包 / 护盾（消耗本回合）'],
       ['空格 或 回车', '发射'],
       ['鼠标拖拽', '从炮台拖出方向与力度，松开发射'],
@@ -790,11 +848,12 @@ AG.View = (function () {
     ctx.font = '500 15px ' + FONT;
     ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 502);
     ctx.fillStyle = th.ui.accent;
-    ctx.fillText('世界主题与地形主题同源联动：暮色草原（萤火）/ 熔金峡谷（落日沙尘）/ 极光冻原（极光飘雪）。', W / 2, 534);
+    ctx.fillText('机制弹：反弹弹触地弹跳一次 / 重力异常弹展开弯曲弹道的力场 / 工程弹堆土造台（挡弹、爬坡）。', W / 2, 534);
     ctx.fillStyle = '#8a94a8';
     ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 560);
-    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。', W / 2, 586);
-    ctx.fillText('按 H 或点击任意处关闭', W / 2, 620);
+    ctx.fillText('限时决斗：主菜单入口或 index.html?timed=1，每回合限时行动，超时自动以当前角度/力度发射。', W / 2, 586);
+    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。', W / 2, 612);
+    ctx.fillText('按 H 或点击任意处关闭', W / 2, 646);
     ctx.restore();
   }
 
@@ -1002,9 +1061,47 @@ AG.View = (function () {
     for (var ti = 0; ti < game.tanks.length; ti++) {
       drawTank(ctx, game.tanks[ti], game.terrain, game.turn === ti && game.state === 'play', game, th);
     }
+    drawGravityFields(ctx, game);
     drawProjectiles(ctx, game);
     drawEffects(ctx, game);
     drawAimGauge(ctx, game, th);
+  }
+
+  /* —— 重力异常场绘制（状态面 = game.gravityFields，机械锚读同一状态；
+   * 渲染只读取：紫色径向场 + 旋转刻度环 + 寿命淡出，全部程序化） —— */
+  function drawGravityFields(ctx, game) {
+    if (!game.gravityFields || game.gravityFields.length === 0) return;
+    ctx.save();
+    for (var i = 0; i < game.gravityFields.length; i++) {
+      var f = game.gravityFields[i];
+      var fadeIn = Math.min(1, (f.life - f.left) / 0.18);
+      var fadeOut = Math.min(1, f.left / 0.5);
+      var alpha = Math.max(0, Math.min(1, Math.min(fadeIn, fadeOut))) * 0.55;
+      var spin = game.time * 1.6;
+      var grad = ctx.createRadialGradient(f.x, f.y, f.radius * 0.12, f.x, f.y, f.radius);
+      grad.addColorStop(0, 'rgba(180, 138, 255, ' + (alpha * 0.30).toFixed(3) + ')');
+      grad.addColorStop(0.7, 'rgba(150, 110, 230, ' + (alpha * 0.16).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(150, 110, 230, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+      ctx.fill();
+      /* 外环 + 内旋刻度（向心旋进感） */
+      ctx.strokeStyle = 'rgba(180, 138, 255, ' + (alpha * 0.9).toFixed(3) + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.radius * 0.985, 0, Math.PI * 2);
+      ctx.stroke();
+      for (var k = 0; k < 6; k++) {
+        var a = spin + k * Math.PI / 3;
+        var r0 = f.radius * 0.55, r1 = f.radius * 0.78;
+        ctx.beginPath();
+        ctx.moveTo(f.x + Math.cos(a) * r0, f.y + Math.sin(a) * r0);
+        ctx.lineTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   /* 炮口准星短线（当前行动方是玩家时，指示发射方向；双人局双方回合均显示） */
@@ -1200,6 +1297,8 @@ AG.View = (function () {
     itemsText: itemsText,
     entAmmoText: entAmmoText,
     actorHudName: actorHudName,
+    /* 限时决斗 HUD 状态面（可见性/比例/告急——绘制与 diag_timed_mode 共用） */
+    timedHudState: timedHudState,
     /* 暮光战线新增公开面（机械锚与绘制共用同一实现） */
     themeOf: themeOf,
     glowAlpha: glowAlpha,

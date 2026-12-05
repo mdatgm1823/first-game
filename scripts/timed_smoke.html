@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>限时决斗冒烟 harness（测试脚手架，非产品页面）</title>
+</head>
+<body>
+<!-- 冒烟 harness：iframe 加载产品入口 index.html?timed=1，
+     经产品公开状态面（AG.Game.game / AG.View.timedHudState）采样观测：
+     模式直达、玩家回合计时窗口在走、HUD 计时条状态可见、告急翻转观测。 -->
+<iframe id="f" src="../index.html?timed=1" width="1280" height="800"></iframe>
+<script>
+(function () {
+  var f = document.getElementById('f');
+  var samples = 0;
+  var turnObserved = 0;      /* 观测到玩家回合计时窗口在走（0 < timer < turnSeconds）的次数 */
+  var hudVisibleObserved = 0;/* timedHudState.visible===true 的次数 */
+  var warnObserved = 0;      /* turnWarned===true 的次数 */
+  var started = false;
+  var timeOutFired = 0;      /* 观测到 flight 相位（超时/主动发射后）次数 */
+
+  function sampleGame() {
+    try {
+      var w = f.contentWindow;
+      if (w && w.AG && w.AG.Game && w.AG.Game.game && w.AG.View) {
+        var g = w.AG.Game.game;
+        if (g.mode !== 'timed') {
+          console.log('[timed-smoke] FAIL mode=' + g.mode);
+          return;
+        }
+        if (!started && g.state === 'play') {
+          started = true;
+          console.log('[timed-smoke] product-started mode=' + g.mode
+            + ' turnSeconds=' + w.AG.Tokens.TIMED.turnSeconds);
+        }
+        if (started && g.state === 'play') {
+          samples++;
+          var st = w.AG.View.timedHudState(g);
+          if (g.phase === 'aim' && g.turnTimer > 0 && g.turnTimer < w.AG.Tokens.TIMED.turnSeconds) {
+            turnObserved++;
+          }
+          if (st.visible === true) hudVisibleObserved++;
+          if (g.turnWarned === true) warnObserved++;
+          if (g.phase === 'flight') timeOutFired++;
+        }
+      }
+    } catch (e) { /* 跨帧就绪前静默 */ }
+  }
+
+  var iv = setInterval(sampleGame, 300);
+  /* 虚拟时间下 setTimeout 照常虚拟化：总观测窗 17s 后输出汇总
+   * （首回合 15s 超时自动发射落在窗内：计时递减 + HUD 可见 + 告急翻转 +
+   * 超时发射后的 flight 相位全部可观测） */
+  setTimeout(function () {
+    clearInterval(iv);
+    sampleGame();
+    console.log('[timed-smoke] summary samples=' + samples
+      + ' turnObserved=' + turnObserved
+      + ' hudVisible=' + hudVisibleObserved
+      + ' warnObserved=' + warnObserved
+      + ' flightObserved=' + timeOutFired
+      + ' started=' + started);
+  }, 17000);
+})();
+</script>
+</body>
+</html>

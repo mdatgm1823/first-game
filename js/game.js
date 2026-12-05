@@ -11,8 +11,8 @@ AG.Game = (function () {
   var game = {
     state: 'menu',           // menu | play | gameover
     phase: 'aim',            // aim | flight | postfx | turnSwitch
-    mode: 'pve',             // pve | demo | two（双人热座）
-    difficulty: 'veteran',   // rookie | veteran | elite（仅 pve 局生效）
+    mode: 'pve',             // pve | demo | two（双人热座）| timed（限时决斗：pve 规则 + 回合计时压力）
+    difficulty: 'veteran',   // rookie | veteran | elite（仅 pve/timed 局生效）
     themeName: null,         // 本局地形主题 id（观测面）
     turn: 0,
     round: 1,
@@ -45,6 +45,16 @@ AG.Game = (function () {
     demoRestartTimer: 0,
     moveBeepCooldown: 0,
     _flightAcc: 0,
+    /* —— i2 机制突破通道（全部挂固定步长时钟逻辑步） ——
+     * turnTimer：限时决斗玩家回合剩余窗口（秒，世界逻辑时间递减——
+     *   受 juice.timeScale 通道作用方式固定为「世界逻辑 dt」一种并在锚中声明；
+     *   AI 回合恒 0 不递减；暂停短路时自然冻结）；
+     * turnWarned：<25% 告急反馈已触发标记（每回合至多一次）；
+     * gravityFields：重力异常场列表 {x, y, radius, life, left, force}
+     *   （引爆展开、寿命走完移除，场内弹丸每物理子步受指向场心径向加速度）。 */
+    turnTimer: 0,
+    turnWarned: false,
+    gravityFields: [],
     /* 命中反馈分层通道（全部挂在固定步长时钟上，见主循环 timeScale）：
      * lastLevel：最近一次爆炸的命中等级（kill|direct|near|graze|none）
      * hitStopLeft：顿帧剩余（真实时间递减，期间 timeScale=0）
@@ -96,10 +106,11 @@ AG.Game = (function () {
     return [px, Math.min(ax, 1170)];
   }
 
-  /* 模式归一：兼容历史布尔签名 startGame(true/false) 与字符串 'pve'|'demo'|'two' */
+  /* 模式归一：兼容历史布尔签名 startGame(true/false) 与字符串 'pve'|'demo'|'two'|'timed' */
   function normalizeMode(m) {
     if (m === true || m === 'demo') return 'demo';
     if (m === 'two') return 'two';
+    if (m === 'timed') return 'timed';
     return 'pve';
   }
 
@@ -171,6 +182,7 @@ AG.Game = (function () {
     game.demoRestartTimer = 0;
     game.stats = { shots: [0, 0], hits: [0, 0] };
     game.shake = 0;
+    game.gravityFields = [];   /* 新局清空重力异常场 */
     resetJuice();
 
     var spots = tankSpots();
@@ -198,7 +210,8 @@ AG.Game = (function () {
     game.wind = util.rand(-4, 4);
     beginTurn(mode === 'demo' ? '演示局 · AI 对战开始'
       : mode === 'two' ? '双人局 · P1 先手操作'
-        : '第 1 回合 · 你的回合');
+        : mode === 'timed' ? '限时决斗 · 第 1 回合 · 你的回合'
+          : '第 1 回合 · 你的回合');
     /* 入局径向擦除转场（揭开新局；boot 直达开局同样带演出，不阻塞逻辑） */
     beginTransition('wipe');
     if (mode === 'two') {
@@ -235,6 +248,11 @@ AG.Game = (function () {
     game.preview = null;
     game.drag = false;
     game.banner = { text: text, t: 0, dur: 1.6 };
+    /* 限时决斗计时：玩家回合窗口重置（AI 回合恒 0——AI 解算同步完成即
+     * 发射，不受超时误伤）；告急标记复位（每回合至多一次）。 */
+    game.turnTimer = (game.mode === 'timed' && !isAITurn())
+      ? AG.Tokens.TIMED.turnSeconds : 0;
+    game.turnWarned = false;
     /* 回合切换微运镜：短位移侧移（方向随行动方），走完归零 */
     game.camera.panDur = AG.Tokens.MOTION.camPan.dur;
     game.camera.panT = game.camera.panDur;
@@ -259,6 +277,8 @@ AG.Game = (function () {
       label = game.tanks[game.turn].name + ' 操作';
     } else if (game.mode === 'demo') {
       label = game.turn === 0 ? 'AI 甲行动' : 'AI 乙行动';
+    } else if (game.mode === 'timed') {
+      label = game.turn === 0 ? '你的回合（限时）' : '敌方行动中…';
     } else {
       label = game.turn === 0 ? '你的回合' : '敌方行动中…';
     }
@@ -328,9 +348,34 @@ AG.Game = (function () {
     game.juice.timeScale = 1;
   }
 
-  /* —— 爆炸结算（hitType：'tank'=弹体直击 / 'terrain'=地形爆，钻地段同样） —— */
+  /* —— 爆炸结算（hitType：'tank'=弹体直击 / 'terrain'=地形爆，钻地段同样） ——
+   * 机制弹特判（在唯一爆炸入口分流，弹种语义单点可读）：
+   *   gravityField 弹：展开重力异常场后返回——不挖地形、零伤害
+   *   （合约面：场对地形/坦克无伤害，只弯曲场内后续弹丸弹道）；
+   *   build 弹：以 AG.Terrain.build 堆土替代 dig（堆出土台不被自己炸毁，
+   *   坦克伤害循环照常走 dmgAt——轻微自爆伤害语义保留）。 */
   function applyExplosion(x, y, weapon, ownerIdx, projectile, hitType) {
-    AG.Terrain.dig(game.terrain, x, y, weapon.blast);
+    if (weapon.gravityField) {
+      var gf = weapon.gravityField;
+      game.gravityFields.push({
+        x: x, y: y,
+        radius: gf.radius, life: gf.life, left: gf.life, force: gf.force
+      });
+      /* 展开演出：紫色闪光 + 冲击环（进辉光管线），不喷火花不挖地形 */
+      game.effects.push(AG.Entities.makeParticle('flash', x, y, 0, 0, 0.22, gf.radius * 0.5, '#d9c8ff'));
+      game.effects.push(AG.Entities.makeParticle('ring', x, y, 0, 0, 0.5, gf.radius, 'rgba(180, 138, 255,'));
+      AG.Audio.explode(false);
+      game.camera.pulseAmp = weapon.blast;
+      game.camera.pulseDur = AG.Tokens.MOTION.camPulse.dur;
+      game.camera.pulseT = game.camera.pulseDur;
+      game.shake = Math.max(game.shake, 3);
+      return;
+    }
+    if (weapon.build) {
+      AG.Terrain.build(game.terrain, x, y, weapon.build.radius);
+    } else {
+      AG.Terrain.dig(game.terrain, x, y, weapon.blast);
+    }
     AG.Entities.burstEffects(game.effects, x, y, weapon, game.terrain);
     AG.Audio.explode(weapon.blast >= 40);
     /* 爆炸冲击波镜头脉冲：幅度记录武器威力（blast），渲染 zoom 额外分量随
@@ -465,6 +510,30 @@ AG.Game = (function () {
     }
   }
 
+  /* —— 重力异常场（纯逻辑加速度，stub 环境零渲染可复现） ——
+   * 场内每个存活弹丸每物理子步受指向场心的恒定径向加速度 force：
+   * dx/d 归一方向 × force × dt。场外（d > radius）不受影响；场过期
+   * （updateGravityFields 移除）后弹丸恢复重力+风常态。 */
+  function applyGravityFieldTo(p, dt) {
+    for (var i = 0; i < game.gravityFields.length; i++) {
+      var f = game.gravityFields[i];
+      var dx = f.x - p.x, dy = f.y - p.y;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d <= 0 || d > f.radius) continue;
+      p.vx += (dx / d) * f.force * dt;
+      p.vy += (dy / d) * f.force * dt;
+    }
+  }
+
+  /* 场寿命推进（世界逻辑时间：暂停冻结、timeScale 缩放一致生效） */
+  function updateGravityFields(dt) {
+    for (var i = game.gravityFields.length - 1; i >= 0; i--) {
+      var f = game.gravityFields[i];
+      f.left -= dt;
+      if (f.left <= 0) game.gravityFields.splice(i, 1);
+    }
+  }
+
   /* —— 飞行物理（固定子步长，与 AI 模拟一致） —— */
   function updateFlight(dt) {
     var phys = AG.Physics;
@@ -486,12 +555,25 @@ AG.Game = (function () {
           continue;
         }
         phys.integrate(p, phys.STEP, game.wind, p.weapon.windMul);
+        /* 重力异常场径向加速度（每逻辑步，弹道确定性弯曲） */
+        if (game.gravityFields.length > 0) applyGravityFieldTo(p, phys.STEP);
         p.steps += 1;
         if (p.steps % 4 === 0) {
           p.trail.push({ x: p.x, y: p.y });
           if (p.trail.length > 36) p.trail.shift();
         }
         var ev = phys.classify(p, game.terrain, game.tanks, p.ownerIdx, phys.tankHitRadius(p.weapon));
+        /* 反弹弹：未达反弹次数上限的首次触地反弹（恰 bounce.count 次）——
+         * 反弹点=地形表面交点（ev.x/ev.y），速度按固定衰减系数整体缩放
+         * （phys.bounceReflect，与 AI 解算/预览同一实现）；计数用尽后
+         * 的再次触地走下方常规引信路径引爆。 */
+        if (ev.type === 'terrain' && !p.sub && p.weapon.bounce
+          && p.bounces < p.weapon.bounce.count) {
+          p.bounces += 1;
+          p.bouncePts.push({ x: ev.x, y: ev.y });
+          phys.bounceReflect(p, ev, p.weapon.bounce);
+          continue;
+        }
         if (ev.type === 'terrain' || ev.type === 'tank') {
           game.projectiles.splice(i, 1);
           if (!p.sub && p.weapon.cluster) {
@@ -827,6 +909,7 @@ AG.Game = (function () {
     /* 按下脉冲（按下动效：view 渲染读取，固定步长时钟衰减） */
     if (game.buttonFx[id]) game.buttonFx[id].pressT = 1;
     if (id === 'start') { startGame(false); return; }
+    if (id === 'timed') { startGame('timed'); return; }
     if (id === 'two') { startGame('two'); return; }
     if (id === 'demo') { startGame(true); return; }
     if (id === 'settings') { game.settingsOpen = true; return; }
@@ -947,6 +1030,34 @@ AG.Game = (function () {
     cam.y = 0;
   }
 
+  /* —— 限时决斗回合计时（世界逻辑 dt 递减：timeScale 作用方式固定为
+   * 「世界逻辑时间」一种——hit-stop/慢镜头期间计时同样缩放，暂停短路自然
+   * 冻结；AI 回合不递减不受超时误伤；<25% 告急每回合至多一次） —— */
+  function timeoutFire(tank) {
+    /* 超时行为确定性固定：以当前角度/力度自动发射（barrel 同步实体值后
+     * 经唯一发射漏斗 fire；当前弹种耗尽则回退标准弹——标准弹无限恒可发）。 */
+    if (AG.Entities.ammoLeft(tank, activeWeapon(tank)) <= 0) tank.weaponIdx = 0;
+    tank.barrel.angle = tank.angle;
+    tank.barrel.power = tank.power;
+    fire(tank);
+  }
+
+  function updateTurnTimer(dt) {
+    if (game.mode !== 'timed' || game.phase !== 'aim' || isAITurn()) return;
+    var T = AG.Tokens.TIMED;
+    if (game.turnTimer > 0) {
+      game.turnTimer -= dt;
+      if (!game.turnWarned && game.turnTimer <= T.turnSeconds * T.warnFrac) {
+        game.turnWarned = true; /* 告急反馈：HUD 计时条变色+脉冲（每回合至多一次） */
+        AG.Audio.move();
+      }
+      if (game.turnTimer <= 0) {
+        game.turnTimer = 0;
+        timeoutFire(game.tanks[game.turn]);
+      }
+    }
+  }
+
   /* —— 主更新 —— */
   function update(dt, rawDt) {
     game.time += dt;
@@ -965,6 +1076,9 @@ AG.Game = (function () {
     if (game.state === 'menu') return;
 
     updateTanksCommon(dt);
+    /* 重力异常场寿命：任何对局相位照常推进（flight 是主要作用窗口），
+     * 走完移除——之后弹丸恢复重力常态 */
+    updateGravityFields(dt);
 
     if (game.state === 'gameover') {
       if (game.demo) {
@@ -1006,6 +1120,7 @@ AG.Game = (function () {
     if (game.phase === 'aim') {
       if (game._pollHeld) game._pollHeld(dt);
       if (isAITurn()) updateAI(dt);
+      updateTurnTimer(dt);
     } else if (game.phase === 'flight') {
       updateFlight(dt);
     } else if (game.phase === 'postfx') {
@@ -1075,6 +1190,8 @@ AG.Game = (function () {
       startGame(true);
     } else if (params.get('two') === '1') {
       startGame('two');
+    } else if (params.get('timed') === '1') {
+      startGame('timed'); /* 限时决斗直达（主菜单入口同构） */
     }
   }
 

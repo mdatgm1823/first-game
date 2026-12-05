@@ -95,6 +95,10 @@ AG.Input = (function () {
         if (k === '3') { game.selectWeapon(2); return; }
         if (k === '4') { game.selectWeapon(3); return; }
         if (k === '5') { game.selectWeapon(4); return; }
+        /* i2 新弹种键位（索引 5-7 = 反弹/重力/工程），与 1-5 同一漏斗 */
+        if (k === '6') { game.selectWeapon(5); return; }
+        if (k === '7') { game.selectWeapon(6); return; }
+        if (k === '8') { game.selectWeapon(7); return; }
         if (k === 'q' || k === 'Q') { game.useItem(0); return; }
         if (k === 'e' || k === 'E') { game.useItem(1); return; }
       }
