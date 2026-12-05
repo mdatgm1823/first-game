@@ -1,0 +1,110 @@
+{
+  "planVersion": 1,
+  "objective": "聚焦重设计弧（#6 replan 拆分）：p1「可读与可达」设计轮（HUD 信息架构重设计〔缺陷级〕+输入动作一等抽象〔触控功能缺失〕+移动横屏人机功效，三支柱互锁为一个在场感操作问题，冻结恰 2 开发轮）+ p2「高清视觉」设计轮（糊源机械调查+形态对抗裁决+弹道预览顺手项，冻结恰 1 开发轮）。静态轮先跑、展开轮追加尾部——设计全部定稿后统一实现。两原则（意图门/第一性原理）为硬方法；大胆面是诚实推导的推论。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。包管理器级依赖须出示证据由运营者开轮批准。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则（docs/backlog/game-evolution.md 规划方法论节）：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链。大胆面是诚实推导的推论而非原则——推导指向保守则保守即为正确。切片每轮 goal 以意图句开头。",
+    "运营者裁决面（原料在 docs/backlog/game-evolution.md）：HUD 可读性=缺陷级信息架构重设计（禁放大主解）；输入语法单模态=触控功能缺失（动作一等抽象）；像素层质量判定=糊非怀旧（意图=高清锐利，风格对抗自决）；移动横屏人机功效=支柱（可读性一等质询面，禁「应该能看清」交差）；假设池条目为原始意图陈述（原料非清单，可越过）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD 可用性）不得降级或移除；HUD 结构性锚随重设计合法更新须在切片中显式声明。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。",
+    "合成 contract 可能携带 kernel 仓库样板条款（packages/kernel/、pnpm test、host-isolation）：编排器自身仓库的固定注入，与本仓库无关，忽略之。自校验：node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-7-p1",
+      "seriesName": "first-game-artillery-7-p1",
+      "branch": "first-game-artillery-7-p1",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-7-slices-p1.json",
+        "expectedRoundCount": 2,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让玩家在任何屏幕上都读得清、够得着——可读与可达是同一个「在场感操作」问题的两面（意图：可读性×可达性×操作即演出）。统一设计轮（三支柱本就互锁）：①HUD/信息架构重设计（运营者裁决为缺陷级：桌面 1280×800 已不及格；解空间=信息层级/对比/位置/动势/形态，明文禁止「放大现有元素」主解；回答哪些信息属于世界〔拟真〕、哪些属于仪器〔仪表化〕、哪些根本不必显示；既有拟真 HUD〔s1 交付〕为待重设计现状基线，其结构性锚随重设计合法更新须在切片显式声明）；②输入动作一等抽象（运营者证据：弹种/道具/元操作键盘绑死=触控功能缺失——交互以动作为一等抽象，键盘/触控绑定为第二层，每动作多模态可达）；③移动横屏人机功效（横屏方向/拇指热区/误触防线/无 hover 等价路径/DPR 与安全区/移动 GPU 帧预算；拟真 HUD 小元素在手机 DPI 下的可读性为一等质询面，须给出可锚定的可读性判据，不许「应该能看清」交差）。流程：Builder ≥3 条互异方向（三支柱全覆盖、意图链+原理推导），Challenger 五轴攻击（新颖性〔侦测惯例换皮〕/意图链完整性/推导质量/可行性〔vendor 边界内〕/回归面），收敛后冻结**恰 2 个**开发轮切片（建议分工：d1=HUD 信息架构落地，d2=输入抽象与触控落地——分工可由你按推导调整，轮数与 id 不可变）写入 docs/orchestrations/first-game-artillery-7-slices-p1.json（id 恰为 first-game-artillery-7-d1 / -7-d2，budget.maxRounds ≤ 8，goal 以意图句开头，assertions 含回归全家复跑+新增行为锚，不得引用 chrome-headless-shell）并 commit；设计档案 docs/design/artillery-7-readable-reachable.md（候选/攻击/推导链/落选归因）commit。起草后自预验，不过不交付。",
+      "scope": [
+        "范围内：三支柱统一设计脑暴（≥3 方向）、恰 2 开发轮切片冻结、设计档案落盘。",
+        "范围外：视觉高清裁决（归 p2）、直接实现（归 d1/d2）、包管理器级依赖（vendor 边界外须证据留档待批准）。",
+        "裁决面：Challenger 五轴攻击；HUD 可读性与触控可达性为一等质询。"
+      ],
+      "constraints": [
+        "轮数恰为 2、id 恰为 first-game-artillery-7-d1 / -7-d2：展开机械判据强制。",
+        "切片 assertions 必须含既有 diag_*/smoke_* 全家复跑；不得引用 chrome-headless-shell。",
+        "AC 不写「contracts 入库」类子句；HUD 结构性锚更新须显式声明。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-7-readable-reachable.md WHEN 审读 THEN ≥3 条互异方向在案、三支柱每条有推导链、攻击记录与落选归因可审计",
+        "GIVEN 切片工件 WHEN 双面校验 THEN 全过且 rounds 恰 2、id 恰为声明值、goal 以意图句开头",
+        "GIVEN HUD 可读性与触控可达性 WHEN 对照胜出方向 THEN 可锚定的可读性判据与多模态可达路径在案（非「应该能看清」）",
+        "GIVEN 系列终态 WHEN 核对 THEN 工件已 commit、树干净"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-7-readable-reachable.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-7-slices-p1.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==2, \"rounds!=2\"\nids=[]\nfor x in r:\n    assert x.get(\"kind\") in (None,\"development\"), \"kind\"\n    assert \"expansion\" not in x, \"expansion on dev round\"\n    for k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n        assert k in x, \"missing \"+k\n    assert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\n    ids.append(x[\"id\"])\nassert ids==[\"first-game-artillery-7-d1\",\"first-game-artillery-7-d2\"], \"ids\"\nfor x in r:\n    assert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-7-slices-p1.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-7-readable-reachable.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-7-p2",
+      "seriesName": "first-game-artillery-7-p2",
+      "branch": "first-game-artillery-7-p2",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-7-slices-p2.json",
+        "expectedRoundCount": 1,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让每一帧都锐利、有身份、不糊（意图：高清锐利——运营者质量判定：当前像素层为糊/退化非怀旧）。视觉高清裁决设计轮：①「糊」的机械来源调查（4× 降采样〔PIXEL.scale 令牌〕/色板量化的对比坍缩/放大链路是否引入平滑或半像素偏移/移动 GPU 下的采样行为——机械可查，逐项留痕）；②候选形态对抗裁决：scale 参数重调 vs 高清像素风 hi-fi（更高密度+现代呈现）vs 原生分辨率+风格化令牌 vs 其他——按意图门与第一性原理推导（锐利、不糊、有身份为意图锁定；「怀旧感从何而来」〔密度/色板/抖动/轮廓/动效〕为推导透镜），vendor 静态库（如渲染库）vs 手搓的增益对比一并入档；③弹道预览作弊模式（运营者指令顺手项）：opt-in 开关+完整弹道线预览，与「预测与修正」乐趣的张力由意图门裁决（入口/可用规则自设计）。流程：Builder ≥3 条互异方向（含意图链），Challenger 五轴攻击，收敛后冻结**恰 1 个**开发轮切片（id 恰为 first-game-artillery-7-d3，机械判据同族形状）写入 docs/orchestrations/first-game-artillery-7-slices-p2.json 并 commit；设计档案 docs/design/artillery-7-hi-def.md commit。起草后自预验，不过不交付。",
+      "scope": [
+        "范围内：糊源机械调查、视觉形态对抗裁决、恰 1 开发轮切片冻结（含弹道预览顺手项）、设计档案落盘。",
+        "范围外：HUD/输入/移动设计（归 p1）、直接实现（归 d3）。",
+        "裁决面：Challenger 五轴攻击；「锐利不糊」为一等验收意图。"
+      ],
+      "constraints": [
+        "轮数恰为 1、id 恰为 first-game-artillery-7-d3：展开机械判据强制。",
+        "切片 assertions 必须含既有 diag_*/smoke_* 全家复跑；不得引用 chrome-headless-shell。",
+        "AC 不写「contracts 入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-7-hi-def.md WHEN 审读 THEN 「糊」的机械来源逐项调查在案、≥3 条互异方向与对抗记录可审计",
+        "GIVEN 切片工件 WHEN 双面校验 THEN 全过且 rounds 恰 1、id 恰为 first-game-artillery-7-d3、goal 以意图句开头",
+        "GIVEN 胜出形态 WHEN 对照意图门 THEN 「锐利、不糊、有身份」推导链完整（vendor 增益对比在案）",
+        "GIVEN 系列终态 WHEN 核对 THEN 工件已 commit、树干净"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-7-hi-def.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-7-slices-p2.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==1, \"rounds!=1\"\nx=r[0]\nassert x.get(\"kind\") in (None,\"development\"), \"kind\"\nassert \"expansion\" not in x, \"expansion on dev round\"\nfor k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n    assert k in x, \"missing \"+k\nassert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\nassert x[\"id\"]==\"first-game-artillery-7-d3\", \"id\"\nassert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-7-slices-p2.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-7-hi-def.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-7-record.md",
+  "budget": {
+    "totalWallClockMs": 21600000,
+    "stopStartThresholdMs": 2700000
+  }
+}
