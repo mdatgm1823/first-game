@@ -272,12 +272,15 @@ check('T1 令牌表层机械可读：TIMED.turnSeconds=' + T.turnSeconds + '（�
       normClean && warnFill && warnText && warnShadow
       && blurVal !== null && Math.abs(blurVal - 16) < 1e-6);
 
+    /* d1 简报带重排（禁放大主解·竖直节奏重组）：计时条 by 84→140、
+     * bx 530→460（bw 220 不变；数字铭牌 26px 迁条右侧）——几何断言
+     * 随形态合法更新。 */
     function fillEndX(ev) {
       var best = null;
       for (var i = 0; i < ev.length; i++) {
         var e = ev[i];
         if (e.t === 'call' && e.n === 'arcTo' && e.a.length >= 2
-          && Math.abs(e.a[1] - 84) < 0.01 && e.a[0] > 530 && e.a[0] < 750) {
+          && Math.abs(e.a[1] - 140) < 0.01 && e.a[0] > 460 && e.a[0] < 680) {
           if (best === null || e.a[0] > best) best = e.a[0];
         }
       }
@@ -286,10 +289,10 @@ check('T1 令牌表层机械可读：TIMED.turnSeconds=' + T.turnSeconds + '（�
     var xA = fillEndX(evA);
     var xB = fillEndX(evB);
     var pulseOk = xA !== null && xB !== null
-      && Math.abs((xA - 530) - 220 * 0.8) < 0.01
-      && Math.abs((xB - 530) - 220 * 0.8 * 1.06) < 0.01;
-    check('T5d 计时条填充脉冲宽度：正常帧端点 ' + (xA === null ? 'n/a' : (xA - 530).toFixed(2))
-      + 'px（==220×0.8）、告急帧端点 ' + (xB === null ? 'n/a' : (xB - 530).toFixed(2))
+      && Math.abs((xA - 460) - 220 * 0.8) < 0.01
+      && Math.abs((xB - 460) - 220 * 0.8 * 1.06) < 0.01;
+    check('T5d 计时条填充脉冲宽度（d1 重排 by=140/bx=460）：正常帧端点 ' + (xA === null ? 'n/a' : (xA - 460).toFixed(2))
+      + 'px（==220×0.8）、告急帧端点 ' + (xB === null ? 'n/a' : (xB - 460).toFixed(2))
       + 'px（==220×0.8×1.06 pulse 项）',
       pulseOk);
   })();

@@ -29,7 +29,7 @@
  *     T5b 音频故障负路径：blip 运行时抛异常不外抛进结算路径（speak 返回
  *        文本、radio 在场、零节点增量——try/catch 防线在位，AC4 异常半边）；
  *     T6 radio 横幅渲染管线连接点（真实 render 差分）：radio 在场帧主 ctx
- *        文本记录出现 y=112 的「◉ 」前缀绘制且参数含当前台词文本、熄灭帧
+ *        文本记录出现 y=182 的「◉ 」前缀绘制且参数含当前台词文本、熄灭帧
  *        同位零记录——绘制块从渲染路径移除即红（状态面锚不承载绘制连接点）。
  *   M 组（模式面——AC7）：
  *     M1 菜单人格选择器在位 + buttonClick 循环 + 持久化同步；
@@ -546,14 +546,14 @@ function histKey(h) {
 
   /* T6：radio 横幅渲染管线连接点（真实 render 差分——状态面锚 T1-T5 不
    * 承载 view.js 绘制块的连接点，绘制块整体移除后状态锚全绿沉默）：
-   * radio 在场帧真实 render 一次 → 主画布 ctx 文本记录出现 y=112 的
+   * radio 在场帧真实 render 一次 → 主画布 ctx 文本记录出现 y=182 的
    * 「◉ 」前缀 strokeText+fillText 且参数=当前台词文本；radio 熄灭帧
    * 同位零记录（差分）——绘制连接点断开即红。 */
   var renderErr = null;
   MAIN_OPS.length = 0;
   try { AG.View.render(gp2, mainCtx); } catch (e6) { renderErr = e6; }
   var onOps = MAIN_OPS.filter(function (o) {
-    return (o.op === 'fillText' || o.op === 'strokeText') && o.y === 112;
+    return (o.op === 'fillText' || o.op === 'strokeText') && o.y === 182;
   });
   var onOk = renderErr === null && !!gp2.radio && onOps.length === 2
     && onOps.every(function (o) { return o.text === '◉ ' + gp2.radio.text; })
@@ -564,11 +564,11 @@ function histKey(h) {
   MAIN_OPS.length = 0;
   try { AG.View.render(gp2, mainCtx); } catch (e6b) { renderErr = e6b; }
   var offOps = MAIN_OPS.filter(function (o) {
-    return (o.op === 'fillText' || o.op === 'strokeText') && o.y === 112;
+    return (o.op === 'fillText' || o.op === 'strokeText') && o.y === 182;
   });
   var offOk = renderErr === null && offOps.length === 0;
-  check('T6 radio 横幅渲染管线连接点（真实 render 差分）：在场帧主 ctx 记录 y=112 x=640 的'
-    + '「◉ 」前缀绘制（strokeText+fillText 参数=当前台词「'
+  check('T6 radio 横幅渲染管线连接点（真实 render 差分）：在场帧主 ctx 记录 y=182 x=640 的'
+    + '「◉ 」前缀绘制〔d1 简报带重排 112→182〕（strokeText+fillText 参数=当前台词「'
     + (onOps.length > 0 ? onOps[0].text.slice(0, 8) + '…' : 'none') + '」）=' + onOk
     + '；熄灭帧同位零记录=' + offOk, onOk && offOk);
 })();

@@ -112,6 +112,17 @@ function hasFillRect(x, y, w, h) {
   }
   return false;
 }
+/* 顶栏风值铭牌文本面（d1 简报条重设计：「风」字标被风向标形态承载——
+ * 方向/强度点阵/告急色温，值文本 '→ x.x' / '← x.x' / '· x.x' 为冗余层。
+ * 本 helper 是 F1/F8 顶栏保留面在新形态下的检查承载。） */
+function hasWindText() {
+  for (var i = 0; i < mainOplog.length; i++) {
+    var e = mainOplog[i];
+    if (e.op !== 'text') continue;
+    if (e.v.indexOf('→ ') === 0 || e.v.indexOf('← ') === 0 || e.v.indexOf('· ') === 0) return true;
+  }
+  return false;
+}
 function pump(n) {
   for (var i = 0; i < n; i++) capturedTick(1 / 60);
 }
@@ -129,7 +140,7 @@ var g = AG.Game.game;
   }
   if (hasTextPrefix('道具 [Q/E]')) stillThere.push('道具 [Q/E] …');
   var barBg = hasFillRect(0, 800 - 44, 1280, 44);
-  var topOk = hasTextPrefix('HP ') && hasText('风') && hasTextPrefix('HP ');
+  var topOk = hasTextPrefix('HP ') && hasWindText() && hasTextPrefix('HP ');
   check('F1 底栏移除面：底栏文案残留=' + (stillThere.length ? stillThere.join('，') : '无')
     + '、底栏背景条 fillRect(0,756,1280,44)=' + barBg + '；顶栏保留（HP/名字/风 力度计在位=' + topOk + '）',
     stillThere.length === 0 && !barBg && topOk);
@@ -387,7 +398,7 @@ var g = AG.Game.game;
   var ts = AG.View.timedHudState(g);
   AG.View.render(g, mainCtx);
   var timerDrawn = hasTextPrefix('⏱');
-  var topOk = hasTextPrefix('HP ') && hasText('风');
+  var topOk = hasTextPrefix('HP ') && hasWindText();
   check('F8 限时决斗不回退：玩家回合 timedHudState.visible=' + ts.visible + '（ratio='
     + ts.ratio.toFixed(2) + '）、计时条绘制在位（=' + timerDrawn + '）、顶栏在位（=' + topOk + '）',
     ts.visible && timerDrawn && topOk);

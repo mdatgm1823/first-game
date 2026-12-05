@@ -5,7 +5,9 @@
  *   - 爆炸三层：低频冲击层（<80Hz，仅威力档出现）+ 噪声碎裂层（随威力增强）
  *     + 可选回声尾（威力档）；威力参数 level（1=小档 / 1.4=大档，兼容布尔签名）。
  *   - 环境风声：循环噪声 + 带通，增益与滤波频率随风力强度单调调制；
- *     情绪参数（mood，缺省 0）随战况张力同向单调加深（缺省路径逐位不变）。
+ *     情绪参数（mood，缺省 0）只进滤波音色通道（频率随张力升调），
+ *     不进响度增益面（响度纪律：事件驱动的响度跳变即骚扰——张力
+ *     叙事走音色不走响度，diag_audio_hygiene 四锚防回归）。
  *   - 命中音高随等级分层（graze/near/direct/kill 单调上行）。
  * 暮光主题曲（p3 切片「有声的对手戏」声音侧）：
  *   - MOTIF 动机材料：频率序列纯数据（A 自然小调 + 纯五度骨架的六音短动机）；
@@ -244,8 +246,15 @@ AG.Audio = (function () {
   }
 
   /* —— 环境风声：循环噪声 + 带通；增益与滤波频率随风力强度（0..1）单调
-   * 调制；情绪参数 mood（战况张力，缺省 0）同向单调加深——缺省路径
-   * （不传 mood）参数面与既有行为逐位一致。 —— */
+   * 调制；情绪参数 mood（战况张力，缺省 0）只进滤波音色通道（频率随
+   * 张力单调升调——战况叙事强化），不进响度增益面。
+   * 响度纪律（d1 白噪音缺陷修复，档案 §十 B2）：旧公式
+   * gain = 0.015 + strength×0.085 + mood×0.03 中两分量在玩家被动的
+   * AI 回合窗口内事件驱动跳变（回合边界风重掷 + 命中掉血张力抬升），
+   * 推高环境层可闻度成骚扰——修复后 gain = 0.015 + strength×0.05：
+   * 张力退出响度面（mood 系数 0）、风系数收紧（0.085→0.05，全域上限
+   * 0.065）；张力叙事完整保留在音色面（freq = 320 + strength×780 +
+   * mood×140 不动）。防回归锚 scripts/diag_audio_hygiene.js 四锚。 —— */
   function updateWind(wind, mood) {
     if (!ready()) return;
     try {
@@ -271,7 +280,7 @@ AG.Audio = (function () {
       }
       var m = (typeof mood === 'number' && isFinite(mood)) ? (mood < 0 ? 0 : (mood > 1 ? 1 : mood)) : 0;
       var strength = Math.min(1, Math.abs(wind) / 10); /* 0..1 单调 */
-      amb.gain.gain.value = 0.015 + strength * 0.085 + m * 0.03;
+      amb.gain.gain.value = 0.015 + strength * 0.05;
       amb.filter.frequency.value = 320 + strength * 780 + m * 140;
     } catch (e) { /* 忽略 */ }
   }

@@ -261,12 +261,13 @@ AG.Tokens = (function () {
   };
 
   /* —— 界面可见版本标识（单一事实源；diag_pixel_front 版本盘点面） ——
-   * semver：界面可见版本号（主菜单信息行与游戏内帮助底部经 versionLabel()
-   * 消费——渲染面禁字面量重复）。bump 纪律：major 对齐编排代际
-   * （first-game-artillery-5 → 5.x），同系列每个开发迭代交付 minor +1
-   * （本迭代 s1 → 5.1.0；s2 合并时 → 5.2.0）；patch 保留给迭代内修复热调。
-   * 唯一修改点=本表。 */
-  var VERSION = { semver: '5.2.0', series: 'artillery-5', iteration: 's2' };
+   * semver：界面可见版本号（主菜单页脚与游戏内帮助底部经 versionLabel()
+   * 消费——渲染面禁字面量重复，双源漂移防线=本表唯一修改点）。
+   * bump 纪律：major 对齐编排代际（first-game-artillery-7 → 7.x），同系列
+   * 每个开发迭代交付 minor +1（d1 → 7.1.0；d2 交付时 → 7.2.0）；patch
+   * 保留给迭代内修复热调。〔d1 按 bump 纪律对齐代际：旧值 5.2.0/
+   * artillery-5 停留在 artillery-5 代际，随本迭代改齐。〕 */
+  var VERSION = { semver: '7.1.0', series: 'artillery-7', iteration: 'd1' };
   function versionLabel() {
     return 'v' + VERSION.semver + ' · ' + VERSION.series;
   }

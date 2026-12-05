@@ -449,12 +449,106 @@ AG.View = (function () {
     return gy === null ? tank.y : gy;
   }
 
+  /* —— 回合归属的世界层拟真编码（行动方脚下聚光椭圆 + 呼吸动势）——
+   * 意图门（比文字快多少）：视线在战场即见谁行动（glance ≤0.2s 答
+   * 「现在谁打」），顶栏简报条文字为双层冗余；聚光主题 accent 色
+   * （=行动/agency 色彩语义，入色板量化闭包）。 */
+  function drawSpotlight(ctx, tank, y, game, th) {
+    ctx.save();
+    ctx.globalAlpha = 0.3 + 0.12 * Math.sin(game.time * 4);
+    ctx.fillStyle = th.ui.accent;
+    ctx.beginPath();
+    ctx.ellipse(tank.x, y + 3, 40, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = th.ui.accent;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(tank.x, y + 3, 44, 11, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* —— 弹种装填形态标识（世界层拟真：弹种=炮口装填标识形态差异）——
+   * 意图门（比文字快多少）：glance 认形态知弹种（形态是主编码、色辅
+   * 助——P3 形态先于尺寸），徽标（仪器层）仍给名字+存量精确读数，
+   * 双层冗余。纯图形零文字（P4 分层纪律：文字不进低清层）。 */
+  var LOAD_GLYPHS = {
+    standard: 'dot', heavy: 'block', cluster: 'cluster', triple: 'fan',
+    bunker: 'spike', bounce: 'chevron', gravity: 'spiral', build: 'brick',
+    swap: 'swap', echo: 'echo'
+  };
+  function drawLoadGlyph(ctx, x, y, wpId, color) {
+    var kind = LOAD_GLYPHS[wpId] || 'dot';
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    if (kind === 'dot') {
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'block') {
+      ctx.fillRect(x - 4, y - 4, 8, 8);
+    } else if (kind === 'cluster') {
+      ctx.beginPath(); ctx.arc(x, y + 2, 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - 4, y - 3, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 4, y - 3, 2.2, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'fan') {
+      ctx.beginPath();
+      ctx.moveTo(x - 5, y + 3); ctx.lineTo(x, y - 5);
+      ctx.moveTo(x, y + 3); ctx.lineTo(x, y - 6);
+      ctx.moveTo(x + 5, y + 3); ctx.lineTo(x, y - 5);
+      ctx.stroke();
+    } else if (kind === 'spike') {
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y - 4); ctx.lineTo(x, y + 5);
+      ctx.closePath(); ctx.fill();
+    } else if (kind === 'chevron') {
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 3); ctx.lineTo(x + 2, y); ctx.lineTo(x - 4, y + 3);
+      ctx.moveTo(x + 4, y - 3); ctx.lineTo(x - 2, y); ctx.lineTo(x + 4, y + 3);
+      ctx.stroke();
+    } else if (kind === 'spiral') {
+      ctx.beginPath(); ctx.arc(x, y, 5, 0.4, 4.2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 2.6, 6.6); ctx.stroke();
+    } else if (kind === 'brick') {
+      ctx.fillRect(x - 5, y, 10, 3);
+      ctx.fillRect(x - 3, y - 4, 6, 3);
+    } else if (kind === 'swap') {
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y - 2); ctx.lineTo(x + 6, y - 2);
+      ctx.moveTo(x - 6, y + 2); ctx.lineTo(x + 6, y + 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + 6, y - 2); ctx.lineTo(x + 2, y - 5);
+      ctx.moveTo(x - 6, y + 2); ctx.lineTo(x - 2, y + 5);
+      ctx.stroke();
+    } else { /* echo：回波双弧 */
+      ctx.beginPath(); ctx.arc(x, y, 3, -0.9, 0.9); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 6, -0.7, 0.7); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawTank(ctx, tank, terrain, isActive, game, th) {
     var gy = tankGroundY(tank, terrain);
     var x = tank.x, y = gy;
     var col = tank.color;
 
     ctx.save();
+    /* 回合归属世界层编码：行动方脚下聚光（先画圈再画车体——圈在脚下） */
+    if (isActive && !tank.dead) drawSpotlight(ctx, tank, y, game, th);
+
+    /* 损伤=车体姿态：重损车体向受创侧倾斜（HP 比例 → ≤0.09rad≈5°）——
+     * glance 辅助通道（与损伤烟同源）。只旋车体块、不旋炮管/炮塔：
+     * 显示角度必须与逻辑弹道角严格一致（I3 修正循环的失真防线）。 */
+    var hpRatio = Math.max(0, tank.hp) / tank.maxHp;
+    var dmgTilt = (1 - hpRatio) * 0.09 * (tank.idx === 0 ? 1 : -1);
+    ctx.save();
+    if (dmgTilt > 0.004) {
+      ctx.translate(x, y - 6);
+      ctx.rotate(dmgTilt);
+      ctx.translate(-x, -(y - 6));
+    }
     /* 履带底盘 */
     ctx.fillStyle = '#2e3542';
     roundRect(ctx, x - 24, y - 12, 48, 12, 5);
@@ -472,7 +566,8 @@ AG.View = (function () {
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
     roundRect(ctx, x - 18, y - 22, 36, 5, 3);
     ctx.fill();
-    /* 炮管 */
+    ctx.restore();
+    /* 炮管（不随损伤姿态旋转——显示角=逻辑弹道角） */
     var a = tank.barrel.angle * Math.PI / 180;
     var bx = x + tank.facing * Math.cos(a) * 34;
     var by = y - 12 - Math.sin(a) * 34;
@@ -488,6 +583,11 @@ AG.View = (function () {
     ctx.beginPath();
     ctx.arc(x, y - 18, 9, Math.PI, 0);
     ctx.fill();
+    /* 弹种装填形态标识（当前行动方炮塔上方——世界层弹种编码） */
+    if (isActive && !tank.dead) {
+      var wp = AG.Weapons.entryAt(tank.weaponIdx);
+      drawLoadGlyph(ctx, x, y - 33, wp.id, wp.coreColor);
+    }
 
     /* 受击白闪 */
     if (tank.flash > 0) {
@@ -498,7 +598,7 @@ AG.View = (function () {
       ctx.globalAlpha = 1;
     }
 
-    /* 头顶信息贴签（名字/HP 条/数字）不进低清层——由界面 pass
+    /* 头顶信息贴签（名字/HP 条/数字铭牌）不进低清层——由界面 pass
      * drawTankLabels 全分辨率精绘（像素层保持精灵本体纯图形）。 */
 
     /* 当前行动方指示箭头（上下浮动；主题强调色 = bloom 强调元素） */
@@ -515,33 +615,82 @@ AG.View = (function () {
     ctx.restore();
   }
 
-  /* —— 坦克头顶信息贴签（界面 pass：名字+HP 条+数字，全分辨率暮光精绘；
-   * 文字不进低清像素层——可读性自保） —— */
+  /* —— 风向旗（世界层拟真：风=旗面方向与摆幅）——
+   * 意图门（比文字快多少）：旗面指向即风向、摆动幅度∝风速（glance
+   * ≤0.2s 答「风往哪边、多大」），风值铭牌/顶栏风值给精确读数（双层
+   * 冗余）；环境粒子流向（atmosPos 风∈速度项）为第二拟真通道。锚定
+   * 两坦克中点地形（地形塌陷旗随地面下沉——拟真彩蛋），地形穿孔则
+   * 不画（旗杆悬空失真防线）。 */
+  function drawWindFlag(ctx, game, th) {
+    if (!game.tanks || game.tanks.length < 2) return;
+    var midX = (game.tanks[0].x + game.tanks[1].x) / 2;
+    var gy = game.terrain ? game.terrain.groundY(midX) : null;
+    if (gy === null) return;
+    var strength = Math.min(1, Math.abs(game.wind) / 10);
+    var dir = game.wind >= 0 ? 1 : -1;
+    var t = game.time;
+    var poleH = 46;
+    ctx.save();
+    /* 旗杆 */
+    ctx.strokeStyle = '#39435a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(midX, gy);
+    ctx.lineTo(midX, gy - poleH);
+    ctx.stroke();
+    /* 旗面：三角旗指向风向；长度∝strength；摆幅∝strength */
+    var flap = Math.sin(t * (2.2 + strength * 5)) * (2 + strength * 7);
+    var flagLen = 8 + strength * 26;
+    var flagH = 6 + strength * 4;
+    ctx.fillStyle = th.ui.accent;
+    ctx.beginPath();
+    ctx.moveTo(midX, gy - poleH);
+    ctx.lineTo(midX, gy - poleH + flagH);
+    ctx.lineTo(midX + dir * flagLen, gy - poleH + flagH / 2 + flap);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* —— 坦克头顶信息铭牌（界面 pass：世界锚定的仪器层现场铭牌——名字
+   * 18px + HP 条 + HP 数字铭牌 22px，全部深衬底过 J2；文字不进低清
+   * 像素层——可读性自保。信息跟随注意力：HP 精确读数锚定在信息主体
+   * （坦克）旁，与顶栏简报条构成双层冗余） —— */
   function drawTankLabels(ctx, game, th) {
     for (var ti = 0; ti < game.tanks.length; ti++) {
       var tank = game.tanks[ti];
       var gy = tankGroundY(tank, game.terrain);
       var x = tank.x, y = gy;
-      var hw = 56, hp = Math.max(0, tank.hp) / tank.maxHp;
+      var hw = 64, hp = Math.max(0, tank.hp) / tank.maxHp;
       ctx.save();
-      /* HP 条 */
-      ctx.fillStyle = 'rgba(10, 14, 22, 0.6)';
-      roundRect(ctx, x - hw / 2 - 2, y - 52, hw + 4, 10, 3);
-      ctx.fill();
-      ctx.fillStyle = hp > 0.5 ? '#67d474' : (hp > 0.25 ? '#e8c35a' : '#e06a5a');
-      roundRect(ctx, x - hw / 2, y - 50, hw * hp, 6, 2);
-      ctx.fill();
-      /* HP 数字（条内） */
-      ctx.font = '600 9px ' + FONT;
+      /* 名字铭牌（次要档 18px + 衬底） */
+      ctx.font = hudFont('plate.name');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#0d1219';
-      ctx.fillText(Math.max(0, Math.ceil(tank.hp)) + '', x, y - 46);
-      /* 名字 */
-      ctx.font = '600 12px ' + FONT;
-      ctx.textBaseline = 'bottom';
-      ctx.fillStyle = tank.dead ? th.ui.textLo : th.ui.textHi;
-      ctx.fillText(tank.name, x, y - 56);
+      ctx.fillStyle = hudSpec('plate.name').bg;
+      roundRect(ctx, x - 44, y - 78, 88, 24, 6);
+      ctx.fill();
+      /* 阵亡压暗（textHi→textMid 一档降权：压暗语义保留且过 J2——d1 第 3
+       * 轮按 C1 忠实化处置：textLo 对 0.82 衬底在 desert 档最坏 2.45 广谱
+       * 违约，判读面仍须可读；死亡的世界层编码另有烟柱/车体姿态承载） */
+      ctx.fillStyle = tank.dead ? th.ui.textMid : th.ui.textHi;
+      ctx.fillText(tank.name, x, y - 66);
+      /* HP 条（形态承载：色带） */
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.72)';
+      roundRect(ctx, x - hw / 2 - 2, y - 50, hw + 4, 10, 3);
+      ctx.fill();
+      ctx.fillStyle = hp > 0.5 ? '#67d474' : (hp > 0.25 ? '#e8c35a' : '#e06a5a');
+      if (hw * hp > 0) {
+        roundRect(ctx, x - hw / 2, y - 48, hw * hp, 6, 2);
+        ctx.fill();
+      }
+      /* HP 数字铭牌（一般读数 22px + 衬底——信息主体旁的精确读数） */
+      ctx.fillStyle = hudSpec('plate.hp').bg;
+      roundRect(ctx, x - 32, y - 36, 64, 26, 6);
+      ctx.fill();
+      ctx.font = hudFont('plate.hp');
+      ctx.fillStyle = th.ui.textHi;
+      ctx.fillText(Math.max(0, Math.ceil(tank.hp)) + '', x, y - 23);
       ctx.restore();
     }
   }
@@ -590,7 +739,8 @@ AG.View = (function () {
         ctx.fillRect(e.x - e.size / 2, e.y - e.size / 2, e.size, e.size);
       } else if (e.kind === 'smoke') {
         ctx.globalAlpha = lt * 0.35;
-        ctx.fillStyle = '#9aa3b2';
+        /* 色可分化（损伤烟淡/黑烟深——世界层拟真）；爆炸烟缺省色不变 */
+        ctx.fillStyle = e.color || '#9aa3b2';
         ctx.beginPath();
         ctx.arc(e.x, e.y, e.size * (1.6 - lt * 0.6), 0, Math.PI * 2);
         ctx.fill();
@@ -638,66 +788,194 @@ AG.View = (function () {
   }
 
   /* —— HUD —— */
-  function drawHud(ctx, game, th) {
-    var t0 = game.tanks[0], t1 = game.tanks[1];
-    ctx.save();
-    /* 顶栏 */
-    ctx.fillStyle = 'rgba(8, 12, 20, 0.62)';
-    ctx.fillRect(0, 0, W, 64);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(0, 64, W, 1);
+  /* —— HUD 注册面（三层信息架构的机械承载表；diag_hud_architecture 锚面）——
+   * J1/J2 可锚定判据的注册面：每个 HUD 文字节目一条注册（层/档位/字号/
+   * 文字色/衬底），HUD 绘制一律经 hudFont(spec) 消费本表字号——渲染帧
+   * 字号集合 ⊆ 注册集合由 diag_hud_architecture 机械盘点（接线完备：
+   * 绘制面出现未注册字号即红，注册表死表无接线同样红）。
+   * 判据换算表（视角物理，档案 §六；第 2 轮按 C1 实测修正系数律、第 3 轮
+   * 按 C3 完备化支持域谓词）：
+   *   最差支持视口 contain 系数 = 0.45。支持域 = 系数 ≥0.45 的充要谓词：
+   *   横屏 CSS 宽 ≥576 且 CSS 高 ≥360（min(VW/1280, VH/800) ≥ 0.45 ⟺
+   *   VW ≥576 ∧ VH ≥360 直接展开，机械可查）；手机横屏纵横比 >1.6 时
+   *   contain 系数由 CSS 高度决定（高度项恒为约束项，宽度只影响
+   *   letterbox 左右留白）——360/800 = 0.45 是支持域内最差档（800×360
+   *   与 640×360 同值），iPhone 横屏 375–428 档 0.4688–0.535 全高于下限。
+   *   换算律：画布 px × 0.45 = CSS px。移动持机阅读距离 ≈40cm、判读
+   *   视角下限 ≥0.2°（弧长 1.4mm@40cm）、DPR3 @0.06mm/物理px →
+   *   0.2° ≈ 1.4mm ≈ 23.3 物理 px ≈ 7.8 CSS px ≈ 17.3 画布 px →
+   *   档位取整 18/22/26（对应 0.2°/0.25°/0.3° 视角分层：18×0.45=
+   *   8.1 CSS px=24.3 物理 px=1.46mm=0.209°；22→0.255°；26→0.302°）。
+   * J1 档位：secondary 次要（事件名/幽灵标签）≥18；reading 一般读数
+   *   （HP/风值/弹药存量/操作读数）≥22；critical 关键判读（计时/回合
+   *   归属/当前弹种名）≥26。
+   * J2 对比度：有效衬底 = rgba 衬底 over 真实渲染域底色（机械 α 合成）→
+   *   文字对比度 ≥4.5:1；告急变体（urgentColor）≥3:1。域忠实化（d1 第 2
+   *   轮按 C1 处置、第 3 轮按 C1 复审升级为真实绘制坐标收集）：位置域不再
+   *   手写几何表——diag_hud_architecture HA2 经 AG.__diagHudId 诊断通道
+   *   收集真实渲染帧的文本绘制操作（坐标/文字色/全局 α 逐点真实），场景
+   *   矩阵覆盖全部绘制态 × 3 主题；底色档全集 = 三主题天空 stops ∪ 远山
+   *   ∪ 同源地形分层色经 paletteOf/quantizeRgb 真实量化档 ∪ 表层高光；
+   *   叠层链 = 顶栏全宽衬底层 + 态势区块底两态 + bloom 常驻提亮
+   *   （bloomPass lighter α=glowBase）+ 径向 vignette + 主题雾（drawFog）
+   *   按 rgb 随 t 插值作用于文字与衬底两侧。有效衬底链纪律（第 3 轮
+   *   C1 忠实化配套修复）：brief.name/wheel.ammo 的暗描边（strokeText
+   *   = 注册面 spec.bg）是这两条目的 J2 有效衬底——注册 bg 字段必须有
+   *   真实消费；plate.name 阵亡态文字色 textMid（压暗一档且过判据）。
+   *   text 色三档主题令牌与固定色按最坏主题底色盘点。
+   * 三层归属：panel=仪器层（常驻读数铭牌/简报条）；latent=隐没层（操作
+   *   参数：调整时淡入、驻留后淡出）。世界层拟真承载（损伤烟/车体姿态/
+   *   风旗/装填形态/行动方聚光）是无文字纯形态编码，不入本表（P4 分层
+   *   纪律：文字不进低清层；形态编码不占字号档）。 */
+  var HUD_SPECS = {
+    /* 衬底 α=0.82 的推导（d1 第 2 轮按 C1 处置）：J2 判据域忠实化到真实
+     * 渲染链（衬底 over 地形量化底色 → vignette → fog，diag_hud_architecture
+     * HA2 同模型）后，α=0.6–0.72 广谱违约（最坏 3.00）；α_min 全域推导
+     * 最大 0.789（gauge.power），统一取 0.82 留 margin——主解是对比维
+     * （衬底提浓）不是字号放大（禁放大主解裁决）。 */
+    /* 顶栏简报条（仪器层） */
+    'brief.name':   { layer: 'panel', tier: 'critical',  fontPx: 26, text: 'dynamic', bg: 'rgba(8, 12, 20, 0.82)' },
+    'brief.hp':     { layer: 'panel', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)', urgentColor: '#ff9a8a' },
+    'brief.wind':   { layer: 'panel', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' },
+    'brief.wild':   { layer: 'panel', tier: 'secondary', fontPx: 18, text: 'accent',  bg: 'rgba(8, 12, 20, 0.82)' },
+    'brief.banner': { layer: 'panel', tier: 'critical',  fontPx: 26, text: 'accent',  bg: 'rgba(0, 0, 0, 0.82)', urgent: true },
+    'brief.radio':  { layer: 'panel', tier: 'secondary', fontPx: 18, text: '#e8a08a', bg: 'rgba(0, 0, 0, 0.82)' },
+    'brief.timed':  { layer: 'panel', tier: 'critical',  fontPx: 26, text: 'textMid', bg: 'rgba(8, 12, 20, 0.82)', urgent: true, urgentColor: '#ff9a8a' },
+    /* 世界锚定铭牌（仪器层） */
+    'plate.name':   { layer: 'panel', tier: 'secondary', fontPx: 18, text: 'textHi',  bg: 'rgba(10, 14, 22, 0.82)' },
+    'plate.hp':     { layer: 'panel', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(10, 14, 22, 0.82)' },
+    /* 现场弹种徽标（仪器层常驻：当前弹种身份+存量） */
+    'badge.name':   { layer: 'panel', tier: 'critical',  fontPx: 26, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' },
+    'badge.ammo':   { layer: 'panel', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' },
+    /* 隐没层操作参数（调整时淡入、驻留后淡出） */
+    'ghost.key':    { layer: 'latent', tier: 'secondary', fontPx: 18, text: 'textMid', bg: 'rgba(8, 12, 20, 0.82)' },
+    'gauge.angle':  { layer: 'latent', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' },
+    'gauge.power':  { layer: 'latent', tier: 'reading',   fontPx: 22, text: 'textMid', bg: 'rgba(8, 12, 20, 0.82)' },
+    'charge.num':   { layer: 'latent', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' },
+    'wheel.entry':  { layer: 'latent', tier: 'critical',  fontPx: 26, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' },
+    'wheel.ammo':   { layer: 'latent', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' }
+  };
+  /* 诊断通道（机械锚消费，d1 第 3 轮 C1 处置）：最近一次 hudSpec/hudFont
+   * 调用的条目 id 写入 AG.__diagHudId——diag_hud_architecture HA2 借此把
+   * 真实渲染帧的文本绘制操作归类到注册条目（位置域=真实绘制坐标，替代
+   * 手写几何表）。纯赋值，零绘制行为。 */
+  function hudSpec(id) {
+    var s = HUD_SPECS[id];
+    if (!s) throw new Error('HUD 未注册条目: ' + id);
+    AG.__diagHudId = id;
+    return s;
+  }
+  function hudFont(id, weight) {
+    return (weight || 600) + ' ' + hudSpec(id).fontPx + 'px ' + FONT;
+  }
+  /* J1 档位下限（机械判据面：diag_hud_architecture 与本表同源消费） */
+  var J1_TIERS = { secondary: 18, reading: 22, critical: 26 };
 
-    /* 左：玩家 */
-    drawHudSide(ctx, 24, t0, game, false, th);
-    /* 右：AI / P2 */
-    drawHudSide(ctx, W - 24, t1, game, true, th);
-    /* 中：风 */
-    drawWindGauge(ctx, W / 2, 32, game.wind, th);
-    /* 活局事件提示面（最小面）：本回合生效事件名常驻顶栏风表下方 */
-    if (AG.Wild.wildOn(game) && game.wildActive) {
-      ctx.font = '600 12px ' + FONT;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = th.ui.accent;
-      ctx.fillText('活局 · ' + game.wildActive.name, W / 2, 61);
+  /* —— 顶栏简报条状态面（公开纯函数：绘制与 diag_hud_architecture 共用）——
+   * 三区形态化简报：左/右态势区（行动方点亮态）+ 中央环境区（风向标）。
+   * 回合归属的形态承载：active 区块点亮（底色提亮 + accent 描边 + 呼吸
+   * 动势）、非行动方压暗——glance 即答「现在谁行动」，文字（名字色/
+   * 「◀ 操作中」注记）为双层冗余。 */
+  var BRIEF_GEO = {
+    h: 72, blockY: 8, blockH: 56, blockW: 436,
+    hpBarW: 190, hpBarH: 12, plateW: 190, plateH: 36
+  };
+  function briefingState(game) {
+    var t0 = game.tanks[0], t1 = game.tanks[1];
+    function side(tank, isLeft) {
+      var active = game.tanks[game.turn] === tank && !tank.dead;
+      return {
+        tank: tank,
+        name: actorHudName(game, tank),
+        active: active,
+        dead: !!tank.dead,
+        hp: Math.max(0, Math.ceil(tank.hp)),
+        maxHp: tank.maxHp,
+        hpRatio: Math.max(0, tank.hp) / tank.maxHp,
+        danger: tank.hp > 0 && tank.hp / tank.maxHp <= 0.25
+      };
     }
-    /* 回合横幅 */
+    var wind = game.wind;
+    return {
+      h: BRIEF_GEO.h,
+      left: side(t0, true),
+      right: side(t1, false),
+      wind: {
+        value: wind,
+        dir: wind > 0 ? 1 : (wind < 0 ? -1 : 0),
+        strength: Math.min(1, Math.abs(wind) / 10),
+        danger: Math.abs(wind) > 6,
+        text: (wind > 0 ? '→ ' : wind < 0 ? '← ' : '· ') + Math.abs(wind).toFixed(1)
+      }
+    };
+  }
+
+  /* 简报条文字色（状态面辅助：行动方 accent 强调 / 非行动方 textMid /
+   * 阵亡 textLo——层级色机械可判，diag_hud_architecture 盘点对比度面） */
+  function briefNameColor(side, th) {
+    if (side.dead) return th.ui.textLo;
+    return side.active ? th.ui.accent : th.ui.textMid;
+  }
+
+  function drawHud(ctx, game, th) {
+    ctx.save();
+    /* 顶栏简报条（形态化三区，禁「放大现有元素」主解——信息层级/对比/
+     * 位置/动势/形态的重组：区块化态势区 + 行动方点亮态 + 风向标形态 +
+     * 数字铭牌） */
+    var bs = briefingState(game);
+    drawBriefingBar(ctx, bs, th, game);
+
+    /* 活局事件提示面（次要档 18px + 衬底铭牌）：本回合生效事件名，
+     * 简报带第一行（顶栏下方 y=80） */
+    if (AG.Wild.wildOn(game) && game.wildActive) {
+      var wildSpec = hudSpec('brief.wild');
+      ctx.font = hudFont('brief.wild');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var wildText = '活局 · ' + game.wildActive.name;
+      ctx.fillStyle = wildSpec.bg;
+      roundRect(ctx, W / 2 - 92, 68, 184, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = th.ui.accent;
+      ctx.fillText(wildText, W / 2, 81);
+    }
+    /* 回合横幅（关键判读 26px；暗描边建模为衬底——J2 盘点面） */
     if (game.banner && game.banner.t < game.banner.dur) {
       var bt = game.banner;
       var alpha = bt.t < 0.25 ? bt.t / 0.25 : (bt.t > bt.dur - 0.3 ? (bt.dur - bt.t) / 0.3 : 1);
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-      ctx.font = '700 22px ' + FONT;
+      ctx.font = hudFont('brief.banner', 700);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillStyle = th.ui.accent;
-      ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+      ctx.strokeStyle = hudSpec('brief.banner').bg;
       ctx.lineWidth = 4;
-      ctx.strokeText(bt.text, W / 2, 74);
-      ctx.fillText(bt.text, W / 2, 74);
+      ctx.strokeText(bt.text, W / 2, 104);
+      ctx.fillText(bt.text, W / 2, 104);
       ctx.globalAlpha = 1;
     }
-    /* 对手台词横幅（无线电口吻；驻留计时由 game 侧固定步长时钟逻辑步推进，
-     * 渲染只读取——与回合横幅错位同屏：banner y=74、radio y=112，
-     * 限时决斗计时条下方 y≈108 不冲突） */
+    /* 对手台词横幅（次要档 18px；简报带低行——驻留计时由 game 侧固定
+     * 步长时钟逻辑步推进，渲染只读取；活局 68 / banner 98 / timed
+     * 140 / radio 182 竖直错位不冲突） */
     if (game.radio && game.radio.t < game.radio.dur) {
       var rt = game.radio;
       var rAlpha = rt.t < 0.25 ? rt.t / 0.25 : (rt.t > rt.dur - 0.35 ? (rt.dur - rt.t) / 0.35 : 1);
       ctx.globalAlpha = Math.max(0, Math.min(1, rAlpha));
-      ctx.font = '600 18px ' + FONT;
+      ctx.font = hudFont('brief.radio');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillStyle = '#e8a08a';
-      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillStyle = hudSpec('brief.radio').text;
+      ctx.strokeStyle = hudSpec('brief.radio').bg;
       ctx.lineWidth = 3.5;
       var rText = '◉ ' + rt.text;
-      ctx.strokeText(rText, W / 2, 112);
-      ctx.fillText(rText, W / 2, 112);
+      ctx.strokeText(rText, W / 2, 182);
+      ctx.fillText(rText, W / 2, 182);
       ctx.globalAlpha = 1;
     }
 
     /* 底栏已移除（拟真现场 HUD：操作型信息迁移到操作现场——量角器弧/
      * 蓄力环/径向反馈轮/弹种徽标/键位幽灵标签，战场视野归还）。顶栏
-     * （概览型信息：双方 HP/名字/风力计/回合横幅）保留不动。 */
+     * 形态化简报条承载概览型信息（双方态势/风向/回合归属）。 */
 
     /* 限时决斗计时条（timedHudState 纯函数承载可见性/比例/告急判定） */
     var tState = timedHudState(game);
@@ -753,10 +1031,131 @@ AG.View = (function () {
     };
   }
 
-  /* 计时条绘制：顶部中央横条（剩余窗口比例填充）；
-   * warn 告急 = 变红 + 宽度脉冲（挂 game.time 的渲染读取脉冲）。 */
+  /* —— 顶栏简报条（仪器层形态化承载；状态面 briefingState 同源）——
+   * 三区形态：左/右态势区块（行动方点亮态：底色提亮 + accent 描边 +
+   * 呼吸动势——回合归属的形态承载）+ 中央风向标（方向/强度点阵/告急
+   * 色温）+ 数字铭牌（HP 22 / 风值 22，衬底过 J2）。 */
+  function drawBriefingBar(ctx, bs, th, game) {
+    var G = BRIEF_GEO;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8, 12, 20, 0.62)';
+    ctx.fillRect(0, 0, W, G.h);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillRect(0, G.h, W, 1);
+    drawBriefBlock(ctx, bs.left, th, game, 16, false);
+    drawBriefBlock(ctx, bs.right, th, game, W - 16 - G.blockW, true);
+    drawWindVane(ctx, bs.wind, th);
+    ctx.restore();
+  }
+
+  function drawBriefBlock(ctx, side, th, game, bx, rightAlign) {
+    var G = BRIEF_GEO;
+    var by = G.blockY;
+    ctx.save();
+    /* 区块底（行动方点亮态 = 回合归属的形态承载；阵亡压暗） */
+    var breathe = 0.5 + 0.5 * Math.sin(game.time * 4);
+    if (side.dead) {
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.45)';
+      roundRect(ctx, bx, by, G.blockW, G.blockH, 10);
+      ctx.fill();
+    } else if (side.active) {
+      ctx.fillStyle = motion.mixHex('#101a2c', th.ui.accent, 0.10);
+      roundRect(ctx, bx, by, G.blockW, G.blockH, 10);
+      ctx.fill();
+      ctx.shadowColor = th.ui.accentGlow;
+      ctx.shadowBlur = 6 + 5 * breathe;
+      ctx.strokeStyle = th.ui.accent;
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx, by, G.blockW, G.blockH, 10);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.45)';
+      roundRect(ctx, bx, by, G.blockW, G.blockH, 10);
+      ctx.fill();
+    }
+
+    /* 名字（关键判读 26px：回合归属载体；行动方 accent 强调 = 文字冗余层。
+     * 暗描边 = J2 有效衬底（d1 第 3 轮按 C1 忠实化处置：区块底两态
+     * 〔inactive 0.45 / active 提亮〕在 desert 亮沙档上对 dynamic 文字档
+     * 广谱不足 4.5，预实验最坏 4.05——对比维修复，形态与 banner/radio
+     * 描边式同族；锚面按描边衬底链判定） */
+    var nameX = rightAlign ? bx + G.blockW - 16 : bx + 16;
+    ctx.font = hudFont('brief.name', 700);
+    ctx.textAlign = rightAlign ? 'right' : 'left';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = hudSpec('brief.name').bg;
+    ctx.lineWidth = 4;
+    ctx.strokeText(side.name, nameX, by + 20);
+    ctx.fillStyle = briefNameColor(side, th);
+    ctx.fillText(side.name, nameX, by + 20);
+
+    /* HP 色带（形态承载：色带方向读比例——比文字快） */
+    var barX = rightAlign ? bx + G.blockW - 16 - G.hpBarW : bx + 16;
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    roundRect(ctx, barX, by + 34, G.hpBarW, G.hpBarH, 4);
+    ctx.fill();
+    var wFill = Math.max(0, G.hpBarW * side.hpRatio);
+    if (wFill > 0) {
+      ctx.fillStyle = side.tank.idx === 0 ? '#4fa3e3' : '#e06a5a';
+      roundRect(ctx, rightAlign ? barX + G.hpBarW - wFill : barX, by + 34, wFill, G.hpBarH, 4);
+      ctx.fill();
+    }
+
+    /* HP 数字铭牌（一般读数 22px + 衬底；告急 ≤25% 转告急色——J2 urgent 档） */
+    var plateX = rightAlign ? bx + 16 : bx + G.blockW - 16 - G.plateW;
+    ctx.fillStyle = hudSpec('brief.hp').bg;
+    roundRect(ctx, plateX, by + 10, G.plateW, G.plateH, 8);
+    ctx.fill();
+    ctx.font = hudFont('brief.hp');
+    ctx.textAlign = 'center';
+    ctx.fillStyle = side.danger ? hudSpec('brief.hp').urgentColor : th.ui.textHi;
+    ctx.fillText('HP ' + side.hp + '/' + side.maxHp, plateX + G.plateW / 2, by + 10 + G.plateH / 2 + 1);
+    ctx.restore();
+  }
+
+  /* 风向标（形态承载：中央零点 + 朝风向延伸的单位点阵 + 箭头；强度=
+   * 点阵长度、方向=延伸侧、告急色温 |wind|>6；风值铭牌 22px 冗余层） */
+  function drawWindVane(ctx, w, th) {
+    var cx = W / 2, cy = 24;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    roundRect(ctx, cx - 70, cy - 3, 140, 6, 3);
+    ctx.fill();
+    var units = Math.round(Math.abs(w.value));
+    var dir = w.dir;
+    ctx.fillStyle = w.danger ? '#ffcf6e' : '#9fe08a';
+    for (var i = 0; i < units; i++) {
+      ctx.beginPath();
+      ctx.arc(cx + dir * (8 + i * 12), cy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (dir !== 0 && units > 0) {
+      var tipX = cx + dir * (8 + (units - 1) * 12 + 12);
+      ctx.beginPath();
+      ctx.moveTo(tipX, cy);
+      ctx.lineTo(tipX - dir * 9, cy - 6);
+      ctx.lineTo(tipX - dir * 9, cy + 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = hudSpec('brief.wind').bg;
+    roundRect(ctx, cx - 60, 36, 120, 30, 8);
+    ctx.fill();
+    ctx.font = hudFont('brief.wind', 700);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = th.ui.textHi;
+    ctx.fillText(w.text, cx, 52);
+    ctx.restore();
+  }
+
+  /* 计时条绘制：简报带中央横条（剩余窗口比例填充）+ 右侧数字铭牌
+   * （关键判读 26px）；warn 告急 = 变红 + 宽度脉冲（挂 game.time 的
+   * 渲染读取脉冲）。简报带竖直节奏：活局 68 / banner 98 / timed 条
+   * 140 / radio 182——互不重叠。 */
   function drawTimedBar(ctx, game, state, th) {
-    var bw = 220, bx = W / 2 - bw / 2, by = 84, bh = 12;
+    var bw = 220, bx = W / 2 - 180, by = 140, bh = 12;
     var frac = state.ratio;
     var pulse = state.warn ? 1 + 0.06 * Math.sin(game.time * 12) : 1;
     ctx.save();
@@ -777,77 +1176,17 @@ AG.View = (function () {
       ctx.stroke();
       ctx.shadowBlur = 0;
     }
-    ctx.font = '600 12px ' + FONT;
+    /* 数字铭牌（关键判读 26px：精确秒读数冗余层——形态条答「剩多少」
+     * 的 glance 面，铭牌答「剩几秒」的判读面） */
+    var px = bx + bw + 8, pw = 124;
+    ctx.fillStyle = hudSpec('brief.timed').bg;
+    roundRect(ctx, px, by - 6, pw, bh + 24, 8);
+    ctx.fill();
+    ctx.font = hudFont('brief.timed', 700);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = state.warn ? '#ff9a8a' : th.ui.textMid;
-    ctx.fillText('⏱ ' + state.seconds.toFixed(1) + 's', W / 2, by + bh + 12);
-    ctx.restore();
-  }
-
-  function drawHudSide(ctx, anchorX, tank, game, rightAlign, th) {
-    var active = game.tanks[game.turn] === tank;
-    ctx.save();
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 16px ' + FONT;
-    ctx.textAlign = rightAlign ? 'right' : 'left';
-    var nameX = rightAlign ? anchorX - 96 : anchorX + 96;
-    var highlight = active ? th.ui.accent : (tank.dead ? th.ui.textLo : th.ui.textMid);
-    ctx.fillStyle = highlight;
-    ctx.fillText(actorHudName(game, tank), nameX, 22);
-    /* HP 条 */
-    var bw = 180, bx = rightAlign ? anchorX - bw : anchorX;
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    roundRect(ctx, bx, 36, bw, 14, 4);
-    ctx.fill();
-    var hp = Math.max(0, tank.hp) / tank.maxHp;
-    ctx.fillStyle = tank.idx === 0 ? '#4fa3e3' : '#e06a5a';
-    roundRect(ctx, bx, 36, bw * hp, 14, 4);
-    ctx.fill();
-    ctx.font = '600 12px ' + FONT;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#0d1219';
-    ctx.fillText('HP ' + Math.max(0, Math.ceil(tank.hp)) + '/' + tank.maxHp, bx + bw / 2, 44);
-    /* 行动方描边（主题强调色） */
-    if (active) {
-      ctx.strokeStyle = th.ui.accent;
-      ctx.globalAlpha = 0.9;
-      ctx.lineWidth = 1.5;
-      roundRect(ctx, bx - 3, 33, bw + 6, 20, 5);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    ctx.restore();
-  }
-
-  function drawWindGauge(ctx, cx, cy, wind, th) {
-    ctx.save();
-    ctx.textBaseline = 'middle';
-    ctx.font = '700 16px ' + FONT;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = th.ui.textMid;
-    ctx.fillText('风', cx - 92, cy);
-    var maxLen = 70;
-    var len = Math.abs(wind) / 10 * maxLen;
-    var dir = wind >= 0 ? 1 : -1;
-    var barColor = Math.abs(wind) > 6 ? '#ffcf6e' : '#9fe08a';
-    ctx.strokeStyle = barColor;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(cx - dir * len / 2, cy);
-    ctx.lineTo(cx + dir * len / 2, cy);
-    ctx.stroke();
-    /* 箭头 */
-    ctx.beginPath();
-    ctx.moveTo(cx + dir * len / 2, cy);
-    ctx.lineTo(cx + dir * (len / 2 - 7), cy - 5);
-    ctx.lineTo(cx + dir * (len / 2 - 7), cy + 5);
-    ctx.closePath();
-    ctx.fillStyle = barColor;
-    ctx.fill();
-    ctx.font = '700 15px ' + FONT;
-    ctx.fillStyle = th.ui.textHi;
-    ctx.fillText((wind > 0 ? '→ ' : wind < 0 ? '← ' : '· ') + Math.abs(wind).toFixed(1), cx + 96, cy);
+    ctx.fillStyle = state.warn ? hudSpec('brief.timed').urgentColor : th.ui.textMid;
+    ctx.fillText('⏱ ' + state.seconds.toFixed(1) + 's', px + pw / 2, by + bh / 2 + 6);
     ctx.restore();
   }
 
@@ -1008,50 +1347,60 @@ AG.View = (function () {
   }
 
   /* —— 现场 HUD 绘制（界面 pass：相机变换坐标系内、全分辨率矢量精绘；
-   * 消费 fieldHudState 同一状态面） —— */
+   * 消费 fieldHudState 同一状态面。隐没层操作参数全部过 J1/J2 判据
+   * （字号经 HUD_SPECS 注册面），「调整时淡入、驻留后淡出」生命周期
+   * 不变——重定标只动形态与尺寸，不动时间结构） —— */
   function drawFieldHud(ctx, game, th) {
     var s = fieldHudState(game);
     if (!s.visible) return;
 
-    /* 常驻弹种徽标（当前行动方坦克上方小徽标：色块+名字+存量） */
+    /* 常驻弹种徽标（当前行动方坦克上方：色点+当前弹种名〔关键判读
+     * 26px〕+存量〔一般读数 22px〕+衬底铭牌——世界锚定的仪器层） */
     if (s.badge.visible) {
       ctx.save();
-      ctx.globalAlpha = 0.92;
-      var bw = 78, bx = s.badge.x - bw / 2, by = s.badge.y - 96;
-      ctx.fillStyle = 'rgba(8, 12, 20, 0.6)';
-      roundRect(ctx, bx, by, bw, 18, 5);
+      ctx.globalAlpha = 0.94;
+      var bw = 218, bx = s.badge.x - bw / 2, by = s.badge.y - 126;
+      ctx.fillStyle = hudSpec('badge.name').bg;
+      roundRect(ctx, bx, by, bw, 36, 8);
       ctx.fill();
       ctx.fillStyle = s.badge.color;
       ctx.beginPath();
-      ctx.arc(bx + 10, by + 9, 4.5, 0, Math.PI * 2);
+      ctx.arc(bx + 14, by + 18, 5.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.font = '600 11px ' + FONT;
+      ctx.font = hudFont('badge.name', 700);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = th.ui.textHi;
       var shortName = s.badge.label.length > 5 ? s.badge.label.slice(0, 4) : s.badge.label;
-      ctx.fillText(shortName, bx + 18, by + 9.5);
+      ctx.fillText(shortName, bx + 26, by + 19);
+      ctx.font = hudFont('badge.ammo');
       ctx.textAlign = 'right';
       ctx.fillStyle = th.ui.textMid;
-      ctx.fillText(s.badge.ammo, bx + bw - 5, by + 9.5);
+      ctx.fillText(s.badge.ammo, bx + bw - 8, by + 19);
       ctx.restore();
     }
 
-    /* 键位幽灵标签（炮台旁竖排渐进披露；淡出单向；锚=条目自带操作者位） */
+    /* 键位幽灵标签（炮台旁竖排渐进披露；淡出单向；锚=条目自带操作者位；
+     * 次要档 18px + 衬底——隐没层也过 J2 衬底对比判据） */
     for (var i = 0; i < s.ghosts.length; i++) {
       var g = s.ghosts[i];
       if (!g.visible) continue;
       ctx.save();
-      ctx.globalAlpha = g.alpha * 0.85;
-      ctx.font = '500 11px ' + FONT;
+      ctx.globalAlpha = g.alpha * 0.9;
+      var gx = g.x - g.facing * 88, gy2 = g.y - 132 + i * 26;
+      ctx.fillStyle = hudSpec('ghost.key').bg;
+      roundRect(ctx, gx - 76, gy2 - 13, 152, 26, 6);
+      ctx.fill();
+      ctx.font = hudFont('ghost.key');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = th.ui.textMid;
-      ctx.fillText(g.label, g.x - g.facing * 74, g.y - 118 + i * 16);
+      ctx.fillText(g.label, gx, gy2);
       ctx.restore();
     }
 
-    /* 量角器仪器面板（炮台根部角度弧刻度 + 度数文本 + 力度读数） */
+    /* 量角器仪器面板（炮台根部角度弧刻度 + 度数文本〔一般读数 22px〕
+     * + 力度读数〔22px〕） */
     if (s.gauge.visible && s.gauge.alpha > 0.01) {
       ctx.save();
       ctx.globalAlpha = s.gauge.alpha;
@@ -1078,30 +1427,38 @@ AG.View = (function () {
         ctx.stroke();
       }
       ctx.scale(s.gauge.facing, 1);
-      /* 度数文本（炮管方向外侧，镜像复位保持文字可读） */
-      ctx.font = '700 13px ' + FONT;
+      /* 度数文本（炮管方向外侧，镜像复位保持文字可读；衬底块过 J2） */
+      var dx = cx + s.gauge.facing * Math.cos(rad) * (r0 + 26);
+      var dy = cy - Math.sin(rad) * (r0 + 26);
+      ctx.fillStyle = hudSpec('gauge.angle').bg;
+      roundRect(ctx, dx - 28, dy - 14, 56, 28, 6);
+      ctx.fill();
+      ctx.font = hudFont('gauge.angle', 700);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = th.ui.textHi;
-      ctx.fillText(s.gauge.angle.toFixed(0) + '°',
-        cx + s.gauge.facing * Math.cos(rad) * (r0 + 20),
-        cy - Math.sin(rad) * (r0 + 20));
-      /* 力度读数（弧下短条 + 数值：键盘调整力度同样在现场呈现） */
-      ctx.font = '600 11px ' + FONT;
+      ctx.fillText(s.gauge.angle.toFixed(0) + '°', dx, dy);
+      /* 力度读数（弧下短条 + 数值：键盘调整力度同样在现场呈现；22px） */
+      var pxx = cx + s.gauge.facing * 14, pyy = cy + 26;
+      ctx.font = hudFont('gauge.power');
       ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = hudSpec('gauge.power').bg;
+      roundRect(ctx, pxx - 4, pyy - 12, 96, 24, 6);
+      ctx.fill();
       ctx.fillStyle = th.ui.textMid;
-      ctx.fillText('力 ' + s.gauge.power.toFixed(0), cx + s.gauge.facing * 14, cy + 24);
+      ctx.fillText('力 ' + s.gauge.power.toFixed(0), pxx + 2, pyy);
       ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fillRect(cx + s.gauge.facing * 40 - 20, cy + 20, 40, 4);
+      ctx.fillRect(pxx + 62, pyy - 2, 34, 4);
       ctx.fillStyle = th.ui.accent;
-      ctx.fillRect(cx + s.gauge.facing * 40 - 20, cy + 20, 40 * (s.gauge.power / 100), 4);
+      ctx.fillRect(pxx + 62, pyy - 2, 34 * (s.gauge.power / 100), 4);
       ctx.restore();
     }
 
-    /* 蓄力环（炮口环形进度：力度比例 + 主题 accent 色） */
+    /* 蓄力环（炮口环形进度：力度比例 + 主题 accent 色；数字 22px） */
     if (s.charge.visible) {
       ctx.save();
-      var cr = 15;
+      var cr = 18;
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -1113,22 +1470,26 @@ AG.View = (function () {
       ctx.arc(s.charge.x, s.charge.y, cr, -Math.PI / 2,
         -Math.PI / 2 + Math.PI * 2 * s.charge.ratio);
       ctx.stroke();
-      ctx.font = '700 12px ' + FONT;
+      ctx.fillStyle = hudSpec('charge.num').bg;
+      roundRect(ctx, s.charge.x - 20, s.charge.y + cr + 4, 40, 26, 6);
+      ctx.fill();
+      ctx.font = hudFont('charge.num', 700);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = th.ui.textHi;
-      ctx.fillText(Math.round(s.charge.ratio * 100) + '', s.charge.x, s.charge.y + 1);
+      ctx.fillText(Math.round(s.charge.ratio * 100) + '', s.charge.x, s.charge.y + cr + 17);
       ctx.restore();
     }
 
-    /* 径向反馈轮（坦克旁扇区轮：全部条目+存量+当前高亮；驻留后淡出） */
+    /* 径向反馈轮（坦克旁扇区轮：全部条目+存量+当前高亮；驻留后淡出。
+     * 轮心当前条目名〔关键判读 26px〕+ 段存量〔一般读数 22px〕） */
     if (s.wheel.visible && s.wheel.alpha > 0.01) {
       var wl = s.wheel;
       ctx.save();
       ctx.globalAlpha = wl.alpha;
       var wcX = wl.x, wcY = wl.y - 64;
       var segN = wl.entries.length;
-      var rIn = 24, rOut = 38;
+      var rIn = 30, rOut = 50;
       for (var si = 0; si < segN; si++) {
         var e = wl.entries[si];
         var a0 = -Math.PI / 2 + (si / segN) * Math.PI * 2 - Math.PI * 0.015;
@@ -1146,23 +1507,35 @@ AG.View = (function () {
           ctx.lineWidth = 2.5;
           ctx.stroke();
         }
-        /* 段存量（径向外沿小字） */
+        /* 段存量（径向外沿；暗描边 = J2 有效衬底——d1 第 3 轮按 C1 忠实化
+         * 处置：本条目真实绘制无注册衬底块（spec.bg 从未消费），有效底 =
+         * 径向轮段色（弹种 coreColor 多彩、α 0.4/0.95 两态）over 世界底——
+         * 亮文字对亮段色广谱违约（预实验最坏 1.15），对比维修复 = 暗描边，
+         * 形态与 radio/banner 描边式同族；锚面按描边衬底链判定） */
         var mid = -Math.PI / 2 + ((si + 0.5) / segN) * Math.PI * 2;
         ctx.globalAlpha = wl.alpha;
-        ctx.font = '600 9px ' + FONT;
+        ctx.font = hudFont('wheel.ammo');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        var ammoText = e.ammo === '∞' ? '∞' : e.ammo;
+        var ammoX = wcX + Math.cos(mid) * (rOut + 16);
+        var ammoY = wcY + Math.sin(mid) * (rOut + 16);
+        ctx.strokeStyle = hudSpec('wheel.ammo').bg;
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(ammoText, ammoX, ammoY);
         ctx.fillStyle = th.ui.textHi;
-        ctx.fillText(e.ammo === '∞' ? '∞' : e.ammo,
-          wcX + Math.cos(mid) * (rOut + 10), wcY + Math.sin(mid) * (rOut + 10));
+        ctx.fillText(ammoText, ammoX, ammoY);
       }
-      /* 轮心当前条目名（键位提示） */
+      /* 轮心当前条目名（键位提示；衬底块过 J2） */
       var curE = null;
       for (var ci = 0; ci < wl.entries.length; ci++) {
         if (wl.entries[ci].current) curE = wl.entries[ci];
       }
       if (curE) {
-        ctx.font = '700 11px ' + FONT;
+        ctx.fillStyle = hudSpec('wheel.entry').bg;
+        roundRect(ctx, wcX - 62, wcY - 15, 124, 30, 7);
+        ctx.fill();
+        ctx.font = hudFont('wheel.entry', 700);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = th.ui.textHi;
@@ -1426,6 +1799,8 @@ AG.View = (function () {
     if (game.terrain) {
       ctx.drawImage(game.terrain.cache, 0, 0);
     }
+    /* 风向旗（世界层拟真：风=旗面方向与摆幅——环境物件锚定地形） */
+    drawWindFlag(ctx, game, th);
     /* 拖拽预览轨迹 */
     if (game.preview && game.preview.samples) {
       ctx.save();
@@ -1775,6 +2150,15 @@ AG.View = (function () {
      * 包络、GHOST_KEYS 渐进披露条目表。 */
     fieldHudState: fieldHudState,
     hudLifecycle: hudLifecycle,
-    GHOST_KEYS: GHOST_KEYS
+    GHOST_KEYS: GHOST_KEYS,
+    /* 三层信息架构公开面（diag_hud_architecture 机械锚与绘制共用同一实现）：
+     * HUD_SPECS 注册面（J1/J2 判据承载表）、J1_TIERS 档位下限、
+     * briefingState 顶栏简报条状态面、BRIEF_GEO 简报条几何、
+     * LOAD_GLYPHS 弹种装填形态标识表（世界层弹种编码——全弹种覆盖）。 */
+    HUD_SPECS: HUD_SPECS,
+    J1_TIERS: J1_TIERS,
+    briefingState: briefingState,
+    BRIEF_GEO: BRIEF_GEO,
+    LOAD_GLYPHS: LOAD_GLYPHS
   };
 })();

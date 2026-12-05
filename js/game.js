@@ -877,6 +877,22 @@ AG.Game = (function () {
       if (t.flash > 0) t.flash -= dt;
       var gy = game.terrain ? game.terrain.groundY(t.x) : null;
       t.y = gy === null ? t.y : gy;
+      /* 损伤烟（世界层拟真：损伤=烟量，d1 三层信息架构）：HP<66% 淡烟、
+       * <33% 黑烟浓烟——glance 级态势判读（全场一眼见重伤方），精确差值
+       * 由 HP 数字铭牌承载（双层冗余）。挂逻辑步固定间隔生成（渲染只
+       * 绘制既有 effects 管线——固定步长时钟纪律）。 */
+      if (game.state === 'play' && !t.dead && t.hp < t.maxHp * 0.66) {
+        t.smokeT = (t.smokeT || 0) - dt;
+        if (t.smokeT <= 0) {
+          var heavy = t.hp < t.maxHp * 0.33;
+          t.smokeT = heavy ? 0.12 : 0.28;
+          game.effects.push(AG.Entities.makeParticle('smoke',
+            t.x + util.rand(-6, 6), t.y - 20 + util.rand(-4, 4),
+            util.rand(-8, 8) + game.wind * 2, util.rand(-46, -26),
+            util.rand(0.9, 1.6), heavy ? util.rand(7, 13) : util.rand(5, 9),
+            heavy ? '#282c34' : '#969eaa'));
+        }
+      }
       /* 玩家操作平滑显示（AI 的 barrel 由 updateAI 驱动） */
       if (!isAITurn()) {
         t.barrel.angle += (t.angle - t.barrel.angle) * Math.min(1, dt * 14);

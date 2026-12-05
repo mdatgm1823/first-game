@@ -214,7 +214,7 @@ VH/800)`）在纵横比 > 1.6 的手机横屏**由 CSS 高度决定**（高度�
 | # | 判据 | 内容 | 机械承载 |
 | --- | --- | --- | --- |
 | J1 | 字号档 | 次要信息（事件名/幽灵标签）≥18 画布px；一般读数（HP/风值/弹药存量）≥22 画布px；关键判读（计时/回合归属/当前弹种名）≥26 画布px | diag 扫描 HUD 注册面的字号常量逐项断言（换算表入锚注释：最差视口系数 0.45、40cm 判读视角 ≥0.2°，DPR3 @0.06mm） |
-| J2 | 对比度 | 任一 HUD 文字与其**有效衬底**（半透明衬底与世界底色的合成色，机械混合计算）对比度 ≥4.5:1；告急/强调大字号 ≥3:1 | diag 内对比度纯函数逐令牌对断言 |
+| J2 | 对比度 | 任一 HUD 文字与其**有效衬底**（半透明衬底/暗描边 over 真实渲染域底色的合成色，经区块底两态/顶栏全宽层/bloom 提亮/vignette·fog rgb 随 t 插值叠层链——机械混合计算；d1 第 2 轮按 §十四 C1 忠实化、第 3 轮按 §十五 D1-C1R 升级为真实绘制坐标收集〔位置域=stub 收集的真实渲染帧文本操作，手写几何表废除〕）对比度 ≥4.5:1；告急/强调大字号 ≥3:1（告急色经注册表 urgentColor 字段承载，§十四 C2；真实告急绘制点活检） | diag 内对比度纯函数逐令牌对断言（真实渲染域模型） |
 | J3 | 触控热区 | 触控可交互件命中区 ≥98 画布px（=0.45 系数下 44.1 CSS px）；相邻触控件边缘间距 ≥27 画布px（=12.15 CSS px，误触防线） | diag 断言触控注册面几何 |
 | J4 | 拇指热区 | play 态触控交互件中心 y ≥ 画布高×0.55，且在左右 1/6 边缘带或下半中央带（双手持机拇指弧带）；热区外交互件必须存在等效替代路径 | diag 断言注册面坐标；多模态盘点锚交叉覆盖 |
 | J5 | 安全区 | viewport-fit=cover + env(safe-area-inset) 换算进画布坐标系；交互件/文字不得进入换算后的危险区 | 换算纯函数存在 + d2 diag 断言其行为 |
@@ -539,3 +539,162 @@ J3–J6 的前提（先有可读的信息架构，再在其上锚定触控几何
   锚）：同型全部 exit 1（前缀型转红为 C18 修复生效、7800 保持红为 C16
   修复未回退）。后续对照实验纪律：凡引用历史版本脚本/文件作对照基准，
   命令一律钉固定 commit hash，禁止 HEAD 引用。
+
+## 十四、d1 实现轮第 1 轮质疑处置记录（C1/C2/C3，2026-12-05）
+
+d1 开发轮第 1 轮 Challenger 三条质疑（C1 P1 + C2/C3 P2 pending），第 2 轮
+Builder 处置：三条全部采纳修复，处置后 diag_hud_architecture 现状树全绿
+exit 0、四个回退/绕过注入向量全部实证转红（/tmp 沙箱，零仓库修改）。
+
+### D1-C1 · J2 判据域忠实化（HA2 扫描域缺地面色与叠层链）（采纳）
+
+- **质疑成立（独立复现实锤）**：第 1 轮 HA2 的底色域 = sky.stops ∪ ridges
+  21 色、单层 α 合成、无叠层链——真实渲染链的最坏底色在世界层地形地面色
+  （经暮光调色板量化，snow topLight 量化档 L=1.0 远超域内最亮 #f2b05e），
+  且 vignette/fog 画在 HUD 之后（view.js render 末段）。假设 A1 的
+  「desert 天空最亮 stop 是最不利底色」被推翻。第 2 轮 Builder 复现
+  （/tmp/ch_r2_repro.js，完整链模型 + 真实几何域）：现状树最坏 3.001
+  （gauge.power@desert/textMid/topLight 档）、违约 220 采样组合广谱分布
+  ——第 1 轮锚的 4.57 过线判定在其模型域内成立，但在真实渲染域判定翻转，
+  与 Challenger 复现结论同族。
+- **修复（行为面+锚面双面）**：①衬底 α 统一提浓 0.6–0.72 → **0.82**（主解
+  =对比维，非字号放大——禁放大主解裁决；α_min 全域推导最大 0.789〔约束
+  条目 gauge.power，/tmp/ch_r2_alpha.js 二分推导〕，取 0.82 留 margin）。
+  ②HA2 模型忠实化：底色域按条目所在层分天空域（sky.stops ∪ ridges）与
+  地面域（terrain 分层色 + topLight 表层合成档经 AG.Tokens.paletteOf/
+  quantizeRgb **真实公开面**量化——非同语义重写）；叠层链 = 衬底链
+  底色→spec.bg→vignette(αv)→fog(αf)、文字链 text→vignette→fog，
+  αv/αf 与 view.js ensurePostfx/drawFog 同式（常数自 AG.Tokens.POSTFX
+  与主题 fog.bottom 读取）；位置域 = 条目真实绘制几何（tankSpots
+  x∈[110,270]∪[1010,1170]、地形 gy 全扰动域 baseY±amp、顶栏/径向轮
+  bbox）×3×3 采样网格。处置后实测：17 条 × 3 主题 × 4482 组合最坏
+  **4.75**（brief.radio@desert/#e8a08a over sky:#f2b05e）≥4.5。
+- **处置中实测推翻自设假设并修正**：锚首版 sky 域底色档误用返回对象的
+  hexToRgb 而扫描循环按数组索引取值 → NaN 传播 → NaN 比较恒 false →
+  sky 域条目静默空转误绿（首跑输出「最坏 4.85」仅来自地面域条目，顶栏
+  7 条零覆盖）。修正 = 域值统一数组形态 + **NaN 防护**（contrast 结果
+  非 ≥0 一律判违约入 bad——NaN 静默空转在结构上不可能）。该事故自证
+  「断言弱于声称」的 NaN 变体，防护成为锚面常设判据。
+- **同步修订**：§六 J2 行（真实渲染域口径 + urgentColor 承载）、view.js
+  注册表头注释与 README 顶栏段/锚注释行。
+
+### D1-C2 · 告急 ≥3:1 子判据死分支激活（urgentColor 进注册面）（采纳）
+
+- **质疑成立（读代码 + 算术实证）**：HA2 的 urgentColor 分支依赖注册条目
+  携带该字段，但 17 条注册无一携带（仅 brief.banner/brief.timed 有布尔
+  urgent 标记）——分支永不执行，锚输出「告急变体 ≥3」为死分支文案、
+  「告急 ≥3」实测声称零运行。
+- **修复**：告急色 #ff9a8a 迁入注册表——brief.hp / brief.timed 增加
+  `urgentColor: '#ff9a8a'` 字段，两处绘制（view.js drawBriefing 铭牌
+  danger 档、drawTimedHud warn 档）改经 `hudSpec(...).urgentColor` 消费
+  （注册面=唯一事实源，字面量双源即除）；HA2b 告急子判据独立断言
+  （≥2 条告急注册 + 同扫描域实测最坏值入输出）。处置后实测：2 条告急
+  注册 × 同扫描域最坏 **4.26**（brief.timed@desert）≥3。回退注入
+  （删除 urgentColor 字段）→ HA2b 红（0 条告急注册）exit 1。
+
+### D1-C3 · 注册面防静默缩水（条数硬钉 + 逐条目消费面锚）（采纳）
+
+- **质疑成立（注入实证可复现）**：HA1 存量下限 `≥15` 低于交付面 17 条
+  （允许缩水 2 条）；HA3 以字号值集合为接线面（同值硬编码不可区分）——
+  「删注册行 + 调用点换同值字面量」注入后七面全绿沉默。
+- **修复（双面）**：①HA1 条数硬钉 `=== 17`（删除任一注册即红；新增条目
+  须显式改锚并声明——变更显式化）。②HA3c 逐条目源码消费面锚：每条注册
+  id 在 view.js 源码中存在 hudSpec('id')/hudFont('id') 消费点 ≥1——封
+  死注册（注册了不绘制）与锚钉数被同步放宽后的缩水面。注入检验（/tmp
+  沙箱，零仓库修改）：删 brief.wind 注册行+调用点换字面量 → HA1 红
+  exit 1；钉数放宽至 18 + 死注册 fake.x → HA3c 红（消费点 0）+HA2 红
+  （锚几何域缺失）exit 1——HA3c 在演化场景下的独立判别力实证。
+- **同步修订**：README 锚描述行（条数硬钉 + 消费面在案）。
+
+### 附：第 2 轮交付注入检验汇总（入库锚 `scripts/diag_hud_arch_inject.sh` 承载）
+
+处置首版注入面依赖 /tmp 沙箱脚本（p1 系列 C24 同族——证据命令依赖沙箱
+存活），本轮即固化入库：四向量 + 未注入基线五段全部机械断言（每向量独立
+mktemp 子沙箱 fresh copy，零仓库修改），全符合打印 INJECT_SUITE_ALL_PASS
+exit 0、任一失格 exit 1——下位复验者按字面复跑 `sh scripts/
+diag_hud_arch_inject.sh` 即可复现，无 /tmp 存活耦合。
+
+| 注入 | 预期 | 实测 |
+| --- | --- | --- |
+| 删 brief.wind 注册行+调用点换同值字面量（C3 向量） | 红 | exit 1（HA1：16 条 ≠17） |
+| 删 urgentColor 字段（C2 回退） | 红 | exit 1（HA2b：0 条告急注册） |
+| 衬底 α 回退 0.62（C1 回退，单变量） | 红 | exit 1（HA2：最坏 3.15，违约广谱） |
+| 钉数放宽 18 + 死注册 fake.x | 红 | exit 1（HA3c：消费点 0；HA2：域缺失） |
+| 现状树（处置后） | 绿 | exit 0 DIAG_OK（最坏 4.75/告急 4.26） |
+
+## 十五、d1 实现轮第 2 轮 pending P2 处置记录（C1 复审，2026-12-05）
+
+第 2 轮 Challenger 判 pass、移交 P2 pending 一条（C1 复审：HA2 手写几何
+域表与 view.js 真实绘制几何六处偏差，「忠实再现」声明过强）。第 3 轮
+Builder 采纳并升级为**机制修复**：位置域不再手写。
+
+### D1-C1R · HA2 位置域手写表漂移——机制修复（真实绘制坐标收集）（采纳）
+
+- **质疑成立（六处偏差逐项核对源码在案）**：①wheel.entry/ammo 锚域
+  sky[490,790]×[250,550] vs 真实 tankAnchor 挂坦克（x∈[110,270]∪[1010,1170]、
+  wcY=wl.y-64）；②brief.wild/radio 锚 x[8,400] vs 真实 x=W/2=640 居中
+  （view.js:926/957）；③radio/banner y 域漏真实文字段（radio 真实
+  y∈[182,204]、banner y∈[104,136]）；④gauge.angle 漏 [gy-70,gy-28] 上段
+  （真实 dy=cy-sin(rad)×56，view.js:1410-1411）；⑤charge.num 挂 gy 近似域
+  vs 真实挂炮口 muzzlePos；⑥渲染链三分量未建模（顶栏 0.62 全宽底层、
+  bloomPass additive、fog/vignette 渐变 rgb 随 t 插值）。复审再核 **新增
+  三处**（第 2 轮未点名，同「手写表漂移」家族）：⑦brief.timed 锚域
+  x[940,1272]×y[8,64] vs 真实 timed 铭牌 (688..812)×(134..170)（drawTimedBar
+  bx=W/2-180 起，顶栏外）；⑧brief.name/wheel.ammo 注册面 spec.bg 在绘制
+  代码**零消费**（真实有效衬底=区块底/径向轮段色——锚按注册衬底判定、
+  行为面无衬底，锚乐观）；⑨badge 绘制 globalAlpha=0.94 因子未建模。
+- **修复（机制级）**：HA2 重写为 **stub 真实绘制坐标收集**——记录型 ctx
+  收集 fillText/strokeText 操作（坐标/对齐/基线/文字色/全局 α 逐点真实），
+  条目归类经 hudSpec 内新增诊断通道 `AG.__diagHudId`（纯赋值零绘制行为）
+  + fontPx 校验；场景矩阵 15 场景（常规/告急/阵亡/行动方两态/量角器
+  kick+3 角度档/拖拽蓄力 3 档/径向轮/横幅/电台/活局/限时告急/限时 warn/
+  双人右侧）× 3 主题 = 954 真实收集点。手写域表废除——绘制几何再变，
+  收集面自动跟随，锚不说谎。覆盖断言 HA2-pre（每条注册最小收集点下限表，
+  fail-closed：场景构造丢失即红）。
+- **渲染链三分量建模（⑥逐项）**：①顶栏全宽 rgba(8,12,20,0.62) 底层
+  （drawBriefingBar 首笔）与态势区块底两态（inactive rgba(8,12,20,0.45) /
+  active mixHex('#101a2c',accent,0.10)，逐点取劣）按收集点 y<x 判定；
+  ②bloom additive 常驻提亮（bloomPass lighter α=POSTFX.glowBase=0.34，
+  均匀区域 glow≈内容自身 → 底色×1.34 钳 255。弹药/命中分层瞬态
+  〔weaponGlow/tierGlow 最高 0.90〕不建模——瞬态窗内无判读操作；方向性
+  上界：底色全白极端全域最坏 4.091 需 bloom 区域均值=255 整屏全白，真实
+  不可达，雪原顶栏 bloom 后手算 radio≈8.5）；③vignette/fog 线性渐变
+  rgb 随 t 同步插值（Canvas 渐变 non-premultiplied：src=(rgb·t, a·t) →
+  out = rgb·a·t² + c·(1-a·t)，旧恒色模型高估叠层强度）。
+- **修复中实测推翻「真实域全过」预期（⑧⑨发现→行为面三处修复）**：
+  忠实化后 brief.name（desert 亮沙档顶栏，dynamic textMid 档对区块底两态）
+  最坏 4.05 广谱违约、wheel.ammo（真实无衬底、径向轮段色 coreColor 多彩
+  α0.4/0.95 为底）最坏 **1.15** 违约 3758/4212 组、plate.name 阵亡态
+  textLo 最坏 2.45 违约 1474 组——三处均真实渲染缺陷（旧锚判定面失真
+  所掩盖）。修复（对比维/层级维，禁放大主解）：brief.name 与 wheel.ammo
+  加暗描边 strokeText（strokeStyle=hudSpec(id).bg——注册面 bg 字段获得
+  真实消费，形态与 banner/radio 描边式同族；修复后最坏 5.72/5.76）；
+  plate.name 阵亡态 textLo→textMid（压暗一档保留层级语义且过判据；修复
+  后最坏 5.38）。
+- **生命周期过渡帧声明**：banner/radio 淡入淡出包络（alpha<1）、ghost
+  渐进披露「用后淡出」（alpha<0.9×0.99）的过渡帧不判定——J2 对象为
+  驻留态可读性，动势衰减是设计面（timed/pve 开局自动 banner 淡入帧
+  alpha=0.13 实证：渐隐中文字对比度≈1 非缺陷）。badge 0.94/ghost 0.9
+  是常驻设计 α，照判。
+- **处置后实测**：HA2-pre 954 点全覆盖、HA2c 描边链行为面（stroke 链
+  条目全部 fill 点存在同坐标 strokeText 消费——237 操作在案）、HA2
+  305370 组合最坏 **5.47**（brief.name@desert/topLight dead 场景）≥4.5、
+  HA2b 告急 39 真实点最坏 5.76≥3、HA2d 注册面 α≥0.82 纪律硬钉（第 2 轮
+  修复主解的余量档——忠实化后 0.62 在顶栏三层暗化下 J2 数值仍过〔注入
+  实测最坏 5.47 不变〕，α 回退判别面迁至纪律面）——diag_hud_architecture
+  exit 0。
+- **注入检验入库（8 向量+基线，scripts/diag_hud_arch_inject.sh）**：
+  INJ1/2/4 沿用第 2 轮（删注册+字面量/删 urgentColor/死注册+钉数放宽）
+  全红；INJ3 衬底回退 0.62 判别面迁 HA2d 红；**INJ5/6/7 本轮新修复的
+  回退向量全红**（删 brief.name 描边→HA2c、删 wheel.ammo 描边→HA2c、
+  dead 回退 textLo→HA2）；**INJ8 诊断通道切断**（hudSpec 不写
+  AG.__diagHudId→收集面全盲 ops=0）→HA2-pre 红——防「诊断通道静默
+  失效→锚空转误绿」（NaN 静默空转家族的机制版）。全符合
+  INJECT_SUITE_ALL_PASS exit 0。
+- **受牵动锚清单（显式列名）**：diag_hud_architecture（HA2 重写+HA2c/
+  HA2d/HA2-pre 新增，结构性更新——本节即声明）；diag_hud_arch_inject.sh
+  （向量扩充）；diag_field_hud / diag_pixel_front / diag_timed_mode /
+  diag_audio_identity B5/B7 / diag_tension_timbre / diag_audio_hygiene
+  复跑全部 exit 0（view.js 三处行为修复不触及这些锚的断言面——原样绿）；
+  diag_suite/smoke_suite 全家复跑 exit 0（干净树门禁下）。
+

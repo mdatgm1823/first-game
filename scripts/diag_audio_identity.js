@@ -17,12 +17,13 @@
  *     B3 混音参数随张力单调：play 变奏音符音量、风声情绪参数（windMood）；
  *     B4 desperation 切换阈值确定性：tension≥0.8 → 绝境令变奏调度、
  *        回落恢复行军变奏（可往返；边界 0.8 恰切换）；
- *     B5 风声情绪参数单调加深 + 缺省（不传 mood）参数面与既有基线逐位；
+ *     B5 风声情绪参数（响度纪律）：缺省基线逐位（gain=0.015+strength×0.05）
+ *        + mood 不进响度面（增益逐位恒定）、频率面单调加深（叙事存活）；
  *     B6 绝境告急音 / 击杀高光音分层在案（告急 <200Hz 低鸣、高光=动机
  *        碎片上行 ≥4 音、与命中四级频率面互异）；
  *     B7 风声情绪参数 game 侧接线（真实局差分）：残血 pve 局泵步后 amb
- *        参数 = 同风基线 + windMood(tension) 分量、满血对称局 = 较小
- *        分量（game.update → updateWind 第二参传导断开即红）。
+ *        freq = 同风基线 + windMood(tension)×140 频率分量、gain 与张力
+ *        无关（game.update → updateWind 第二参传导断开即红）。
  *   S 组（静音面）：静音后 BGM 调度 / victory / defeat / blip / 告急 /
  *        高光 全部零节点创建（一键全关）。
  * 用法: node scripts/diag_audio_identity.js */
@@ -312,7 +313,13 @@ AG.Audio.ensure(); /* 模拟手势：记录面需要 ctx */
     + atEdge.inDesp + '/' + atEdge.n + '）；回落 0.5 → 复行军（=' + (backToPlay.inPlay === backToPlay.n) + '）',
     b4);
 
-  /* B5 风声情绪参数单调加深 + 缺省逐位（既有 C 组基线形状） */
+  /* B5 风声情绪参数：缺省逐位基线 + mood 单调性在音色面（响度纪律）
+   * 〔d1 响度纪律修订（档案 §十 B2）：张力 mood 退出响度增益面、风系数
+   * 收紧 0.085→0.05——gain = 0.015 + strength×0.05 与 mood 无关；mood
+   * 单调性语义从增益面迁到频率面（freq = 320 + strength×780 + mood×140
+   * 不动）。本锚随响度纪律合法更新：基线公式逐位改新纪律；mood 0.5→1
+   * 断言从「gain 单调加深」改为「gain 逐位恒定（mood 不进响度面）+
+   * freq 单调加深（叙事存活在音色面）」。〕 */
   AG.Audio.updateWind(5);
   var gainBase = NODES[NODES.length - 1].gain.value;
   var freqNode = null;
@@ -320,16 +327,17 @@ AG.Audio.ensure(); /* 模拟手势：记录面需要 ctx */
     if (NODES[fi].kind === 'filter' && NODES[fi].type === 'bandpass') { freqNode = NODES[fi]; break; }
   }
   var freqBase = freqNode.frequency.value;
-  var baseExact = Math.abs(gainBase - (0.015 + 0.5 * 0.085)) < 1e-9
+  var baseExact = Math.abs(gainBase - (0.015 + 0.5 * 0.05)) < 1e-9
     && Math.abs(freqBase - (320 + 0.5 * 780)) < 1e-9;
   AG.Audio.updateWind(5, 0.5);
   var g05 = NODES[NODES.length - 1].gain.value, f05 = freqNode.frequency.value;
   AG.Audio.updateWind(5, 1);
   var g1 = NODES[NODES.length - 1].gain.value, f1 = freqNode.frequency.value;
   AG.Audio.updateWind(5); /* 还原缺省 */
-  check('B5 风声情绪参数：缺省不传 mood 与既有基线逐位（gain ' + gainBase + ' / freq ' + freqBase
-    + '）；mood 0.5→1 单调加深（gain ' + g05.toFixed(4) + '<' + g1.toFixed(4) + '、freq '
-    + f05.toFixed(1) + '<' + f1.toFixed(1) + '）', baseExact && g05 < g1 && f05 < f1);
+  check('B5 风声情绪参数（响度纪律）：缺省不传 mood 与基线逐位（gain ' + gainBase + ' / freq ' + freqBase
+    + '）；mood 0.5→1 增益逐位恒定（张力不进响度面：' + g05.toFixed(4) + '==' + g1.toFixed(4)
+    + '==' + gainBase + '）、freq 单调加深（叙事存活在音色面：' + f05.toFixed(1) + '<' + f1.toFixed(1) + '）',
+    baseExact && g05 === g1 && Math.abs(g05 - gainBase) < 1e-9 && f05 < f1);
 
   /* B6 告急音 / 高光音分层 */
   var mark = NODES.length;
@@ -358,13 +366,14 @@ AG.Audio.ensure(); /* 模拟手势：记录面需要 ctx */
     despOk && hlMono && hlDerived && disjoint);
 
   /* B7 风声情绪参数 game 侧接线（真实对局差分——B5 直调面不承载
-   * game.update → updateWind 第二参的传导：接线切断后游戏内风声情绪参数
-   * 恒 0（张力混音的风声半边整体死亡）而全部直调锚绿沉默）。残血 pve 局
-   * 泵步后 amb 增益/滤波参数 = 同风缺省基线 + windMood(tension) 的
-   * m×0.03 / m×140 分量（逐位可预测：tension=battleTension(0.2,1,残血)
-   * =0.92）；满血对称局（tension=battleTension(1,1)=0.4）同面=较小分量；
-   * 两局差分钉住「张力升高 → 情绪参数加深」的真实传导（amb 节点是跨局
-   * 共享单例——数值在泵步后立即快照，打印与断言都用快照面）。
+   * game.update → updateWind 第二参的传导：接线切断后游戏内风声情绪
+   * 参数恒 0（张力混音的风声半边整体死亡）而全部直调锚绿沉默）。
+   * 〔d1 响度纪律修订：增益面 mood 分量移除（gain = 0.015 + strength×
+   * 0.05 与张力无关），mood 传导面只在频率——残血局断言 freq = 同风
+   * 基线 + windMood(tension)×140 分量（tension=battleTension(0.2,1,残血)
+   * =0.92），gain 与满血局逐位同值；满血对称局（tension 0.4）freq 分量
+   * 较小。两局差分钉住「张力升高 → 频率加深、增益不动」的真实传导
+   * （amb 节点是跨局共享单例——数值在泵步后立即快照）。〕
    * amb 定位：updateWind 创建的 bandpass 滤波节点全 NODES 唯一，其后一位
    * 即 amb 增益节点（创建序 src→filter→gain）。 */
   function ambNodes() {
@@ -379,38 +388,38 @@ AG.Audio.ensure(); /* 模拟手势：记录面需要 ctx */
   AG.Game.startGame(false);
   var gb = AG.Game.game;
   gb.wind = 5;
-  gb.tanks[0].hp = 20; /* 玩家残血 → 张力 0.92 → windMood 大分量在场 */
+  gb.tanks[0].hp = 20; /* 玩家残血 → 张力 0.92 → 频率面 mood 大分量在场 */
   for (var b7 = 0; b7 < 4; b7++) { gb.wind = 5; capturedTick(1 / 60); }
   var ambLow = ambNodes();
   var tLow = AG.Audio.tension();
   var mLow = AG.Audio.windMood(tLow);
   var gainLowSnap = ambLow ? ambLow.gain.gain.value : -1;
   var freqLowSnap = ambLow ? ambLow.filter.frequency.value : -1;
-  var gainLowExp = 0.015 + strength * 0.085 + mLow * 0.03;
+  var gainLowExp = 0.015 + strength * 0.05;
   var freqLowExp = 320 + strength * 780 + mLow * 140;
   var lowOk7 = !!ambLow && tLow > 0.9 /* battleTension(0.2,1,残血)=0.92 */
     && Math.abs(gainLowSnap - gainLowExp) < 1e-9
     && Math.abs(freqLowSnap - freqLowExp) < 1e-9;
   AG.Game.startGame(false);
   var gb2 = AG.Game.game;
-  gb2.wind = 5; /* 满血对称局：tension=battleTension(1,1)=0.4 → 较小分量 */
+  gb2.wind = 5; /* 满血对称局：tension=battleTension(1,1)=0.4 → 较小频率分量 */
   for (var b7b = 0; b7b < 4; b7b++) { gb2.wind = 5; capturedTick(1 / 60); }
   var ambBase = ambNodes();
   var tBase = AG.Audio.tension();
   var mBase = AG.Audio.windMood(tBase);
   var gainBaseSnap = ambBase ? ambBase.gain.gain.value : -1;
   var freqBaseSnap = ambBase ? ambBase.filter.frequency.value : -1;
-  var gainBaseExp = 0.015 + strength * 0.085 + mBase * 0.03;
+  var gainBaseExp = 0.015 + strength * 0.05;
   var freqBaseExp = 320 + strength * 780 + mBase * 140;
   var baseOk7 = !!ambBase && tBase > 0 && tBase < 0.5
     && Math.abs(gainBaseSnap - gainBaseExp) < 1e-9
     && Math.abs(freqBaseSnap - freqBaseExp) < 1e-9;
-  check('B7 风声情绪参数 game 侧接线（真实局差分）：残血局泵步后 amb 参数 = 同风基线 + '
-    + 'windMood(' + tLow.toFixed(2) + ')×0.03/×140 分量（gain ' + gainLowSnap.toFixed(4) + '≈'
-    + gainLowExp.toFixed(4) + ' / freq ' + freqLowSnap.toFixed(1) + '≈' + freqLowExp.toFixed(1)
-    + '）=' + lowOk7 + '；满血对称局（张力 ' + tBase.toFixed(2) + '）= 较小分量（gain '
-    + gainBaseSnap.toFixed(4) + '≈' + gainBaseExp.toFixed(4) + ' / freq ' + freqBaseSnap.toFixed(1)
-    + '）=' + baseOk7 + '——game.update 传导断开即红（两半边同时落回 m=0 基线）', lowOk7 && baseOk7);
+  check('B7 风声情绪参数 game 侧接线（真实局差分·响度纪律）：残血局泵步后 amb 参数 = 同风增益基线（'
+    + gainLowSnap.toFixed(4) + '≈' + gainLowExp.toFixed(4) + '，与张力无关）+ windMood('
+    + tLow.toFixed(2) + ')×140 频率分量（freq ' + freqLowSnap.toFixed(1) + '≈' + freqLowExp.toFixed(1)
+    + '）=' + lowOk7 + '；满血对称局（张力 ' + tBase.toFixed(2) + '）= 较小频率分量（gain '
+    + gainBaseSnap.toFixed(4) + ' 同值 / freq ' + freqBaseSnap.toFixed(1) + '≈' + freqBaseExp.toFixed(1)
+    + '）=' + baseOk7 + '——game.update 传导断开即红（两局频率同落 m=0 基线）', lowOk7 && baseOk7);
 })();
 
 /* —— S 组：静音面（一键全关） —— */
