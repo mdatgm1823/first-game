@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>像素世界层冒烟 harness（测试脚手架，非产品页面）</title>
+</head>
+<body>
+<!-- 冒烟 harness：iframe 加载产品入口 index.html，
+     校验像素世界层 + 拟真现场 HUD「加载即挂载」：
+       u1 canvas 在 DOM 且尺寸非零（视觉载体挂载）；
+       u2 PIXEL 令牌组在位（scale 整数 ≥2、三主题色板尺寸==paletteSize 且两两互异）；
+       u3 像素公开面在位（AG.View.paletteOf/quantizePass/quantizeRgb/pixelSize/
+          fieldHudState/hudLifecycle/GHOST_KEYS）；
+       u4 现场公开面在位：pve 局徽标可见 + 幽灵标签五项在场（首回合可达性）；
+       u5 两帧真实渲染零异常（菜单帧 + 对局帧各两帧——像素管线 headless 安全）；
+       u6 quantizePass 真实执行：真 canvas 2d 数据面下 4×4 小面量化输出 ∈ 色板
+          （世界层绘制色经色板量化的真实执行证明）。
+     汇总以 [pixel-smoke] verdict 输出到控制台（shell 侧 grep 裁决）。 -->
+<iframe id="f" src="../index.html" width="1280" height="800"></iframe>
+<script>
+(function () {
+  var f = document.getElementById('f');
+  var results = {};
+
+  function log(msg) { console.log('[pixel-smoke] ' + msg); }
+
+  function pump() {
+    try {
+      var w = f.contentWindow;
+      if (!w || !w.AG || !w.AG.Game || !w.AG.View || !w.document) return;
+      var g = w.AG.Game.game;
+      var doc = w.document;
+      var canvas = doc.getElementById('game');
+      if (!results.u1) {
+        var nonEmpty = canvas && canvas.width >= 100 && canvas.height >= 100;
+        results.u1 = nonEmpty ? 'ok' : 'bad';
+        log('u1 canvas-mounted ' + results.u1 + ' size=' + (canvas ? canvas.width + 'x' + canvas.height : 'none'));
+      }
+      if (!results.u2) {
+        var PX = w.AG.Tokens.PIXEL;
+        var ok = PX && PX.scale >= 2 && PX.scale === Math.floor(PX.scale);
+        var palOk = ok, diffOk = true;
+        var pals = [];
+        if (ok) {
+          for (var i = 0; i < w.AG.Tokens.WORLD_THEMES.length; i++) {
+            var th = w.AG.Tokens.WORLD_THEMES[i];
+            var pal = w.AG.Tokens.paletteOf(th);
+            if (pal.length !== PX.paletteSize) palOk = false;
+            pals.push(JSON.stringify(pal));
+          }
+          for (var a = 0; a < pals.length; a++) {
+            for (var b = a + 1; b < pals.length; b++) {
+              if (pals[a] === pals[b]) diffOk = false;
+            }
+          }
+        }
+        results.u2 = (ok && palOk && diffOk) ? 'ok' : 'bad';
+        log('u2 pixel-tokens ' + results.u2 + ' scale=' + (PX && PX.scale) + ' paletteSize=' + (PX && PX.paletteSize));
+      }
+      if (!results.u3) {
+        var faces = [w.AG.View.paletteOf, w.AG.View.quantizePass, w.AG.View.quantizeRgb,
+          w.AG.View.pixelSize, w.AG.View.fieldHudState, w.AG.View.hudLifecycle, w.AG.View.GHOST_KEYS];
+        var allFn = faces.slice(0, 6).every(function (x) { return typeof x === 'function'; });
+        results.u3 = (allFn && Array.isArray(w.AG.View.GHOST_KEYS) && w.AG.View.GHOST_KEYS.length === 5) ? 'ok' : 'bad';
+        log('u3 pixel-faces ' + results.u3);
+      }
+      if (!results.u4) {
+        w.AG.Game.startGame(false);
+        var s = w.AG.View.fieldHudState(g);
+        var badgeOk = s.badge.visible && s.badge.ammo !== '';
+        var ghostOk = s.ghosts.length === 5 && s.ghosts.every(function (x) { return x.alpha === 1 && x.visible; });
+        results.u4 = (badgeOk && ghostOk) ? 'ok' : 'bad';
+        log('u4 field-hud-faces ' + results.u4 + ' badge=' + (s.badge && s.badge.label) + ' ghosts=' + s.ghosts.length);
+      }
+      if (!results.u5) {
+        var err = null;
+        try {
+          var c2d = canvas.getContext('2d');
+          w.AG.View.render(g, c2d); /* 对局帧 */
+          w.AG.View.render(g, c2d);
+          w.AG.Game.game.toMenu();
+          w.AG.View.render(w.AG.Game.game, c2d); /* 菜单帧 */
+          w.AG.View.render(w.AG.Game.game, c2d);
+        } catch (e) { err = e; }
+        results.u5 = err ? 'bad' : 'ok';
+        log('u5 render-two-frames ' + results.u5 + (err ? ' err=' + err.message : ''));
+      }
+      if (!results.u6) {
+        /* quantizePass 真实执行：真 canvas 2d 数据面（4×4 小面铺非色板色） */
+        var ok6 = false, detail = '';
+        try {
+          var th = w.AG.View.themeOf(w.AG.Game.game);
+          var pal = w.AG.View.paletteOf(th);
+          var small = doc.createElement('canvas');
+          small.width = 4;
+          small.height = 4;
+          var sg = small.getContext('2d');
+          sg.fillStyle = 'rgb(250, 123, 7)';
+          sg.fillRect(0, 0, 4, 4);
+          var img = sg.getImageData(0, 0, 4, 4);
+          for (var pi = 0; pi < img.data.length; pi += 4) {
+            img.data[pi] = 250; img.data[pi + 1] = 123; img.data[pi + 2] = 7; img.data[pi + 3] = 255;
+          }
+          sg.putImageData(img, 0, 0);
+          w.AG.View.quantizePass(sg, 4, 4, pal);
+          var after = sg.getImageData(0, 0, 4, 4);
+          ok6 = true;
+          for (var qi = 0; qi < after.data.length && ok6; qi += 4) {
+            if (after.data[qi + 3] === 0) continue;
+            var found = false;
+            for (var pj = 0; pj < pal.length; pj++) {
+              if (pal[pj][0] === after.data[qi] && pal[pj][1] === after.data[qi + 1]
+                && pal[pj][2] === after.data[qi + 2]) { found = true; break; }
+            }
+            if (!found) ok6 = false;
+          }
+          detail = 'quantized=' + ok6;
+        } catch (e2) { detail = 'err=' + e2.message; }
+        results.u6 = ok6 ? 'ok' : 'bad';
+        log('u6 quantize-real ' + results.u6 + ' ' + detail);
+        var all = results.u1 === 'ok' && results.u2 === 'ok' && results.u3 === 'ok'
+          && results.u4 === 'ok' && results.u5 === 'ok' && results.u6 === 'ok';
+        log('summary u1=' + results.u1 + ' u2=' + results.u2 + ' u3=' + results.u3
+          + ' u4=' + results.u4 + ' u5=' + results.u5 + ' u6=' + results.u6
+          + ' verdict=' + (all ? 'ALL_OK' : 'HAS_BAD'));
+        return true;
+      }
+    } catch (e) { /* 跨帧就绪前静默 */ }
+    return false;
+  }
+
+  f.addEventListener('load', function () {
+    log('iframe-loaded');
+    var iv = setInterval(function () {
+      if (pump()) clearInterval(iv);
+    }, 250);
+    /* 虚拟时间下 setTimeout 照常虚拟化：总观测窗后兜底输出汇总 */
+    setTimeout(function () {
+      clearInterval(iv);
+      if (!pump()) {
+        log('summary TIMEOUT u1=' + (results.u1 || 'n/a') + ' u2=' + (results.u2 || 'n/a')
+          + ' u3=' + (results.u3 || 'n/a') + ' u4=' + (results.u4 || 'n/a')
+          + ' u5=' + (results.u5 || 'n/a') + ' u6=' + (results.u6 || 'n/a') + ' verdict=HAS_BAD');
+      }
+    }, 20000);
+  });
+})();
+</script>
+</body>
+</html>

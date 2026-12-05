@@ -137,15 +137,20 @@ check('活局 demo 恒缺省 veteran（demo 难度面不变）',
  * 缺省 pve 局零提示行（零扰动）；横幅并入面：事件 tick 当帧 game.banner.text
  * 含「｜ 事件：事件名」。注入向量（提示面条件改 false / 横幅行删除）下必红。 */
 env = loadEnv('?demo=1&wild=1&wildSeed=906');
-/* 顶层合成 ctx（render 第二参数只承接 drawImage/雾/转场层——最小 no-op stub；
- * HUD 全部绘制在 sceneBuf 的 ctx 通道上，捕获经 loadEnv 的 wildTextCapture） */
+/* 顶层合成 ctx（render 第二参数）：像素世界层管线后 HUD 属界面 pass——
+ * 顶栏绘制走主画布通道，捕获同挂 wildTextCapture（fillText「活局」行）。 */
 function makeTopCtx() {
   return new Proxy({}, {
     get: function (t, k) {
       if (k === 'createLinearGradient' || k === 'createRadialGradient')
         return function () { return { addColorStop: function () {} }; };
       if (k === 'canvas') return { width: 1280, height: 800 };
-      return function () {};
+      return function () {
+        if (k === 'fillText' && wildTextCapture && arguments[0] !== undefined
+          && /活局/.test(String(arguments[0]))) {
+          wildTextCapture.push(String(arguments[0]));
+        }
+      };
     },
     set: function () { return true; }
   });

@@ -1,10 +1,16 @@
-/* 炮火阵地 · 渲染层（暮光战线 TWILIGHT FRONT 视觉管线）：
- * 世界主题化天空（per 主题离屏缓存：渐变 + 天体 + 体积光晕）+ 星/极光/云动态层
- * + 主题氛围粒子（漂移随风力调制）+ 三层视差远山（互异速度因子随镜头平移）
- * + 世界（地形/单位/弹丸/粒子）+ HUD + 菜单 + 胜负 + 帮助；
- * 后期管线：主场景绘制入离屏缓冲（复用，不逐帧新建）→ 辉光 pass
- * （降采样模糊近似 + additive 叠加，强调元素亮度溢出成 bloom）→ vignette
- * → 氛围雾叠层 → 状态转场遮罩（暗场/径向擦除）。
+/* 炮火阵地 · 渲染层（暮光战线 TWILIGHT FRONT 视觉管线 · 像素世界层）：
+ * 「世界是模型，界面是仪器」两 pass 分层管线——
+ *   世界 pass：地形/单位/弹丸/粒子/氛围/远山画入低清像素缓冲
+ *     （PIXEL.scale 整数倍降采样，镜头三窗+shake 变换作用于像素层），
+ *     绘制后经暮光主题调色板量化（paletteOf 确定性派生 + quantizePass
+ *     逐像素最近色板色）→ 辉光 pass 在像素层重标定（降采样模糊近似 +
+ *     additive 叠加）→ 主画布 imageSmoothingEnabled=false 整数倍放大 blit；
+ *   界面 pass：顶栏/现场 HUD 文字/菜单/面板/帮助/径向轮文字保持全分辨率
+ *     暮光精绘，直接画在主画布（文字不进低清层——可读性自保）。
+ * 拟真现场 HUD（炮手的手）：量角器弧/蓄力环/径向反馈轮/弹种徽标/键位幽灵
+ * 渐进披露——生命周期状态由 game 侧固定步长时钟逻辑步推进（fieldHud），
+ * 渲染只经 fieldHudState 公开纯函数读取（禁 rAF 驱动逻辑）；现场元素随
+ * 镜头变换与像素层对位（像素运镜语法），文字本身保持全分辨率矢量精绘。
  * 动效面：按钮 hover/按下过渡（缩放 + 辉光呼吸，状态由 game 挂固定步长时钟
  * 推进、渲染只读取）、标题入场演出（逐字滑入 + 辉光脉冲，进度由 titleProgress
  * 纯函数承载）。全部程序化绘制，零素材；按钮布局由 buttons() 单一来源提供，
@@ -106,6 +112,17 @@ AG.View = (function () {
   }
   function themeOf(game) {
     return tokens.forTheme(worldId(game));
+  }
+
+  /* —— 像素层调色板（per 主题惰性派生缓存；paletteOf 本身是无状态纯函数，
+   * 缓存只为避免逐帧重建数组——同主题同色板语义不变） —— */
+  var paletteCacheMap = {};
+  function paletteOf(theme) {
+    var pal = paletteCacheMap[theme.id];
+    if (!pal) {
+      pal = paletteCacheMap[theme.id] = tokens.paletteOf(theme);
+    }
+    return pal;
   }
 
   /* —— 通用绘制小件 —— */
@@ -460,19 +477,8 @@ AG.View = (function () {
       ctx.globalAlpha = 1;
     }
 
-    /* 头顶 HP 条 + 名字 */
-    var hw = 56, hp = Math.max(0, tank.hp) / tank.maxHp;
-    ctx.fillStyle = 'rgba(10, 14, 22, 0.6)';
-    roundRect(ctx, x - hw / 2 - 2, y - 52, hw + 4, 10, 3);
-    ctx.fill();
-    ctx.fillStyle = hp > 0.5 ? '#67d474' : (hp > 0.25 ? '#e8c35a' : '#e06a5a');
-    roundRect(ctx, x - hw / 2, y - 50, hw * hp, 6, 2);
-    ctx.fill();
-    ctx.font = '600 12px ' + FONT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.fillStyle = tank.dead ? th.ui.textLo : th.ui.textHi;
-    ctx.fillText(tank.name, x, y - 56);
+    /* 头顶信息贴签（名字/HP 条/数字）不进低清层——由界面 pass
+     * drawTankLabels 全分辨率精绘（像素层保持精灵本体纯图形）。 */
 
     /* 当前行动方指示箭头（上下浮动；主题强调色 = bloom 强调元素） */
     if (isActive && !tank.dead) {
@@ -486,6 +492,37 @@ AG.View = (function () {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  /* —— 坦克头顶信息贴签（界面 pass：名字+HP 条+数字，全分辨率暮光精绘；
+   * 文字不进低清像素层——可读性自保） —— */
+  function drawTankLabels(ctx, game, th) {
+    for (var ti = 0; ti < game.tanks.length; ti++) {
+      var tank = game.tanks[ti];
+      var gy = tankGroundY(tank, game.terrain);
+      var x = tank.x, y = gy;
+      var hw = 56, hp = Math.max(0, tank.hp) / tank.maxHp;
+      ctx.save();
+      /* HP 条 */
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.6)';
+      roundRect(ctx, x - hw / 2 - 2, y - 52, hw + 4, 10, 3);
+      ctx.fill();
+      ctx.fillStyle = hp > 0.5 ? '#67d474' : (hp > 0.25 ? '#e8c35a' : '#e06a5a');
+      roundRect(ctx, x - hw / 2, y - 50, hw * hp, 6, 2);
+      ctx.fill();
+      /* HP 数字（条内） */
+      ctx.font = '600 9px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0d1219';
+      ctx.fillText(Math.max(0, Math.ceil(tank.hp)) + '', x, y - 46);
+      /* 名字 */
+      ctx.font = '600 12px ' + FONT;
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = tank.dead ? th.ui.textLo : th.ui.textHi;
+      ctx.fillText(tank.name, x, y - 56);
+      ctx.restore();
+    }
   }
 
   /* —— 弹丸与粒子 —— */
@@ -619,55 +656,9 @@ AG.View = (function () {
       ctx.globalAlpha = 1;
     }
 
-    /* 底栏 */
-    ctx.fillStyle = 'rgba(8, 12, 20, 0.62)';
-    ctx.fillRect(0, H - 44, W, 44);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(0, H - 44, W, 1);
-
-    var active = game.tanks[game.turn];
-    ctx.textBaseline = 'middle';
-    /* 左：角度/力度（当前行动方） */
-    ctx.font = '600 15px ' + FONT;
-    ctx.textAlign = 'left';
-    ctx.fillStyle = th.ui.textMid;
-    ctx.fillText('角度', 24, H - 26);
-    ctx.font = '700 20px ' + FONT;
-    ctx.fillStyle = th.ui.textHi;
-    ctx.fillText(active.barrel.angle.toFixed(0) + '°', 70, H - 26);
-    ctx.font = '600 15px ' + FONT;
-    ctx.fillStyle = th.ui.textMid;
-    ctx.fillText('力度', 140, H - 26);
-    ctx.font = '700 20px ' + FONT;
-    ctx.fillStyle = th.ui.textHi;
-    ctx.fillText(active.barrel.power.toFixed(0), 184, H - 26);
-    /* 力度条 */
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(230, H - 30, 110, 9);
-    ctx.fillStyle = th.ui.accent;
-    ctx.fillRect(230, H - 30, 110 * (active.barrel.power / 100), 9);
-
-    /* 中：弹种与道具（当前行动方的存量；entryAt 统一武器面——规则武器同款显示） */
-    var wpn = AG.Weapons.entryAt(active.weaponIdx);
-    ctx.textAlign = 'center';
-    ctx.font = '600 15px ' + FONT;
-    ctx.fillStyle = th.ui.textMid;
-    ctx.fillText(AG.Wild.wildOn(game) ? '弹种 [1-0]' : '弹种 [1-8]', W / 2 - 130, H - 26);
-    ctx.font = '700 17px ' + FONT;
-    ctx.fillStyle = wpn.coreColor;
-    var ammoTxt = entAmmoText(active, wpn);
-    ctx.fillText(wpn.name + ' ' + ammoTxt, W / 2 + 6, H - 26);
-    /* 道具存量 */
-    ctx.font = '600 14px ' + FONT;
-    ctx.fillStyle = th.ui.textMid;
-    var itemTxt = '道具 [Q/E] ' + itemsText(active);
-    ctx.fillText(itemTxt, W / 2 + 148, H - 26);
-
-    /* 右：键位提示 */
-    ctx.textAlign = 'right';
-    ctx.font = '500 13px ' + FONT;
-    ctx.fillStyle = th.ui.textLo;
-    ctx.fillText('← → 角度 · ↑ ↓ 力度 · 空格/拖拽 发射 · Q/E 道具 · M 静音 · H 帮助 · R 重开 · P 暂停', W - 116, H - 26);
+    /* 底栏已移除（拟真现场 HUD：操作型信息迁移到操作现场——量角器弧/
+     * 蓄力环/径向反馈轮/弹种徽标/键位幽灵标签，战场视野归还）。顶栏
+     * （概览型信息：双方 HP/名字/风力计/回合横幅）保留不动。 */
 
     /* 限时决斗计时条（timedHudState 纯函数承载可见性/比例/告急判定） */
     var tState = timedHudState(game);
@@ -821,6 +812,327 @@ AG.View = (function () {
     ctx.restore();
   }
 
+  /* —— 拟真现场 HUD（炮手的手）——
+   * 信息时间结构分类的落地：操作型信息出现在注意力已在的现场（炮台旁），
+   * 「调整时淡入、静止驻留窗满后淡出」（静态存在原理）；概览型信息留在
+   * 顶栏常驻。生命周期状态由 game.fieldHud 承载、固定步长时钟逻辑步推进，
+   * 本面（绘制与 diag_field_hud 机械锚共用）只做纯读取换算。 */
+
+  /* 键位幽灵标签渐进披露条目（key = game.fieldHud.ghosts 槽位） */
+  var GHOST_KEYS = [
+    { key: 'angle', label: '← → 角度' },
+    { key: 'power', label: '↑ ↓ 力度' },
+    { key: 'fire', label: '空格/拖拽 发射' },
+    { key: 'weapon', label: '1-8 弹种' },
+    { key: 'item', label: 'Q/E 道具' }
+  ];
+
+  /* 生命周期包络（公开纯函数）：t∈[0, fadeIn+hold+fadeOut) 可见；
+   * 淡入 easeOutCubic 0→1、驻留 1、淡出线性 1→0；走完 invisible。
+   * 端点与单调特征由 diag_pixel_front 令牌盘点面机械锚定。 */
+  function hudLifecycle(t, H) {
+    var total = H.hudFadeIn + H.hudHold + H.hudFadeOut;
+    if (!(t >= 0) || t >= total) return { visible: false, alpha: 0 };
+    if (t < H.hudFadeIn) return { visible: true, alpha: motion.easeOutCubic(t / H.hudFadeIn) };
+    if (t < H.hudFadeIn + H.hudHold) return { visible: true, alpha: 1 };
+    return { visible: true, alpha: Math.max(0, 1 - (t - H.hudFadeIn - H.hudHold) / H.hudFadeOut) };
+  }
+
+  /* 现场元素状态面（公开纯函数）：
+   * - 徽标/蓄力环/幽灵标签挂「当前人类行动方在场」门禁（操作者面——
+   *   demo / AI 回合 / 非对局态全隐藏）；
+   * - 量角器/径向轮是「刚发生的操作」的反馈收尾：kick 时锚定触发行动方
+   *   坦克（tankIdx），生命周期窗内跨相位展示（发射/用道具后回合推进不
+   *   截断反馈——淡出收尾完整），窗毕自熄。 */
+  function fieldHudState(game) {
+    var HUDT = tokens.HUD;
+    var out = {
+      visible: false,
+      gauge: { visible: false, alpha: 0, angle: 0, power: 0, x: 0, y: 0, facing: 1 },
+      charge: { visible: false, ratio: 0, x: 0, y: 0 },
+      wheel: { visible: false, alpha: 0, kind: null, entries: [], x: 0, y: 0 },
+      badge: { visible: false, label: '', color: '', ammo: '', x: 0, y: 0, facing: 1 },
+      ghosts: []
+    };
+    if (!game || game.state !== 'play' || game.paused) return out;
+    var fh = game.fieldHud;
+    if (!fh) return out;
+    function tankAnchor(idx) {
+      var t = (idx >= 0 && game.tanks[idx]) ? game.tanks[idx] : null;
+      if (!t) return null;
+      var gy = game.terrain ? game.terrain.groundY(t.x) : null;
+      return { tank: t, y: gy === null ? t.y : gy };
+    }
+
+    /* 量角器仪器面板：炮管根部角度弧刻度 + 度数文本 + 力度读数 */
+    if (fh.gauge.active) {
+      var ga = tankAnchor(fh.gauge.tankIdx);
+      if (ga) {
+        var gl = hudLifecycle(fh.gauge.t, HUDT);
+        out.gauge = {
+          visible: gl.visible, alpha: gl.alpha,
+          angle: ga.tank.barrel.angle, power: ga.tank.barrel.power,
+          x: ga.tank.x, y: ga.y, facing: ga.tank.facing
+        };
+      }
+    }
+
+    /* 径向反馈轮：切弹种/用道具的驻留反馈（全部条目 + 存量 + 当前高亮） */
+    if (fh.wheel.active && fh.wheel.kind) {
+      var wa = tankAnchor(fh.wheel.tankIdx);
+      if (wa) {
+        var wl = hudLifecycle(fh.wheel.t, HUDT);
+        if (wl.visible) {
+          var entries = [];
+          var i;
+          var wt = wa.tank;
+          if (fh.wheel.kind === 'weapon') {
+            var n = AG.Weapons.count() + (AG.Wild.wildOn(game) ? AG.Weapons.ruleCount() : 0);
+            for (i = 0; i < n; i++) {
+              var wpn = AG.Weapons.entryAt(i);
+              entries.push({
+                label: wpn.name,
+                ammo: entAmmoText(wt, wpn),
+                color: wpn.coreColor,
+                key: i < 8 ? String(i + 1) : String((i + 1) % 10),
+                current: i === wt.weaponIdx
+              });
+            }
+          } else {
+            for (i = 0; i < AG.Items.LIST.length; i++) {
+              var it = AG.Items.LIST[i];
+              entries.push({
+                label: it.name,
+                ammo: '×' + AG.Entities.itemsLeft(wt, it),
+                color: it.id === 'repair' ? '#8fe08a' : '#9fd0ff',
+                key: i === 0 ? 'Q' : 'E',
+                current: i === fh.wheel.idx
+              });
+            }
+          }
+          out.wheel = {
+            visible: true, alpha: wl.alpha,
+            kind: fh.wheel.kind, entries: entries,
+            x: wt.x, y: wa.y
+          };
+        }
+      }
+    }
+
+    /* —— 以下挂当前人类行动方门禁（操作者面；行动方不在场时仅幽灵
+     * 标签按最后操作者锚收尾展示） —— */
+    var actor = (typeof game.activeActor === 'function') ? game.activeActor() : null;
+    var t = (actor !== null) ? game.tanks[actor] : null;
+    if (t) {
+      var gy = game.terrain ? game.terrain.groundY(t.x) : null;
+      var ty = gy === null ? t.y : gy;
+      out.visible = true;
+
+      /* 蓄力环：拖拽蓄力时炮口环形进度（力度比例 + 主题 accent 色） */
+      var m = AG.AI.muzzlePos(t);
+      if (game.drag && game.preview && game.preview.samples && game.preview.samples.length > 0) {
+        out.charge = {
+          visible: true,
+          ratio: motion.clamp01(t.barrel.power / 100),
+          x: m.x, y: m.y
+        };
+      }
+
+      /* 常驻弹种徽标：当前行动方坦克旁当前弹种身份+存量（唯一常驻操作型信息） */
+      var cur = AG.Weapons.entryAt(t.weaponIdx);
+      out.badge = {
+        visible: true,
+        label: cur.name, color: cur.coreColor,
+        ammo: entAmmoText(t, cur),
+        x: t.x, y: ty, facing: t.facing
+      };
+    }
+
+    /* 键位幽灵标签：渐进披露（1=在场 → 对应操作执行后逐项淡出至 0，单向）；
+     * 显示锚=当前人类行动方（无则退最后人类操作者——发射后飞行相位的
+     * 淡出收尾仍可见；demo 局无人类操作恒隐藏） */
+    var ghostAnchor = (actor !== null) ? actor
+      : (fh.ghostTankIdx >= 0 && game.tanks[fh.ghostTankIdx]) ? fh.ghostTankIdx : null;
+    if (ghostAnchor !== null) {
+      var gt = game.tanks[ghostAnchor];
+      var gty = game.terrain ? game.terrain.groundY(gt.x) : null;
+      for (var k = 0; k < GHOST_KEYS.length; k++) {
+        var gk = GHOST_KEYS[k];
+        var a = motion.clamp01(fh.ghosts[gk.key] === undefined ? 1 : fh.ghosts[gk.key]);
+        out.ghosts.push({
+          key: gk.key, label: gk.label, alpha: a, visible: a > 0,
+          x: gt.x, y: gty === null ? gt.y : gty, facing: gt.facing
+        });
+      }
+    }
+    return out;
+  }
+
+  /* —— 现场 HUD 绘制（界面 pass：相机变换坐标系内、全分辨率矢量精绘；
+   * 消费 fieldHudState 同一状态面） —— */
+  function drawFieldHud(ctx, game, th) {
+    var s = fieldHudState(game);
+    if (!s.visible) return;
+
+    /* 常驻弹种徽标（当前行动方坦克上方小徽标：色块+名字+存量） */
+    if (s.badge.visible) {
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      var bw = 78, bx = s.badge.x - bw / 2, by = s.badge.y - 96;
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.6)';
+      roundRect(ctx, bx, by, bw, 18, 5);
+      ctx.fill();
+      ctx.fillStyle = s.badge.color;
+      ctx.beginPath();
+      ctx.arc(bx + 10, by + 9, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '600 11px ' + FONT;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = th.ui.textHi;
+      var shortName = s.badge.label.length > 5 ? s.badge.label.slice(0, 4) : s.badge.label;
+      ctx.fillText(shortName, bx + 18, by + 9.5);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = th.ui.textMid;
+      ctx.fillText(s.badge.ammo, bx + bw - 5, by + 9.5);
+      ctx.restore();
+    }
+
+    /* 键位幽灵标签（炮台旁竖排渐进披露；淡出单向；锚=条目自带操作者位） */
+    for (var i = 0; i < s.ghosts.length; i++) {
+      var g = s.ghosts[i];
+      if (!g.visible) continue;
+      ctx.save();
+      ctx.globalAlpha = g.alpha * 0.85;
+      ctx.font = '500 11px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = th.ui.textMid;
+      ctx.fillText(g.label, g.x - g.facing * 74, g.y - 118 + i * 16);
+      ctx.restore();
+    }
+
+    /* 量角器仪器面板（炮台根部角度弧刻度 + 度数文本 + 力度读数） */
+    if (s.gauge.visible && s.gauge.alpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = s.gauge.alpha;
+      var cx = s.gauge.x, cy = s.gauge.y - 14;
+      ctx.translate(cx, cy);
+      ctx.scale(s.gauge.facing, 1);
+      var rad = s.gauge.angle * Math.PI / 180;
+      var r0 = 30;
+      /* 角度弧（水平基线 → 当前炮管角） */
+      ctx.strokeStyle = th.ui.accent;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r0, 0, -rad, true);
+      ctx.stroke();
+      /* 刻度（每 15° 短刻度；0/45/90 长刻度） */
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      for (var d = 0; d <= 90; d += 15) {
+        var dr = d * Math.PI / 180;
+        var tick = (d % 45 === 0) ? 6 : 3.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(dr) * r0, -Math.sin(dr) * r0);
+        ctx.lineTo(Math.cos(dr) * (r0 + tick), -Math.sin(dr) * (r0 + tick));
+        ctx.stroke();
+      }
+      ctx.scale(s.gauge.facing, 1);
+      /* 度数文本（炮管方向外侧，镜像复位保持文字可读） */
+      ctx.font = '700 13px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = th.ui.textHi;
+      ctx.fillText(s.gauge.angle.toFixed(0) + '°',
+        cx + s.gauge.facing * Math.cos(rad) * (r0 + 20),
+        cy - Math.sin(rad) * (r0 + 20));
+      /* 力度读数（弧下短条 + 数值：键盘调整力度同样在现场呈现） */
+      ctx.font = '600 11px ' + FONT;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = th.ui.textMid;
+      ctx.fillText('力 ' + s.gauge.power.toFixed(0), cx + s.gauge.facing * 14, cy + 24);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(cx + s.gauge.facing * 40 - 20, cy + 20, 40, 4);
+      ctx.fillStyle = th.ui.accent;
+      ctx.fillRect(cx + s.gauge.facing * 40 - 20, cy + 20, 40 * (s.gauge.power / 100), 4);
+      ctx.restore();
+    }
+
+    /* 蓄力环（炮口环形进度：力度比例 + 主题 accent 色） */
+    if (s.charge.visible) {
+      ctx.save();
+      var cr = 15;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(s.charge.x, s.charge.y, cr, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = th.ui.accent;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(s.charge.x, s.charge.y, cr, -Math.PI / 2,
+        -Math.PI / 2 + Math.PI * 2 * s.charge.ratio);
+      ctx.stroke();
+      ctx.font = '700 12px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = th.ui.textHi;
+      ctx.fillText(Math.round(s.charge.ratio * 100) + '', s.charge.x, s.charge.y + 1);
+      ctx.restore();
+    }
+
+    /* 径向反馈轮（坦克旁扇区轮：全部条目+存量+当前高亮；驻留后淡出） */
+    if (s.wheel.visible && s.wheel.alpha > 0.01) {
+      var wl = s.wheel;
+      ctx.save();
+      ctx.globalAlpha = wl.alpha;
+      var wcX = wl.x, wcY = wl.y - 64;
+      var segN = wl.entries.length;
+      var rIn = 24, rOut = 38;
+      for (var si = 0; si < segN; si++) {
+        var e = wl.entries[si];
+        var a0 = -Math.PI / 2 + (si / segN) * Math.PI * 2 - Math.PI * 0.015;
+        var a1 = -Math.PI / 2 + ((si + 1) / segN) * Math.PI * 2 + Math.PI * 0.015;
+        ctx.beginPath();
+        ctx.arc(wcX, wcY, rOut, a0, a1);
+        ctx.arc(wcX, wcY, rIn, a1, a0, true);
+        ctx.closePath();
+        ctx.fillStyle = e.color;
+        ctx.globalAlpha = wl.alpha * (e.current ? 0.95 : 0.4);
+        ctx.fill();
+        if (e.current) {
+          ctx.globalAlpha = wl.alpha;
+          ctx.strokeStyle = th.ui.accent;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+        /* 段存量（径向外沿小字） */
+        var mid = -Math.PI / 2 + ((si + 0.5) / segN) * Math.PI * 2;
+        ctx.globalAlpha = wl.alpha;
+        ctx.font = '600 9px ' + FONT;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = th.ui.textHi;
+        ctx.fillText(e.ammo === '∞' ? '∞' : e.ammo,
+          wcX + Math.cos(mid) * (rOut + 10), wcY + Math.sin(mid) * (rOut + 10));
+      }
+      /* 轮心当前条目名（键位提示） */
+      var curE = null;
+      for (var ci = 0; ci < wl.entries.length; ci++) {
+        if (wl.entries[ci].current) curE = wl.entries[ci];
+      }
+      if (curE) {
+        ctx.font = '700 11px ' + FONT;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = th.ui.textHi;
+        ctx.fillText('[' + curE.key + '] ' + curE.label, wcX, wcY);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawHelp(ctx, th) {
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 14, 0.82)';
@@ -842,7 +1154,8 @@ AG.View = (function () {
       ['M', '静音 / 取消静音'],
       ['H', '打开 / 关闭本说明'],
       ['R', '重开一局'],
-      ['Esc（菜单/胜负）', '回到主菜单']
+      ['Esc（菜单/胜负）', '回到主菜单'],
+      ['现场仪器', '量角器弧随调整淡入 · 蓄力环显拖拽力度 · 切弹/道具弹出反馈轮 · 键位标注用后逐项淡出']
     ];
     ctx.font = '500 17px ' + FONT;
     for (var i = 0; i < rows.length; i++) {
@@ -857,15 +1170,19 @@ AG.View = (function () {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#8a94a8';
     ctx.font = '500 15px ' + FONT;
-    ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 512);
+    ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 518);
     ctx.fillStyle = th.ui.accent;
-    ctx.fillText('机制弹：反弹弹触地弹跳一次 / 重力异常弹展开弯曲弹道的力场 / 工程弹堆土造台（挡弹、爬坡）。', W / 2, 540);
+    ctx.fillText('机制弹：反弹弹触地弹跳一次 / 重力异常弹展开弯曲弹道的力场 / 工程弹堆土造台（挡弹、爬坡）。', W / 2, 546);
     ctx.fillStyle = '#8a94a8';
-    ctx.fillText('活局战场：主菜单入口或 index.html?wild=1。每回合可能触发活局事件（塌方/隆起/风暴锁向/低重力窗），', W / 2, 566);
-    ctx.fillText('对双方对称生效；换位炮与对手互换位置，回响炮征用对手上回合角度/力度发射标准弹（无记录拒发）。', W / 2, 590);
-    ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 616);
-    ctx.fillText('限时决斗：主菜单入口或 index.html?timed=1，每回合限时行动，超时自动以当前角度/力度发射。', W / 2, 642);
-    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。按 H 或点击任意处关闭', W / 2, 668);
+    ctx.fillText('活局战场：主菜单入口或 index.html?wild=1。每回合可能触发活局事件（塌方/隆起/风暴锁向/低重力窗），', W / 2, 572);
+    ctx.fillText('对双方对称生效；换位炮与对手互换位置，回响炮征用对手上回合角度/力度发射标准弹（无记录拒发）。', W / 2, 596);
+    ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 622);
+    ctx.fillText('限时决斗：主菜单入口或 index.html?timed=1，每回合限时行动，超时自动以当前角度/力度发射。', W / 2, 648);
+    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。按 H 或点击任意处关闭', W / 2, 674);
+    /* 界面可见版本标识（帮助面同 token 消费——单一事实源） */
+    ctx.fillStyle = th.ui.textMid;
+    ctx.font = '600 13px ' + FONT;
+    ctx.fillText(tokens.versionLabel(), W / 2, 702);
     ctx.restore();
   }
 
@@ -888,8 +1205,9 @@ AG.View = (function () {
     return { chars: chars, pulse: pulse, settled: settled };
   }
 
-  /* —— 菜单 / 胜负 —— */
-  function drawMenu(ctx, game, th) {
+  /* —— 菜单（世界 pass / 界面 pass 两段拆分） —— */
+  /* 世界段（入低清像素层）：天空/远山/氛围/装饰地形剪影/风纹 */
+  function drawMenuWorld(ctx, game, th) {
     drawSky(ctx, th, game);
     drawRidges(ctx, th, 0);
     drawAtmos(ctx, th, game);
@@ -898,7 +1216,9 @@ AG.View = (function () {
       ctx.drawImage(game.menuTerrain.cache, 0, 0);
     }
     drawWindStreaks(ctx, game, th);
-
+  }
+  /* 界面段（全分辨率暮光精绘）：标题入场演出/副标题/按钮/信息行 */
+  function drawMenuUI(ctx, game, th) {
     ctx.save();
     ctx.textAlign = 'center';
     /* 标题入场演出：逐字滑入（titleProgress 纯函数承载进度）+ 辉光脉冲 */
@@ -946,8 +1266,18 @@ AG.View = (function () {
       }
     }
     ctx.font = '500 14px ' + FONT;
+    ctx.textBaseline = 'alphabetic';
+    /* 暗色描边：信息行落在量化像素地形的亮色块上时保持可读 */
+    ctx.strokeStyle = 'rgba(10, 14, 22, 0.75)';
+    ctx.lineWidth = 4;
+    ctx.strokeText('暮光战线 · 纯本地运行 · 零依赖 · 声音可按 M 静音 · 双人局可用 ?two=1 直达', W / 2, 708);
     ctx.fillStyle = th.ui.textLo;
-    ctx.fillText('暮光战线 · 纯本地运行 · 零依赖 · 声音可按 M 静音 · 双人局可用 ?two=1 直达', W / 2, 700);
+    ctx.fillText('暮光战线 · 纯本地运行 · 零依赖 · 声音可按 M 静音 · 双人局可用 ?two=1 直达', W / 2, 708);
+    /* 界面可见版本标识（单一事实源 tokens.VERSION 经 versionLabel 消费） */
+    ctx.font = '600 13px ' + FONT;
+    ctx.strokeText(tokens.versionLabel(), W / 2, 732);
+    ctx.fillStyle = th.ui.textMid;
+    ctx.fillText(tokens.versionLabel(), W / 2, 732);
     ctx.restore();
   }
 
@@ -1000,9 +1330,8 @@ AG.View = (function () {
     ctx.restore();
   }
 
-  function drawGameOver(ctx, game, th) {
-    /* 先画定格战场 */
-    drawWorld(ctx, game, th);
+  /* —— 胜负（界面段；定格战场已由世界 pass 画入像素层） —— */
+  function drawGameOverUI(ctx, game, th) {
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 14, 0.55)';
     ctx.fillRect(0, 0, W, H);
@@ -1159,14 +1488,22 @@ AG.View = (function () {
     return a;
   }
 
-  var sceneBuf = null, glowA = null, glowB = null, vignette = null;
+  /* —— 后期管线缓冲（全部复用，不逐帧新建） ——
+   * pixelBuf：低清世界缓冲（PIXEL.scale 整数倍降采样 W/scale × H/scale）；
+   * glowA/glowB：辉光降采样链（尺寸相对像素层重标定 = pixel/POSTFX.glowScale）；
+   * vignette：暗角叠层（全分辨率界面 pass）。 */
+  var pixelBuf = null, pixelW = 0, pixelH = 0;
+  var glowA = null, glowB = null, vignette = null;
   function ensurePostfx() {
-    if (sceneBuf) return;
-    sceneBuf = document.createElement('canvas');
-    sceneBuf.width = W;
-    sceneBuf.height = H;
-    var gw = Math.max(2, Math.ceil(W / tokens.POSTFX.glowScale));
-    var gh = Math.max(2, Math.ceil(H / tokens.POSTFX.glowScale));
+    if (pixelBuf) return;
+    var scale = tokens.PIXEL.scale;
+    pixelW = Math.max(2, Math.floor(W / scale));
+    pixelH = Math.max(2, Math.floor(H / scale));
+    pixelBuf = document.createElement('canvas');
+    pixelBuf.width = pixelW;
+    pixelBuf.height = pixelH;
+    var gw = Math.max(2, Math.ceil(pixelW / tokens.POSTFX.glowScale));
+    var gh = Math.max(2, Math.ceil(pixelH / tokens.POSTFX.glowScale));
     glowA = document.createElement('canvas');
     glowA.width = gw;
     glowA.height = gh;
@@ -1184,26 +1521,49 @@ AG.View = (function () {
     vg.fillRect(0, 0, W, H);
   }
 
-  function bloomPass(sctx, game) {
+  /* —— 暮光调色板量化 pass（世界层色彩纪律：世界 pass 绘制色逐像素
+   * 经 quantizeRgb 映射到最近色板色；alpha=0 透像素跳过） ——
+   * 特性检测降级：宿主无像素数据面（记录型 stub）时跳过——管线其余
+   * 照常（真实浏览器恒有 ImageData，量化恒执行）。 */
+  function quantizePass(ctx, w, h, palette) {
+    if (typeof ctx.getImageData !== 'function') return null;
+    var img = ctx.getImageData(0, 0, w, h);
+    if (!img || !img.data || img.data.length < w * h * 4) return null;
+    var d = img.data;
+    var cache = {};
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      var key = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+      var q = cache[key];
+      if (!q) q = cache[key] = tokens.quantizeRgb(d[i], d[i + 1], d[i + 2], palette);
+      d[i] = q[0];
+      d[i + 1] = q[1];
+      d[i + 2] = q[2];
+    }
+    if (typeof ctx.putImageData === 'function') ctx.putImageData(img, 0, 0);
+    return img;
+  }
+
+  function bloomPass(dstCtx, src, game) {
     var P = tokens.POSTFX;
     var gw = glowA.width, gh = glowA.height;
     var g1 = glowA.getContext('2d');
     var g2 = glowB.getContext('2d');
     g1.setTransform(1, 0, 0, 1, 0, 0);
     g2.setTransform(1, 0, 0, 1, 0, 0);
-    /* 高亮溢出近似：场景降采样 → 再降半 → 放大回（盒式模糊近似） */
-    g1.drawImage(sceneBuf, 0, 0, W, H, 0, 0, gw, gh);
+    /* 高亮溢出近似：像素层降采样 → 再降半 → 放大回（盒式模糊近似） */
+    g1.drawImage(src, 0, 0, src.width, src.height, 0, 0, gw, gh);
     g2.drawImage(glowA, 0, 0, gw, gh, 0, 0, glowB.width, glowB.height);
     g1.clearRect(0, 0, gw, gh);
     g1.drawImage(glowB, 0, 0, glowB.width, glowB.height, 0, 0, gw, gh);
-    /* additive 叠回主场景：强调元素（弹丸/爆炸/击杀飘字/行动方标识）亮度溢出 */
-    sctx.save();
-    sctx.globalCompositeOperation = 'lighter';
-    sctx.globalAlpha = glowAlpha(game);
-    sctx.drawImage(glowA, 0, 0, gw, gh, 0, 0, W, H);
-    sctx.restore();
-    sctx.globalCompositeOperation = 'source-over';
-    sctx.globalAlpha = 1;
+    /* additive 叠回像素层：强调元素（弹丸/爆炸/击杀飘字/行动方标识）亮度溢出 */
+    dstCtx.save();
+    dstCtx.globalCompositeOperation = 'lighter';
+    dstCtx.globalAlpha = glowAlpha(game);
+    dstCtx.drawImage(glowA, 0, 0, gw, gh, 0, 0, src.width, src.height);
+    dstCtx.restore();
+    dstCtx.globalCompositeOperation = 'source-over';
+    dstCtx.globalAlpha = 1;
   }
 
   /* —— 氛围雾叠层（主题色，底部渐入） —— */
@@ -1250,8 +1610,9 @@ AG.View = (function () {
     ctx.restore();
   }
 
-  /* —— 主渲染（管线：场景缓冲 → bloom → blit → vignette → 雾 → 转场 → 帮助） —— */
-  function applyCameraTransform(ctx2, game) {
+  /* —— 相机参数（每帧合成一次：shake 随机量对世界 pass 与现场 HUD
+   * 两次应用保持同一值——现场元素与像素层运镜逐位对位） —— */
+  function cameraParams(game) {
     var zoom = 1, tx = 0, ty = 0;
     if (game.state !== 'menu' && game.camera) {
       zoom = game.camera.zoom || 1;
@@ -1262,33 +1623,70 @@ AG.View = (function () {
       tx += util.rand(-game.shake, game.shake);
       ty += util.rand(-game.shake, game.shake);
     }
-    if (zoom !== 1 || tx !== 0 || ty !== 0) {
+    return { zoom: zoom, tx: tx, ty: ty };
+  }
+
+  function applyCameraTransform(ctx2, cp) {
+    if (cp.zoom !== 1 || cp.tx !== 0 || cp.ty !== 0) {
       ctx2.translate(W / 2, H * 0.58);
-      ctx2.scale(zoom, zoom);
-      ctx2.translate(-W / 2 - tx, -H * 0.58 - ty);
+      ctx2.scale(cp.zoom, cp.zoom);
+      ctx2.translate(-W / 2 - cp.tx, -H * 0.58 - cp.ty);
     }
   }
 
+  /* —— 主渲染（两 pass 管线）：
+   * 世界 pass：像素层绘制（含镜头变换）→ 调色板量化 → bloom 像素层重标定
+   *   → imageSmoothingEnabled=false 整数倍放大 blit；
+   * 界面 pass：HUD/菜单/面板/帮助全分辨率暮光精绘 → vignette → 雾 → 转场 → 帮助。 */
   function render(game, ctx) {
     var th = themeOf(game);
     ensurePostfx();
-    var sctx = sceneBuf.getContext('2d');
-    sctx.setTransform(1, 0, 0, 1, 0, 0);
-    sctx.clearRect(0, 0, W, H);
-    sctx.save();
-    applyCameraTransform(sctx, game);
+    var scale = tokens.PIXEL.scale;
+    var pw = pixelW, ph = pixelH;
+    var cp = cameraParams(game);
+
+    /* —— 世界 pass（低清像素层） —— */
+    var pctx = pixelBuf.getContext('2d');
+    pctx.setTransform(1, 0, 0, 1, 0, 0);
+    pctx.imageSmoothingEnabled = false; /* 降采样最近邻：像素格锐利 */
+    pctx.clearRect(0, 0, pw, ph);
+    pctx.save();
+    pctx.scale(1 / scale, 1 / scale);
+    applyCameraTransform(pctx, cp);
     if (game.state === 'menu') {
-      drawMenu(sctx, game, th);
-    } else if (game.state === 'gameover') {
-      drawGameOver(sctx, game, th);
+      drawMenuWorld(pctx, game, th);
     } else {
-      drawWorld(sctx, game, th);
-      drawHud(sctx, game, th);
-      if (game.paused) drawPausePanel(sctx, game, th); /* 冻结画面之上暂停遮罩/面板 */
+      drawWorld(pctx, game, th);
     }
-    sctx.restore();
-    bloomPass(sctx, game);
-    ctx.drawImage(sceneBuf, 0, 0);
+    pctx.restore();
+    quantizePass(pctx, pw, ph, paletteOf(th));
+    bloomPass(pctx, pixelBuf, game);
+
+    /* —— 像素层整数倍放大 blit（界面 pass 起点） —— */
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(pixelBuf, 0, 0, pw, ph, 0, 0, W, H);
+    ctx.imageSmoothingEnabled = true;
+
+    /* —— 界面 pass（全分辨率暮光精绘） —— */
+    if (game.state === 'menu') {
+      drawMenuUI(ctx, game, th);
+    } else if (game.state === 'gameover') {
+      /* 定格战场贴签（与像素层同一相机变换对位）之上胜负面板 */
+      ctx.save();
+      applyCameraTransform(ctx, cp);
+      drawTankLabels(ctx, game, th);
+      ctx.restore();
+      drawGameOverUI(ctx, game, th);
+    } else {
+      drawHud(ctx, game, th);
+      /* 现场 HUD：与像素层同一相机变换（对位），文字保持全分辨率矢量精绘 */
+      ctx.save();
+      applyCameraTransform(ctx, cp);
+      drawTankLabels(ctx, game, th);
+      drawFieldHud(ctx, game, th);
+      ctx.restore();
+      if (game.paused) drawPausePanel(ctx, game, th); /* 冻结画面之上暂停遮罩/面板 */
+    }
     drawVignetteOn(ctx);
     drawFog(ctx, th);
     drawTransition(ctx, game);
@@ -1323,6 +1721,21 @@ AG.View = (function () {
     /* 天空动态层时间动态（diag_art_tokens SD 组锚面） */
     starTwinkle: starTwinkle,
     cloudX: cloudX,
-    auroraWob: auroraWob
+    auroraWob: auroraWob,
+    /* 像素世界层公开面（diag_pixel_front 机械锚与绘制共用同一实现）：
+     * paletteOf 主题像素色板（缓存面）、quantizePass 调色板量化 pass、
+     * pixelSize 低清缓冲尺寸（W/scale × H/scale）。 */
+    paletteOf: paletteOf,
+    quantizePass: quantizePass,
+    quantizeRgb: function (r, g, b, palette) { return tokens.quantizeRgb(r, g, b, palette); },
+    pixelSize: function () {
+      return { w: pixelW, h: pixelH, scale: tokens.PIXEL.scale };
+    },
+    /* 拟真现场 HUD 公开面（diag_field_hud 机械锚与绘制共用同一实现）：
+     * fieldHudState 状态面（可见性/比例/内容纯换算）、hudLifecycle 生命周期
+     * 包络、GHOST_KEYS 渐进披露条目表。 */
+    fieldHudState: fieldHudState,
+    hudLifecycle: hudLifecycle,
+    GHOST_KEYS: GHOST_KEYS
   };
 })();

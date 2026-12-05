@@ -91,6 +91,18 @@ AG.Game = (function () {
     trans: { active: false, kind: 'wipe', t: 0, dur: 0.5 },
     menuTitle: { t: 0 },
     buttonFx: {},
+    /* —— 拟真现场 HUD 生命周期通道（炮手的手；全部挂固定步长时钟逻辑步
+     * 推进、渲染只经 AG.View.fieldHudState 纯函数读取，禁 rAF 驱动） ——
+     * gauge：量角器仪器面板（调整角度/力度时 kick 淡入，静止驻留窗满淡出）；
+     * wheel：径向反馈轮（切弹种/用道具时 kick，驻留后淡出）；
+     * ghosts：键位幽灵标签渐进披露（新局首回合全 1 在场，对应操作执行后
+     *   经 ghostFade 标记逐项单向淡出至 0——首回合键位可达性锚）。 */
+    fieldHud: {
+      gauge: { t: 0, active: false },
+      wheel: { t: 0, active: false, kind: null, idx: -1 },
+      ghosts: { angle: 1, power: 1, fire: 1, weapon: 1, item: 1 },
+      ghostFade: { angle: false, power: false, fire: false, weapon: false, item: false }
+    },
     camera: {
       x: 0, y: 0, zoom: 1,
       killT: 0, killDur: 0, killFocusX: 0,
@@ -198,6 +210,7 @@ AG.Game = (function () {
     game.stats = { shots: [0, 0], hits: [0, 0] };
     game.shake = 0;
     game.gravityFields = [];   /* 新局清空重力异常场 */
+    resetFieldHud();           /* 新局重置现场 HUD 生命周期（幽灵标签全量在场） */
     /* 回响炮记录面新局重置（首回合无记录 → 确定性拒绝） */
     game.lastShot = [null, null];
     game.lastShotHit = [false, false];
@@ -826,6 +839,9 @@ AG.Game = (function () {
     if (actor === null) return;
     var t = game.tanks[actor];
     t.angle = util.clamp(t.angle + d, 5, 88);
+    /* 现场 HUD：调整动作 kick 量角器面板 + 键位幽灵渐进披露（AI 路径不经此） */
+    fieldHudKickGauge(actor);
+    ghostFade('angle', actor);
     if (game.moveBeepCooldown <= 0) {
       AG.Audio.move();
       game.moveBeepCooldown = 0.07;
@@ -837,6 +853,8 @@ AG.Game = (function () {
     if (actor === null) return;
     var t = game.tanks[actor];
     t.power = util.clamp(t.power + d, 5, 100);
+    fieldHudKickGauge(actor);
+    ghostFade('power', actor);
     if (game.moveBeepCooldown <= 0) {
       AG.Audio.move();
       game.moveBeepCooldown = 0.07;
@@ -855,12 +873,18 @@ AG.Game = (function () {
       return;
     }
     t.weaponIdx = idx;
+    /* 现场 HUD：径向反馈轮（全部弹种+存量+当前高亮）+ 幽灵披露 */
+    fieldHudKickWheel('weapon', idx, actor);
+    ghostFade('weapon', actor);
     AG.Audio.weaponSwitch();
   };
 
   game.firePressed = function (actorIdx) {
     var actor = actorGate(actorIdx);
     if (actor === null) return;
+    /* 现场 HUD：发射操作执行即披露 fire 幽灵（拒发路径同样成立——玩家
+     * 已执行该键位的操作语义；AI 路径不经此门） */
+    ghostFade('fire', actor);
     fire(game.tanks[actor]);
   };
 
@@ -877,6 +901,9 @@ AG.Game = (function () {
       return;
     }
     AG.Entities.spendItem(t, item);
+    /* 现场 HUD：径向反馈轮（道具+存量）+ 幽灵披露 */
+    fieldHudKickWheel('item', itemIdx, actor);
+    ghostFade('item', actor);
     if (item.id === 'repair') {
       var healed = Math.max(0, Math.min(t.maxHp - t.hp, item.power));
       t.hp += healed;
@@ -913,6 +940,9 @@ AG.Game = (function () {
     t.power = power;
     t.barrel.angle = t.angle;
     t.barrel.power = power;
+    /* 现场 HUD：拖拽=同时操作角度与力度（幽灵披露 + 蓄力环由 preview 在位承载） */
+    ghostFade('angle', actor);
+    ghostFade('power', actor);
     /* 预览轨迹：前 ~0.55s 弹道（积分参数与实弹/AI 解算同一来源——同源纪律） */
     var wpn = activeWeapon(t);
     var m = AG.AI.muzzlePos(t);
@@ -941,6 +971,7 @@ AG.Game = (function () {
       return;
     }
     if (game.preview && game.preview.samples && game.preview.samples.length >= 3) {
+      ghostFade('fire', actor); /* 拖拽发射完成：发射幽灵披露 */
       fire(game.tanks[actor]);
     } else {
       game.preview = null;
@@ -1069,6 +1100,69 @@ AG.Game = (function () {
   }
   game.toMenu = toMenu;
 
+  /* —— 拟真现场 HUD 生命周期（固定步长时钟逻辑步推进：update 路径内
+   * 消费演出时钟 rawDt——与 buttonFx/trans 同类演出面；暂停短路自然冻结；
+   * 渲染只读取状态，禁 rAF 驱动） —— */
+  function resetFieldHud() {
+    game.fieldHud = {
+      gauge: { t: 0, active: false, tankIdx: -1 },
+      wheel: { t: 0, active: false, kind: null, idx: -1, tankIdx: -1 },
+      /* 新对局首回合键位幽灵标签全量在场（首回合键位可达性锚） */
+      ghosts: { angle: 1, power: 1, fire: 1, weapon: 1, item: 1 },
+      ghostFade: { angle: false, power: false, fire: false, weapon: false, item: false },
+      ghostTankIdx: -1   /* 幽灵标签显示锚=最后人类操作者（跨相位收尾展示） */
+    };
+  }
+  /* 调整动作 kick 量角器面板：淡入或重置驻留窗（持续调整保持可见）；
+   * tankIdx 锚定触发行动方（反馈收尾跨相位展示——窗毕自熄） */
+  function fieldHudKickGauge(actorIdx) {
+    var fh = game.fieldHud;
+    fh.gauge.active = true;
+    fh.gauge.t = 0;
+    fh.gauge.tankIdx = actorIdx;
+  }
+  /* 切换动作 kick 径向反馈轮（kind='weapon'|'item'，idx=条目索引） */
+  function fieldHudKickWheel(kind, idx, actorIdx) {
+    var fh = game.fieldHud;
+    fh.wheel.active = true;
+    fh.wheel.kind = kind;
+    fh.wheel.idx = idx;
+    fh.wheel.tankIdx = actorIdx;
+    fh.wheel.t = 0;
+  }
+  /* 键位幽灵标签渐进披露：对应操作执行后标记单向淡出（不回到 1）；
+   * actorIdx 更新显示锚（最后人类操作者——发射后飞行相位淡出过程仍可见） */
+  function ghostFade(key, actorIdx) {
+    var fh = game.fieldHud;
+    fh.ghostFade[key] = true;
+    if (actorIdx !== undefined && actorIdx !== null) fh.ghostTankIdx = actorIdx;
+  }
+
+  function updateFieldHud(dt) {
+    var HUDT = AG.Tokens.HUD;
+    var fh = game.fieldHud;
+    var total = HUDT.hudFadeIn + HUDT.hudHold + HUDT.hudFadeOut;
+    if (fh.gauge.active) {
+      fh.gauge.t += dt;
+      if (fh.gauge.t >= total) {
+        fh.gauge.active = false;
+        fh.gauge.t = 0;
+      }
+    }
+    if (fh.wheel.active) {
+      fh.wheel.t += dt;
+      if (fh.wheel.t >= total) {
+        fh.wheel.active = false;
+        fh.wheel.kind = null;
+        fh.wheel.t = 0;
+      }
+    }
+    var g = fh.ghosts, fs = fh.ghostFade;
+    for (var k in g) {
+      if (fs[k] && g[k] > 0) g[k] = Math.max(0, g[k] - dt / HUDT.hudFadeOut);
+    }
+  }
+
   /* —— 动效时钟（全部以真实时间 rawDt 推进，与 juice.timeScale 世界时间正交；
    * 暂停时 update 整体不被调用 = 全部冻结） —— */
 
@@ -1168,6 +1262,7 @@ AG.Game = (function () {
     var r = rawDt === undefined ? dt : rawDt;
     updateTransition(r);
     updateButtonFx(r);
+    updateFieldHud(r);
     game.menuTitle.t += r;
     updateCamera(r);
     updateEffects(dt);

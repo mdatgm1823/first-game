@@ -41,11 +41,6 @@ var ctxStub = new Proxy({}, {
   },
   set: function () { return true; }
 });
-/* 场景缓冲 ctx 槽（测试侧观测面）：view 的 sceneBuf 由 createElement 惰性
- * 创建且每次 getContext 动态解析——捕获块把记录型 ctx 换入槽位即可捕获
- * drawHud/drawTimedBar 的真实绘制调用（经 sctx 真实渲染路径），render 后
- * 复原 null 回落 ctxStub，不影响其余块。 */
-var sceneCtxSlot = { ctx: null };
 var capturedTick = null;
 global.window = global;
 global.location = { search: '' };
@@ -62,7 +57,7 @@ global.document = {
     };
   },
   createElement: function () {
-    return { width: 0, height: 0, getContext: function () { return sceneCtxSlot.ctx || ctxStub; } };
+    return { width: 0, height: 0, getContext: function () { return ctxStub; } };
   }
 };
 
@@ -219,7 +214,7 @@ check('T1 令牌表层机械可读：TIMED.turnSeconds=' + T.turnSeconds + '（�
     resetOk && flips2 === 1);
 
   /* T5c/T5d 告急反馈渲染方向面（防回退锚，经 sctx 真实渲染路径捕获）：
-   * 记录型 ctx 捕获 drawTimedBar 的真实绘制调用（sceneCtxSlot 换入）——
+   * 记录型 ctx 捕获 drawTimedBar 的真实绘制调用（主画布 ctx 直传 render）——
    *   T5c 变色方向：'#ff5a4a' 填充/描边 shadowColor 只在告急帧（正常帧
    *     accent 底色不变红）；'#ff5a4a' shadowColor 紧随的 shadowBlur
    *     == 10+6×sin(12×time)（time=π/24 时 ==16——辉光脉冲项）；
@@ -244,9 +239,10 @@ check('T1 令牌表层机械可读：TIMED.turnSeconds=' + T.turnSeconds + '（�
       g.turnTimer = 12;        /* ratio = 12/15 = 0.8（远离告急阈值） */
       g.time = Math.PI / 24;   /* 12×time = π/2：sin=1 → pulse=1.06、shadowBlur=16 */
       g.turnWarned = warn;     /* 告急状态布置（锚侧状态布置惯例，两帧仅此差异） */
+      /* 像素世界层管线后 HUD 属界面 pass（render 第二参数 = 主画布 ctx）：
+       * 记录型 ctx 直传 render 即捕获 drawTimedBar 真实绘制调用。 */
       events.length = 0;
-      sceneCtxSlot.ctx = recCtx;
-      try { AG.View.render(g, ctxStub); } finally { sceneCtxSlot.ctx = null; }
+      AG.View.render(g, recCtx);
     }
     captureFrame(false);
     var evA = events.slice();

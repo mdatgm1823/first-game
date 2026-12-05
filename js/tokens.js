@@ -2,7 +2,20 @@
  * AG.Tokens：三套世界主题表（与地形主题 id 一一联动：草地→暮色草原 /
  * 荒漠→熔金峡谷 / 雪原→极光冻原），每套含天空渐变 stops、主题天体、
  * ≥3 层视差远山层色与速度因子、主题氛围粒子、UI 强调色与文字三级亮度；
- * 另承载动效节奏（MOTION）与辉光后期（POSTFX）参数令牌。
+ * 另承载动效节奏（MOTION）与辉光后期（POSTFX）参数令牌、像素世界层
+ * （PIXEL：低清缓冲倍率/色板派生/量化纯函数）、HUD 现场节奏（HUD）与
+ * 界面可见版本标识（VERSION）。
+ * —— 设计语义表（令牌的语法，玩家不用读字就知道什么可以碰、什么在响）——
+ * 色彩语义：ui.accent=行动/agency（可交互、正在行动的元素——按钮描边/
+ *   行动方标识/量角器弧/蓄力环）；ui.accentGlow=冲击/impact（命中、告急、
+ *   强调溢出——辉光/飘字/横幅）；textHi/textMid/textLo=信息层级
+ *   （读数/辅助/注脚，亮度严格递减 diag_art_tokens T3 锚定）。
+ * 转场语法：径向擦除（MOTION.transWipe）=模式切换身份（开局/回菜单——
+ *   从炮口视角拉开新局）；暗场（MOTION.transFade）=面板级切换（play→
+ *   gameover 的谦逊过场）。何级变化用何式：跨状态用擦除，态内收束用暗场。
+ * 镜头语言：camKill=决胜聚焦（高光事件短窗 zoom）、camPulse=冲击波（幅度
+ *   随爆炸 blast 成比例）、camPan=回合呼吸（回合切换注意力引导）——三窗
+ *   全部作用于像素世界层（像素运镜语法）。
  * AG.Motion：集中缓动库——全部纯函数曲线，端点值与单调/过冲特征
  * 机械锚定（diag_motion 的面）；动效/转场/运镜一律消费本库曲线，
  * 时间推进一律挂固定步长时钟（渲染只读取状态）。 */
@@ -184,11 +197,91 @@ AG.Tokens = (function () {
     warnFrac: 0.25
   };
 
+  /* —— 像素世界层令牌组（diag_pixel_front 机械锚面） ——
+   * scale：低清世界缓冲整数倍降采样（缓冲=W/scale × H/scale，主画布
+   *   imageSmoothingEnabled=false 整数倍放大 blit——整数保证无半像素错位）；
+   * paletteSize：每主题像素色板尺寸（paletteOf 派生全集大小）；
+   * worldLayer / uiLayer：世界/界面两 pass 分层规则——世界元素（地形/单位/
+   *   弹丸/粒子/氛围/远山）入低清像素层；文字/面板/菜单/帮助保持全分辨率
+   *   暮光精绘（「世界是模型，界面是仪器」，可读性自保：文字不进低清层）；
+   * outline：像素描边策略——量化使同色块邻接自然成块缘，块缘暗部由色板
+   *   暗变体段（paletteOf 扩展段）承担，不引入色板外描边色。
+   * paletteOf(theme)：暮光调色板派生确定性纯函数——色板 = 该主题令牌色
+   *   （sky.stops 序 / ridges 层色序 / particles 色序 / ui 五色）按固定
+   *   顺序的种子段 + 种子暗变体扩展段至 paletteSize（无随机、同主题同色板）；
+   * quantizeRgb(r,g,b,palette)：世界层色彩量化纯函数——欧氏最近色板色，
+   *   同距取索引小者（确定性 tie-break）。 */
+  function hexToRgb(hex) {
+    var p = parseInt(hex.slice(1), 16);
+    return [(p >> 16) & 255, (p >> 8) & 255, p & 255];
+  }
+  var PIXEL = {
+    scale: 4,
+    paletteSize: 24,
+    worldLayer: 'pixel',
+    uiLayer: 'screen',
+    outline: 'palette-dark-segment'
+  };
+  function paletteOf(theme) {
+    var seeds = [];
+    var i;
+    for (i = 0; i < theme.sky.stops.length; i++) seeds.push(theme.sky.stops[i][0]);
+    for (i = 0; i < theme.ridges.length; i++) seeds.push(theme.ridges[i].color);
+    for (i = 0; i < theme.particles.colors.length; i++) seeds.push(theme.particles.colors[i]);
+    seeds.push(theme.ui.accent, theme.ui.accentGlow, theme.ui.textHi, theme.ui.textMid, theme.ui.textLo);
+    var pal = [];
+    for (i = 0; i < seeds.length; i++) pal.push(hexToRgb(seeds[i]));
+    var k = 0;
+    while (pal.length < PIXEL.paletteSize) {
+      var s = hexToRgb(seeds[k % seeds.length]);
+      pal.push([Math.round(s[0] * 0.45), Math.round(s[1] * 0.45), Math.round(s[2] * 0.45)]);
+      k++;
+    }
+    return pal;
+  }
+  function quantizeRgb(r, g, b, palette) {
+    var best = 0, bd = Infinity;
+    for (var i = 0; i < palette.length; i++) {
+      var dr = r - palette[i][0], dg = g - palette[i][1], db = b - palette[i][2];
+      var d = dr * dr + dg * dg + db * db;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return palette[best];
+  }
+
+  /* —— HUD 现场节奏令牌（拟真现场 HUD 生命周期；MOTION 同表纪律：数值面
+   * 机械锚定、推进挂固定步长时钟逻辑步、渲染只读取） ——
+   * hudFadeIn：现场元素淡入时长；hudHold：驻留窗时长（径向轮 1.2s 驻留
+   *   取自设计档案 V-B）；hudFadeOut：淡出时长。生命周期总窗 =
+   *   fadeIn + hold + fadeOut（量角器/径向轮统一形状）。 */
+  var HUD = {
+    hudFadeIn: 0.15,
+    hudHold: 1.2,
+    hudFadeOut: 0.4
+  };
+
+  /* —— 界面可见版本标识（单一事实源；diag_pixel_front 版本盘点面） ——
+   * semver：界面可见版本号（主菜单信息行与游戏内帮助底部经 versionLabel()
+   * 消费——渲染面禁字面量重复）。bump 纪律：major 对齐编排代际
+   * （first-game-artillery-5 → 5.x），同系列每个开发迭代交付 minor +1
+   * （本迭代 s1 → 5.1.0；s2 合并时 → 5.2.0）；patch 保留给迭代内修复热调。
+   * 唯一修改点=本表。 */
+  var VERSION = { semver: '5.1.0', series: 'artillery-5', iteration: 's1' };
+  function versionLabel() {
+    return 'v' + VERSION.semver + ' · ' + VERSION.series;
+  }
+
   return {
     WORLD_THEMES: WORLD_THEMES,
     MOTION: MOTION,
     POSTFX: POSTFX,
     TIMED: TIMED,
+    PIXEL: PIXEL,
+    HUD: HUD,
+    VERSION: VERSION,
+    versionLabel: versionLabel,
+    paletteOf: paletteOf,
+    quantizeRgb: quantizeRgb,
     byId: byId,
     forTheme: forTheme,
     randomId: randomId,
