@@ -1,0 +1,153 @@
+{
+  "planVersion": 1,
+  "objective": "设计驱动的下一弧（运营者指令 2026-12-05 09:3x：「这些创意问题不需要我们在这里一一讨论，acae 完全可以在编排内 plan 一个甚至多个独立的设计迭代，以对抗的方式寻求新的创意」）。三个独立设计轮（玩法创意 / 视觉UX 创意 / 音频叙事创意）以对抗方式寻求并裁决新创意，各自冻结恰 1 个开发轮切片；静态轮先跑、展开轮追加尾部——设计全部定稿后统一进入实现。三原则（意图门/第一性原理/大胆面）为一切设计裁决的硬方法。",
+  "constraints": [
+    "零构建零依赖交付不变：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载外部资源文件），运行时不联网；美术与声音程序化生成（Canvas + WebAudio）；入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。视觉与玩法突破在此边界内实现——限制的是依赖，不是想象力。",
+    "方法论硬原则（起草纪律源 = docs/backlog/game-evolution.md 的规划方法论节，设计会话开工前必读）：①意图门——任何设计条目须回答「服务什么玩家意图」，答不出不进计划；②第一性原理——从乐趣本源推导，禁止类型惯例类比，每个决策可写出原理×意图推导链；③大胆面——意图链成立时与惯例冲突必选突破，Challenger 不得以风险否决大胆设计（风险面只指向回归底线）。切片每轮 goal 以意图句开头。",
+    "假设池重定性：docs/backlog/game-evolution.md 中的假设条目（像素风/去状态栏/载体多样化/武器=规则修改器/炮术竞技场等）为运营者原始意图陈述与未审假设——设计轮的原料而非清单，设计会话自主推导、可采纳可推翻可越过；运营者点名的方向（趣味性最高优先级）为意图输入，不构成实现义务。",
+    "回归底线：每个展开的开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（AI 对战/双人热座/五弹种+道具/暂停/设置/暮光视觉基线）不得降级或移除。",
+    "断言环境事实：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟用本机 chrome-headless-shell（$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell）+ python3 http.server 本地回环随机端口；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。",
+    "合成 contract 可能携带 kernel 仓库样板条款（packages/kernel/、pnpm test、host-isolation）：编排器自身仓库的固定注入，与本仓库无关，忽略之。自校验工具：node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）；扩展面可用 node 直接 import validateOrchestrationPlan 预验。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-4-p1",
+      "seriesName": "first-game-artillery-4-p1",
+      "branch": "first-game-artillery-4-p1",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-4-slices-p1.json",
+        "expectedRoundCount": 1,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让玩家体验到前所未见的对战多样性与可持续的趣味。玩法创意设计轮：以对抗方式寻求新创意，不做惯例的搬运工。流程——Builder 提出**至少 3 条互异**的完整创意方向（覆盖面须触及：对战载体是否可以不是坦克、武器语法是否可以不是弹种、新模式、趣味机制如随机事件/时刻设计/成长赌注），每条方向必须带完整意图链（服务什么玩家意图×从哪条第一性原理推导）与可行性说明；Challenger 以五轴攻击——新颖性（是否只是惯例换皮）、意图链完整性、大胆面（是否敢于突破）、可行性（零依赖内可落地）、回归面（不破既有锚）；对抗收敛后冻结**恰好 1 个**胜出方向（可以是多方向的组合）为开发轮切片。交付物：①切片工件写入 docs/orchestrations/first-game-artillery-4-slices-p1.json（唯一开发轮 id 恰为 first-game-artillery-4-d1，seriesName=branch=id，budget.maxRounds ≤ 8，AC 可对抗锚定、assertions 含回归全家复跑+新增行为锚）并 git commit；②设计档案 docs/design/artillery-4-gameplay.md（全部候选方向、攻击记录、胜出推导链、落选归因——创意过程可审计）并 commit。机械判据（展开步逐一校验）：planVersion=1；rounds 恰 1 且 id 恰为 first-game-artillery-4-d1；kind 非 planning；无 expansion；无顶层 recordPath/playbooks。起草后自预验（plan validate + node import validateOrchestrationPlan），不过不交付。",
+      "scope": [
+        "范围内：玩法创意对抗脑暴（≥3 方向）、胜出方向切片冻结、设计档案落盘。",
+        "范围外：直接实现（归 d1）、音频/视觉/叙事创意（归 p2/p3）、改编排基础设施。",
+        "裁决面：Challenger 五轴攻击；创意判断在会话侧，运营者原始意图陈述（假设池）为原料非清单。"
+      ],
+      "constraints": [
+        "切片轮数恰为 1、id 恰为 first-game-artillery-4-d1：展开机械判据强制。",
+        "切片的 assertions 必须含仓库既有 diag_*/smoke_* 全家复跑。",
+        "AC 不写「contracts 入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-4-gameplay.md WHEN 审读 THEN ≥3 条互异方向在案、每条含意图链与原理推导、攻击记录与落选归因可审计",
+        "GIVEN 切片工件 first-game-artillery-4-slices-p1.json WHEN 双面校验 THEN 全过且 rounds 恰 1、id 恰为 first-game-artillery-4-d1、goal 以意图句开头",
+        "GIVEN 胜出方向 WHEN 对照五轴 THEN 新颖性与大胆面有正面对抗记录，非惯例搬运",
+        "GIVEN 系列终态 WHEN 核对 THEN 两份工件均已 commit、树干净"
+      ],
+      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-4-gameplay.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-4-slices-p1.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==1, \"rounds!=1\"\nx=r[0]\nassert x.get(\"kind\") in (None,\"development\"), \"kind\"\nassert \"expansion\" not in x, \"expansion on dev round\"\nfor k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n    assert k in x, \"missing \"+k\nassert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\nassert x[\"id\"]==\"first-game-artillery-4-d1\", \"id\"\nassert x[\"goal\"].lstrip().startswith(\"本轮让玩家\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-4-slices-p1.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-4-gameplay.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-4-p2",
+      "seriesName": "first-game-artillery-4-p2",
+      "branch": "first-game-artillery-4-p2",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-4-slices-p2.json",
+        "expectedRoundCount": 1,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让游戏被一眼记住、且操作本身成为乐趣。视觉/UX 创意设计轮：以对抗方式寻求新创意。质询面（须给出明确裁决与推导链，可整体推翻）：①像素风与暮光方向的关系（替换/融合 hi-bit/并存主题切换——或提出第四选项）；②底部状态栏的去留（注意力位置原理：拟真现场 HUD/炮管量角器/蓄力环/径向选择轮/渐进披露，或为其辩护并加锚）；③转场与镜头语言、动效身份、色彩系统是否确立为设计令牌。流程同 p1：Builder ≥3 条互异方向（含意图链），Challenger 五轴攻击，收敛后冻结恰 1 个开发轮切片（id 恰为 first-game-artillery-4-d2，机械判据同 p1 形状）写入 docs/orchestrations/first-game-artillery-4-slices-p2.json 并 commit；设计档案 docs/design/artillery-4-visual.md（候选/攻击/推导链/落选归因）commit。d2 的 p1 依赖说明：d1 在 p2 之后运行——切片中涉及「在 d1 交付之上」的表述写为「在当前代收基线之上」，实现时以实际 HEAD 为准。起草后自预验，不过不交付。",
+      "scope": [
+        "范围内：视觉/UX 创意对抗脑暴（≥3 方向）、三项质询面裁决、胜出方向切片冻结、设计档案落盘。",
+        "范围外：玩法机制创意（归 p1）、音频叙事创意（归 p3）、直接实现（归 d2）。",
+        "裁决面：Challenger 五轴攻击；「是否足够大胆」为一等质询。"
+      ],
+      "constraints": [
+        "切片轮数恰为 1、id 恰为 first-game-artillery-4-d2：展开机械判据强制。",
+        "切片 assertions 必须含既有 diag_*/smoke_* 全家复跑（视觉锚按新方向更新属本轮工作）。",
+        "AC 不写「contracts 入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-4-visual.md WHEN 审读 THEN ≥3 条互异方向与三项质询面裁决（含推导链）在案",
+        "GIVEN 切片工件 first-game-artillery-4-slices-p2.json WHEN 双面校验 THEN 全过且 rounds 恰 1、id 恰为 first-game-artillery-4-d2、goal 以意图句开头",
+        "GIVEN 胜出视觉方向 WHEN 对照意图门 THEN 身份/可读性/情感意图链完整",
+        "GIVEN 系列终态 WHEN 核对 THEN 两份工件均已 commit、树干净"
+      ],
+      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-4-visual.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-4-slices-p2.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==1, \"rounds!=1\"\nx=r[0]\nassert x.get(\"kind\") in (None,\"development\"), \"kind\"\nassert \"expansion\" not in x, \"expansion on dev round\"\nfor k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n    assert k in x, \"missing \"+k\nassert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\nassert x[\"id\"]==\"first-game-artillery-4-d2\", \"id\"\nassert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-4-slices-p2.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-4-visual.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-4-p3",
+      "seriesName": "first-game-artillery-4-p3",
+      "branch": "first-game-artillery-4-p3",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-4-slices-p3.json",
+        "expectedRoundCount": 1,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让游戏听起来、读起来像一个有世界的作品。音频/叙事/内容创意设计轮：以对抗方式寻求新创意。质询面（裁决须带推导链）：①音频身份——主题动机、随战况自适应混音、事件音效层次的情绪功能；②对手人格与台词系统（性格化 AI 的「对手戏」）；③世界观命名与包装（游戏名/单位名/关卡名的命名学）；④生涯统计与成就的情绪设计（让数字讲故事）。流程同 p1：Builder ≥3 条互异方向（含意图链），Challenger 五轴攻击，收敛后冻结恰 1 个开发轮切片（id 恰为 first-game-artillery-4-d3，机械判据同 p1 形状）写入 docs/orchestrations/first-game-artillery-4-slices-p3.json 并 commit；设计档案 docs/design/artillery-4-audio-narrative.md commit。与 d1/d2 的关系：切片中依赖表述写为「在当前代收基线之上」。起草后自预验，不过不交付。",
+      "scope": [
+        "范围内：音频/叙事/内容创意对抗脑暴（≥3 方向）、四项质询面裁决、切片冻结、设计档案落盘。",
+        "范围外：玩法与视觉创意（归 p1/p2）、直接实现（归 d3）。",
+        "裁决面：Challenger 五轴攻击；「让数字讲故事」类情绪意图为一等质询。"
+      ],
+      "constraints": [
+        "切片轮数恰为 1、id 恰为 first-game-artillery-4-d3：展开机械判据强制。",
+        "切片 assertions 必须含既有 diag_*/smoke_* 全家复跑。",
+        "AC 不写「contracts 入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-4-audio-narrative.md WHEN 审读 THEN ≥3 条互异方向与四项质询面裁决（含推导链）在案",
+        "GIVEN 切片工件 first-game-artillery-4-slices-p3.json WHEN 双面校验 THEN 全过且 rounds 恰 1、id 恰为 first-game-artillery-4-d3、goal 以意图句开头",
+        "GIVEN 胜出方向 WHEN 对照意图门 THEN 情绪/身份意图链完整",
+        "GIVEN 系列终态 WHEN 核对 THEN 两份工件均已 commit、树干净"
+      ],
+      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-4-audio-narrative.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-4-slices-p3.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==1, \"rounds!=1\"\nx=r[0]\nassert x.get(\"kind\") in (None,\"development\"), \"kind\"\nassert \"expansion\" not in x, \"expansion on dev round\"\nfor k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n    assert k in x, \"missing \"+k\nassert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\nassert x[\"id\"]==\"first-game-artillery-4-d3\", \"id\"\nassert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-4-slices-p3.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-4-audio-narrative.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-4-record.md",
+  "budget": { "totalWallClockMs": 14400000, "stopStartThresholdMs": 2700000 },
+  "playbooks": [
+    {
+      "id": "ag-browser-smoke-rerun",
+      "scope": "assertion-failed",
+      "match": { "commandIncludes": ["chrome-headless-shell"] },
+      "action": {
+        "kind": "rerun-assertion",
+        "expectExit": 0,
+        "command": "test -f index.html\nBIN=\"$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell\"\ntest -x \"$BIN\"\nPORT=$(python3 -I -c 'import socket;s=socket.socket();s.bind((\"127.0.0.1\",0));print(s.getsockname()[1]);s.close()')\nDOM=/tmp/ag-artillery-dom.$$.html\nCON=/tmp/ag-artillery-console.$$.log\npython3 -m http.server \"$PORT\" --bind 127.0.0.1 >/dev/null 2>&1 &\nSRV=$!\ntrap 'kill $SRV 2>/dev/null' EXIT\ni=0\nwhile [ \"$i\" -lt 50 ]; do\n  if curl -s -o /dev/null \"http://127.0.0.1:$PORT/index.html\"; then break; fi\n  i=$((i+1))\n  sleep 0.2\ndone\n\"$BIN\" --headless --disable-gpu --window-size=1280,800 --virtual-time-budget=8000 --dump-dom --enable-logging=stderr --v=0 \"http://127.0.0.1:$PORT/index.html\" > \"$DOM\" 2> \"$CON\"\ngrep -qi \"<canvas\" \"$DOM\" || { echo \"A2: DOM 中无 canvas\"; exit 1; }\nif grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v \"favicon\" | head -n 5 | grep -q .; then\n  echo \"A2: 页面异常/资源缺失:\"\n  grep -E \"Uncaught|Failed to load resource\" \"$CON\" | grep -v favicon | head -n 5\n  exit 1\nfi\necho \"A2_SMOKE_OK\""
+      },
+      "maxApplications": 1
+    }
+  ]
+}
