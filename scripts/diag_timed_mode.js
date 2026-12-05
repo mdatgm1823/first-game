@@ -75,7 +75,7 @@ global.document = {
 Object.defineProperty(global, 'localStorage', { value: undefined });
 
 var GAME_SRC = fs.readFileSync(path.join(SRC, 'game.js'), 'utf8');
-['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js']
+['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'wild.js', 'ai.js', 'view.js', 'input.js']
   .forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 eval(GAME_SRC);
 

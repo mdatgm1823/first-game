@@ -100,6 +100,42 @@ AG.Weapons = (function () {
     return LIST.length;
   }
 
+  /* —— 规则武器（活局战场专属；独立表 append：LIST 0-7 与 count() 逐字不回退） ——
+   * 非弹丸武器：选择经唯一发射漏斗（fire），发射时执行回合规则动作、本回合
+   * 消耗成立（不产生常规弹丸或以征用参数发射标准弹）：
+   *   swap 换位炮：与对手互换位置（x 互换、贴地 y 重算），HP/弹药/回合权属不变；
+   *   echo 回响炮：以对手上一回合发射记录（角度/力度）发射标准弹——对手成功
+   *     解算被征用为弹药；首回合对手无记录时确定性拒绝且存量不为负。
+   * 仅活局模式入池（缺省模式池盘点 = LIST 前 8 条逐字不变）。 */
+  var RULE_LIST = [
+    {
+      id: 'swap', name: '换位炮', rule: 'swap',
+      desc: '与对手互换位置（本回合消耗）',
+      dmg: 0, blast: 0, ammo: 1,
+      speedMul: 1.0, windMul: 1.0,
+      coreColor: '#8fd0ff', trailColor: 'rgba(140, 200, 255,',
+      radius: 0
+    },
+    {
+      id: 'echo', name: '回响炮', rule: 'echo',
+      desc: '以对手上回合角度/力度发射标准弹（无记录拒发）',
+      dmg: 34, blast: 36, ammo: 2,
+      speedMul: 1.0, windMul: 1.0,
+      coreColor: '#c8a2e8', trailColor: 'rgba(190, 150, 235,',
+      radius: 5
+    }
+  ];
+
+  /* 索引 → 条目：0-7 走 LIST（既有行为不变）；8+ 走 RULE_LIST（活局入池面）。
+   * 武器面统一入口：fire/selectWeapon/HUD/AI 全经此处，不存在第二条取表路径。 */
+  function entryAt(idx) {
+    if (idx < LIST.length) return get(idx);
+    return RULE_LIST[util.clamp(idx - LIST.length, 0, RULE_LIST.length - 1)];
+  }
+  function ruleCount() {
+    return RULE_LIST.length;
+  }
+
   /* 距离 → 伤害衰减（爆炸伤害模型，实际结算与 AI 评分共用） */
   function dmgAt(dist, weapon) {
     if (dist >= weapon.blast) return 0;
@@ -108,7 +144,11 @@ AG.Weapons = (function () {
     return weapon.dmg * Math.pow(t, 0.7);
   }
 
-  return { LIST: LIST, get: get, count: count, dmgAt: dmgAt };
+  return {
+    LIST: LIST, RULE_LIST: RULE_LIST,
+    get: get, count: count, entryAt: entryAt, ruleCount: ruleCount,
+    dmgAt: dmgAt
+  };
 })();
 
 /* —— 道具池（限量，使用走 game.useItem 漏斗：行动方门禁 + 存量防线与发射同等） —— */
@@ -180,6 +220,14 @@ AG.Entities = (function () {
     var list = AG.Items.LIST;
     for (var i = 0; i < list.length; i++) {
       tank.items[list[i].id] = list[i].count;
+    }
+  }
+
+  /* 规则武器入池（仅活局局调用——缺省局 ammo map 无规则武器 key，池盘点逐字不变） */
+  function resetRuleAmmo(tank) {
+    var list = AG.Weapons.RULE_LIST;
+    for (var i = 0; i < list.length; i++) {
+      tank.ammo[list[i].id] = list[i].ammo;
     }
   }
 
@@ -280,6 +328,7 @@ AG.Entities = (function () {
     makeTank: makeTank,
     resetAmmo: resetAmmo,
     resetItems: resetItems,
+    resetRuleAmmo: resetRuleAmmo,
     ammoLeft: ammoLeft,
     itemsLeft: itemsLeft,
     spendAmmo: spendAmmo,

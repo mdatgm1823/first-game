@@ -35,6 +35,7 @@ global.document = {
 
 eval(fs.readFileSync(path.join(SRC, 'util.js'), 'utf8'));
 eval(fs.readFileSync(path.join(SRC, 'weapons.js'), 'utf8'));
+eval(fs.readFileSync(path.join(SRC, 'wild.js'), 'utf8'));
 eval(fs.readFileSync(path.join(SRC, 'terrain.js'), 'utf8'));
 eval(fs.readFileSync(path.join(SRC, 'ai.js'), 'utf8'));
 

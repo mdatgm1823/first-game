@@ -61,6 +61,17 @@ AG.ConsoleTwo = (function () {
   return { log: log };
 })();
 
+/* 活局战场日志通道（与 [demo]/[two] 同一 console.log 通道，前缀 [wild]）：
+ * 活局事件逐条一行（事件名/回合/参数），供活局模式与活局 demo 循环观测。 */
+AG.ConsoleWild = (function () {
+  function log(msg) {
+    if (window.console && console.log) {
+      console.log('[wild] ' + msg);
+    }
+  }
+  return { log: log };
+})();
+
 /* 弹道物理：重力 + 风力，固定子步长积分。
  * 玩家实际弹丸、AI 解算、拖拽轨迹预览共用同一积分与命中判定，
  * 保证 AI「知道」的物理与实际发生的物理完全一致。 */
@@ -72,10 +83,13 @@ AG.Physics = (function () {
   var STEP = 1 / 240;   // 物理子步长 s
   var MAX_STEPS = 2000; // 单次飞行最多子步数（防失控）
 
-  /* 纯积分一步 */
-  function integrate(p, dt, wind, windMul) {
+  /* 纯积分一步。
+   * gravity 选项面（windMul 同款先例）：不传/传 0 回落缺省 G——缺省调用
+   * 与既有行为逐位一致；活局低重力窗事件传入 G×事件系数实现弹道曲率变形
+   * （实弹/AI 解算/预览共用同一参数来源，同源物理纪律保持）。 */
+  function integrate(p, dt, wind, windMul, gravity) {
     p.vx += wind * WIND_K * (windMul || 1) * dt;
-    p.vy += G * dt;
+    p.vy += (gravity || G) * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     return p;
@@ -136,7 +150,9 @@ AG.Physics = (function () {
 
   /* 完整弹道模拟（AI 解算 / 预览用）：返回命中点或失联信息与采样轨迹。
    * opts.bounce（反弹弹定义）传入时按与实弹同一 bounceReflect 链路模拟
-   * 反弹恰 bounce.count 次；不传则首次触地即命中（历史行为不变）。 */
+   * 反弹恰 bounce.count 次；不传则首次触地即命中（历史行为不变）。
+   * opts.gravity（gravity 选项面）：不传回落缺省 G（历史行为不变）；
+   * 活局低重力窗事件传入缩放后重力（与实弹同一来源）。 */
   function simulate(opts) {
     var m = muzzleVelocity(opts.angle, opts.power, opts.facing, opts.speedMul);
     var p = { x: opts.x, y: opts.y, vx: m.vx, vy: m.vy };
@@ -150,7 +166,7 @@ AG.Physics = (function () {
     var simBounces = 0;
     var bounce = opts.bounce || null;
     for (var i = 0; i < MAX_STEPS; i++) {
-      integrate(p, STEP, opts.wind, opts.windMul);
+      integrate(p, STEP, opts.wind, opts.windMul, opts.gravity);
       res.steps = i + 1;
       if (samples && i % sampleEvery === 0) {
         samples.push({ x: p.x, y: p.y });

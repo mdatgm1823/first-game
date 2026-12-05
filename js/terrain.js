@@ -230,12 +230,73 @@ AG.Terrain = (function () {
     return changed;
   }
 
+  /* —— 区段重绘（dig/build 缓存失效纪律的公开面：活局地质事件同款使用） —— */
+  function repaintRange(terrain, x0, x1) {
+    var ctx = terrain.cache.getContext('2d');
+    var a = Math.max(0, Math.floor(x0)), b = Math.min(terrain.width, Math.ceil(x1));
+    for (var x = a; x <= b; x++) {
+      paintColumn(terrain, ctx, x);
+    }
+  }
+
+  /* —— 活局地质事件几何核（与 dig/build 并列的地形操作；纯几何、确定性） ——
+   * 边界安全：列访问全经 colAt 钳制（屏外列安全）、写入值钳 [300, maxDepth]
+   * （防变形穿底/穿顶）；跨主题一致：不读 theme/配色，同输入 heights 同输出；
+   * 缓存失效：与 dig/build 同一 repaintRange 纪律（cache 缺省时跳过重绘，
+   * 兼容 stub 地形对象）。 */
+  var DEFORM_LO = 300;
+
+  function deform(terrain, cx, amp, radius, rings, ringDecay, dir) {
+    var h = terrain.heights;
+    var minRX = 1;
+    var spanLo = Infinity, spanHi = -Infinity;
+    var changed = false;
+    for (var k = 0; k <= rings; k++) {
+      var r = Math.max(minRX, radius * (1 + k * 0.8));
+      var a = amp * Math.pow(ringDecay, k); /* 环带级联：幅度按固定衰减因子递减 */
+      var x0 = Math.floor(cx - r) - 1;
+      var x1 = Math.ceil(cx + r) + 1;
+      for (var x = x0; x <= x1; x++) {
+        var dx = x - cx;
+        var t = Math.abs(dx) / r;
+        if (t >= 1) continue;
+        var col = colAt(x);
+        var nh = util.clamp(h[col] + dir * a * (1 - t * t), DEFORM_LO, terrain.maxDepth);
+        if (nh !== h[col]) {
+          h[col] = nh;
+          changed = true;
+        }
+      }
+      spanLo = Math.min(spanLo, x0);
+      spanHi = Math.max(spanHi, x1);
+    }
+    if (changed && terrain.cache) {
+      repaintRange(terrain, spanLo, spanHi);
+    }
+    return changed;
+  }
+
+  /* 塌方沉降（活局事件「塌方」）：中心区段列高整体下压（y 增大），
+   * 抛物剖面 + 环带级联邻域（可级联）。 */
+  function settle(terrain, cx, depth, radius, rings, ringDecay) {
+    return deform(terrain, cx, depth, radius, rings, ringDecay, +1);
+  }
+
+  /* 隆起造脊（活局事件「隆起」）：中心区段列高整体抬升（y 减小）生成新脊，
+   * 与 settle 同一几何纪律（dir 取反）。 */
+  function lift(terrain, cx, height, radius, rings, ringDecay) {
+    return deform(terrain, cx, height, radius, rings, ringDecay, -1);
+  }
+
   return {
     THEMES: THEMES,
     randomTheme: randomTheme,
     generate: generate,
     dig: dig,
     build: build,
+    settle: settle,
+    lift: lift,
+    repaintRange: repaintRange,
     paintAll: paintAll,
     colAt: colAt
   };

@@ -35,10 +35,11 @@ AG.AI = (function () {
   }
 
   /* 当前对局实际生效的难度档（纯函数，供 game.updateAI 与机械锚共用）：
-   * pve 与 timed（pve 规则叠加计时压力）局读取玩家所选难度；
-   * demo 与双人局恒为缺省 veteran——所选难度不得影响演示与双人热座。 */
+   * pve / timed（pve 规则叠加计时压力）与 wild（pve 规则 + 活局事件）局读取
+   * 玩家所选难度；demo 与双人局恒为缺省 veteran——所选难度不得影响演示与
+   * 双人热座。 */
   function activeDifficulty(game) {
-    if (game && (game.mode === 'pve' || game.mode === 'timed')) {
+    if (game && (game.mode === 'pve' || game.mode === 'timed' || game.mode === 'wild')) {
       return normalizeDifficulty(game.difficulty);
     }
     return 'veteran';
@@ -88,14 +89,18 @@ AG.AI = (function () {
   }
 
   /* 单次弹道模拟评分（solve 内部用）：反弹弹按 weapon.bounce 模拟反弹段
-   * （与实弹同一 bounceReflect 链路），解算命中的是「第二次触地点」。 */
-  function evalShot(phys, muzzle, self, enemy, weapon, wind, terrain, tanks, angle, power) {
+   * （与实弹同一 bounceReflect 链路），解算命中的是「第二次触地点」。
+   * 重力/风力走 AG.Wild 查询面（实弹同一来源——活局事件生效回合 AI 解算
+   * 与实际弹道同一物理，同源纪律保持；非活局恒 1/G 逐位不变）。 */
+  function evalShot(phys, muzzle, self, enemy, weapon, wind, terrain, tanks, angle, power, wildMul, gravMul) {
     var sim = phys.simulate({
       x: muzzle.x, y: muzzle.y,
       angle: angle, power: power,
       facing: self.facing,
-      speedMul: weapon.speedMul, windMul: weapon.windMul,
+      speedMul: weapon.speedMul,
+      windMul: weapon.windMul * (wildMul || 1),
       wind: wind,
+      gravity: AG.Physics.G * (gravMul || 1),
       terrain: terrain,
       tanks: tanks,
       ownerIdx: self.idx,
@@ -109,17 +114,21 @@ AG.AI = (function () {
   }
 
   /* 解算（两阶段）：粗网格定位 → 邻域细化，再注入射击误差。
-   * 只做粗网格时量化误差 ±50px 级，直击率过低导致互磨超时。 */
+   * 只做粗网格时量化误差 ±50px 级，直击率过低导致互磨超时。
+   * wind 参数来自调用方（game.wind——活局事件生效回合即事件后世界状态）。 */
   function solve(game, self, enemy, weapon, wind) {
     var phys = AG.Physics;
     var terrain = game.terrain;
     var tanks = game.tanks;
     var muzzle = muzzlePos(self);
     var best = null;
+    /* 活局查询面单点读取（与实弹同一来源；非活局恒 1） */
+    var wildMul = AG.Wild.windMulOf(game);
+    var gravMul = AG.Wild.gravityMulOf(game);
 
     for (var angle = 16; angle <= 84; angle += 1.3) {
       for (var power = 20; power <= 100; power += 2) {
-        var cand = evalShot(phys, muzzle, self, enemy, weapon, wind, terrain, tanks, angle, power);
+        var cand = evalShot(phys, muzzle, self, enemy, weapon, wind, terrain, tanks, angle, power, wildMul, gravMul);
         if (cand && (best === null || cand.score > best.score)) {
           best = cand;
         }
@@ -131,7 +140,7 @@ AG.AI = (function () {
     for (var fa = best.angle - 2; fa <= best.angle + 2; fa += 0.5) {
       if (fa < 5 || fa > 88) continue;
       for (var fp = Math.max(5, best.power - 4); fp <= Math.min(100, best.power + 4); fp += 1) {
-        var fine = evalShot(phys, muzzle, self, enemy, weapon, wind, terrain, tanks, fa, fp);
+        var fine = evalShot(phys, muzzle, self, enemy, weapon, wind, terrain, tanks, fa, fp, wildMul, gravMul);
         if (fine && fine.score > best.score) {
           best = fine;
         }
@@ -163,12 +172,20 @@ AG.AI = (function () {
   }
 
   /* 制定一次射击计划（含解算后误差注入与「手感波动」）。
-   * difficulty 可省略（缺省 veteran——历史调用面与统计分布不变）。 */
+   * difficulty 可省略（缺省 veteran——历史调用面与统计分布不变）。
+   * 活局局：规则武器可被选中（AG.Wild.aiRuleWeapon——有使用判断，
+   * 耗尽回退弹种策略/标准弹不卡死）。 */
   function plan(game, self, enemy, difficulty) {
     var d = DIFFICULTIES[normalizeDifficulty(difficulty)];
     var weaponIdx = pickWeapon(self, enemy, game.terrain);
-    var weapon = AG.Weapons.get(weaponIdx);
-    var sol = solve(game, self, enemy, weapon, game.wind);
+    if (AG.Wild && AG.Wild.wildOn(game)) {
+      var rw = AG.Wild.aiRuleWeapon(game, self, enemy);
+      if (rw !== null) weaponIdx = rw;
+    }
+    var weapon = AG.Weapons.entryAt(weaponIdx);
+    /* 规则武器回合不跑弹道解算（swap 不产生弹丸、echo 参数来自对手记录，
+     * 发射时由 fire 漏斗特判接管）——解算只服务真实弹种 */
+    var sol = weapon.rule ? null : solve(game, self, enemy, weapon, game.wind);
 
     /* 兜底：理论上总有高弧解；万一搜索全灭则用保守中弧 */
     var angle = sol ? sol.angle : 45;

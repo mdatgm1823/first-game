@@ -78,7 +78,7 @@ function throwingStorage() {
 }
 function setStorage(s) { global.localStorage = s; }
 
-var MODULES = ['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js'];
+var MODULES = ['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'wild.js', 'ai.js', 'view.js', 'input.js', 'game.js'];
 function loadModules() {
   MODULES.forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 }

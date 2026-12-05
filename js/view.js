@@ -25,14 +25,16 @@ AG.View = (function () {
   }
 
   function menuButtons(game) {
+    /* 八入口布局（活局战场加入）：间距 48 紧凑重排（48/44 高交替不变语义） */
     return [
-      { id: 'diff', x: W / 2 - 150, y: 296, w: 300, h: 44, label: 'AI 难度：' + difficultyLabel(game) + ' ▸' },
-      { id: 'start', x: W / 2 - 150, y: 348, w: 300, h: 48, label: '开始游戏（对抗 AI）' },
-      { id: 'timed', x: W / 2 - 150, y: 404, w: 300, h: 48, label: '限时决斗（' + (tokens.TIMED ? tokens.TIMED.turnSeconds : 15) + ' 秒/回合）' },
-      { id: 'two', x: W / 2 - 150, y: 460, w: 300, h: 48, label: '双人热座（P1/P2 轮流）' },
-      { id: 'demo', x: W / 2 - 150, y: 516, w: 300, h: 48, label: '观看 AI 演示' },
-      { id: 'settings', x: W / 2 - 150, y: 572, w: 300, h: 48, label: '设 置' },
-      { id: 'help', x: W / 2 - 150, y: 628, w: 300, h: 48, label: '操作说明' }
+      { id: 'diff', x: W / 2 - 150, y: 288, w: 300, h: 44, label: 'AI 难度：' + difficultyLabel(game) + ' ▸' },
+      { id: 'start', x: W / 2 - 150, y: 340, w: 300, h: 44, label: '开始游戏（对抗 AI）' },
+      { id: 'timed', x: W / 2 - 150, y: 392, w: 300, h: 44, label: '限时决斗（' + (tokens.TIMED ? tokens.TIMED.turnSeconds : 15) + ' 秒/回合）' },
+      { id: 'wild', x: W / 2 - 150, y: 444, w: 300, h: 44, label: '活局战场（事件 · 规则武器）' },
+      { id: 'two', x: W / 2 - 150, y: 496, w: 300, h: 44, label: '双人热座（P1/P2 轮流）' },
+      { id: 'demo', x: W / 2 - 150, y: 548, w: 300, h: 44, label: '观看 AI 演示' },
+      { id: 'settings', x: W / 2 - 150, y: 600, w: 300, h: 44, label: '设 置' },
+      { id: 'help', x: W / 2 - 150, y: 652, w: 300, h: 44, label: '操作说明' }
     ];
   }
   function overButtons() {
@@ -593,6 +595,14 @@ AG.View = (function () {
     drawHudSide(ctx, W - 24, t1, game, true, th);
     /* 中：风 */
     drawWindGauge(ctx, W / 2, 32, game.wind, th);
+    /* 活局事件提示面（最小面）：本回合生效事件名常驻顶栏风表下方 */
+    if (AG.Wild.wildOn(game) && game.wildActive) {
+      ctx.font = '600 12px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = th.ui.accent;
+      ctx.fillText('活局 · ' + game.wildActive.name, W / 2, 61);
+    }
     /* 回合横幅 */
     if (game.banner && game.banner.t < game.banner.dur) {
       var bt = game.banner;
@@ -637,12 +647,12 @@ AG.View = (function () {
     ctx.fillStyle = th.ui.accent;
     ctx.fillRect(230, H - 30, 110 * (active.barrel.power / 100), 9);
 
-    /* 中：弹种与道具（当前行动方的存量） */
-    var wpn = AG.Weapons.get(active.weaponIdx);
+    /* 中：弹种与道具（当前行动方的存量；entryAt 统一武器面——规则武器同款显示） */
+    var wpn = AG.Weapons.entryAt(active.weaponIdx);
     ctx.textAlign = 'center';
     ctx.font = '600 15px ' + FONT;
     ctx.fillStyle = th.ui.textMid;
-    ctx.fillText('弹种 [1-8]', W / 2 - 130, H - 26);
+    ctx.fillText(AG.Wild.wildOn(game) ? '弹种 [1-0]' : '弹种 [1-8]', W / 2 - 130, H - 26);
     ctx.font = '700 17px ' + FONT;
     ctx.fillStyle = wpn.coreColor;
     var ammoTxt = entAmmoText(active, wpn);
@@ -824,6 +834,7 @@ AG.View = (function () {
       ['← →  或  A D', '调整射击角度'],
       ['↑ ↓  或  W S', '调整发射力度'],
       ['1 - 8', '切换弹种（标准/重锤/集束/散射/钻地/反弹/重力/工程）'],
+      ['9 / 0（活局）', '规则武器：换位炮 / 回响炮（仅活局模式入池）'],
       ['Q / E', '使用道具：修复包 / 护盾（消耗本回合）'],
       ['空格 或 回车', '发射'],
       ['鼠标拖拽', '从炮台拖出方向与力度，松开发射'],
@@ -835,7 +846,7 @@ AG.View = (function () {
     ];
     ctx.font = '500 17px ' + FONT;
     for (var i = 0; i < rows.length; i++) {
-      var y = 176 + i * 28;
+      var y = 168 + i * 26;
       ctx.textAlign = 'right';
       ctx.fillStyle = '#8fd0ff';
       ctx.fillText(rows[i][0], W / 2 - 30, y);
@@ -846,14 +857,15 @@ AG.View = (function () {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#8a94a8';
     ctx.font = '500 15px ' + FONT;
-    ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 502);
+    ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 512);
     ctx.fillStyle = th.ui.accent;
-    ctx.fillText('机制弹：反弹弹触地弹跳一次 / 重力异常弹展开弯曲弹道的力场 / 工程弹堆土造台（挡弹、爬坡）。', W / 2, 534);
+    ctx.fillText('机制弹：反弹弹触地弹跳一次 / 重力异常弹展开弯曲弹道的力场 / 工程弹堆土造台（挡弹、爬坡）。', W / 2, 540);
     ctx.fillStyle = '#8a94a8';
-    ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 560);
-    ctx.fillText('限时决斗：主菜单入口或 index.html?timed=1，每回合限时行动，超时自动以当前角度/力度发射。', W / 2, 586);
-    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。', W / 2, 612);
-    ctx.fillText('按 H 或点击任意处关闭', W / 2, 646);
+    ctx.fillText('活局战场：主菜单入口或 index.html?wild=1。每回合可能触发活局事件（塌方/隆起/风暴锁向/低重力窗），', W / 2, 566);
+    ctx.fillText('对双方对称生效；换位炮与对手互换位置，回响炮征用对手上回合角度/力度发射标准弹（无记录拒发）。', W / 2, 590);
+    ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 616);
+    ctx.fillText('限时决斗：主菜单入口或 index.html?timed=1，每回合限时行动，超时自动以当前角度/力度发射。', W / 2, 642);
+    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。按 H 或点击任意处关闭', W / 2, 668);
     ctx.restore();
   }
 

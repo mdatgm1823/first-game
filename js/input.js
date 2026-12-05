@@ -99,6 +99,10 @@ AG.Input = (function () {
         if (k === '6') { game.selectWeapon(5); return; }
         if (k === '7') { game.selectWeapon(6); return; }
         if (k === '8') { game.selectWeapon(7); return; }
+        /* 活局规则武器键位（索引 8/9 = 换位炮/回响炮；仅活局模式入池，
+         * 缺省模式 selectWeapon 池门禁拒绝——同一漏斗） */
+        if (k === '9') { game.selectWeapon(8); return; }
+        if (k === '0') { game.selectWeapon(9); return; }
         if (k === 'q' || k === 'Q') { game.useItem(0); return; }
         if (k === 'e' || k === 'E') { game.useItem(1); return; }
       }

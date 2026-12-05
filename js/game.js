@@ -55,6 +55,19 @@ AG.Game = (function () {
     turnTimer: 0,
     turnWarned: false,
     gravityFields: [],
+    /* —— 活局战场 Living Arena 通道（wild 模式 / 活局 demo 循环；缺省路径零扰动） ——
+     * wildDemo：活局 demo 循环开关（?demo=1&wild=1 由 boot 设置；demo 重开路径
+     *   保留 → 自动循环活局局；toMenu 清除）。事件层与规则武器入池判定用
+     *   AG.Wild.wildOn（mode==='wild' || wildDemo）。
+     * wildSched：事件调度器（种子可复现）；wildActive：本回合生效事件
+     *   （回合级，事件 tick 于回合开始应用、下一回合 tick 开头过期）；
+     * lastShot / lastShotHit：回响炮「对手上一回合发射记录」的唯一事实源
+     *   （产生弹丸的发射在 fire 漏斗覆盖记录；lastShotHit 由爆炸结算维护）。 */
+    wildDemo: false,
+    wildSched: null,
+    wildActive: null,
+    lastShot: [null, null],
+    lastShotHit: [false, false],
     /* 命中反馈分层通道（全部挂在固定步长时钟上，见主循环 timeScale）：
      * lastLevel：最近一次爆炸的命中等级（kill|direct|near|graze|none）
      * hitStopLeft：顿帧剩余（真实时间递减，期间 timeScale=0）
@@ -106,11 +119,13 @@ AG.Game = (function () {
     return [px, Math.min(ax, 1170)];
   }
 
-  /* 模式归一：兼容历史布尔签名 startGame(true/false) 与字符串 'pve'|'demo'|'two'|'timed' */
+  /* 模式归一：兼容历史布尔签名 startGame(true/false) 与字符串
+   * 'pve'|'demo'|'two'|'timed'|'wild'（wild = pve 规则 + 活局事件 + 规则武器） */
   function normalizeMode(m) {
     if (m === true || m === 'demo') return 'demo';
     if (m === 'two') return 'two';
     if (m === 'timed') return 'timed';
+    if (m === 'wild') return 'wild';
     return 'pve';
   }
 
@@ -183,7 +198,21 @@ AG.Game = (function () {
     game.stats = { shots: [0, 0], hits: [0, 0] };
     game.shake = 0;
     game.gravityFields = [];   /* 新局清空重力异常场 */
+    /* 回响炮记录面新局重置（首回合无记录 → 确定性拒绝） */
+    game.lastShot = [null, null];
+    game.lastShotHit = [false, false];
+    game.wildActive = null;
     resetJuice();
+
+    /* 活局初始化：事件调度器（种子可复现——?wildSeed= 采信，否则随机派生）。
+     * wildDemo 沿用既有值（活局 demo 自动循环靠它跨局存活）；缺省路径恒 null。 */
+    if (AG.Wild.wildOn(game)) {
+      var forced = AG.Wild.seedFromLocation();
+      game.wildSched = AG.Wild.createScheduler(
+        forced !== null ? forced : (Math.floor(Math.random() * 4294967296) >>> 0));
+    } else {
+      game.wildSched = null;
+    }
 
     var spots = tankSpots();
     /* 地形主题：pve/two 按地形偏好（缺省随机）；demo 固定缺省（草地）——demo 行为面不变。
@@ -199,6 +228,11 @@ AG.Game = (function () {
     AG.Entities.resetAmmo(t1);
     AG.Entities.resetItems(t0);
     AG.Entities.resetItems(t1);
+    /* 规则武器仅活局局入池（缺省局 ammo map 无规则武器 key——池盘点逐字不变） */
+    if (AG.Wild.wildOn(game)) {
+      AG.Entities.resetRuleAmmo(t0);
+      AG.Entities.resetRuleAmmo(t1);
+    }
     t0.barrel.angle = t0.angle = 45;
     t0.barrel.power = t0.power = 55;
     t1.barrel.angle = t1.angle = 45;
@@ -247,6 +281,12 @@ AG.Game = (function () {
     game.phase = 'aim';
     game.preview = null;
     game.drag = false;
+    /* 活局事件 tick（回合开始调度；固定步长时钟逻辑步内推进，禁 rAF 驱动）：
+     * 每回合至多一事件、冷却与互斥由调度器承载；事件名并入回合横幅（HUD 提示面）。 */
+    if (AG.Wild.wildOn(game) && game.wildSched) {
+      var ev = AG.Wild.tickTurn(game, game.wildSched, game.round);
+      if (ev) text += ' ｜ 事件：' + ev.name;
+    }
     game.banner = { text: text, t: 0, dur: 1.6 };
     /* 限时决斗计时：玩家回合窗口重置（AI 回合恒 0——AI 解算同步完成即
      * 发射，不受超时误伤）；告急标记复位（每回合至多一次）。 */
@@ -286,8 +326,9 @@ AG.Game = (function () {
   }
 
   /* —— 发射 —— */
+  /* 武器面统一入口：0-7 既有弹种（行为不变）；8+ 规则武器（活局入池） */
   function activeWeapon(tank) {
-    return AG.Weapons.get(tank.weaponIdx);
+    return AG.Weapons.entryAt(tank.weaponIdx);
   }
 
   /* 三连散射的炮口扇形偏角（度） */
@@ -303,13 +344,53 @@ AG.Game = (function () {
     var weapon = activeWeapon(tank);
     /* 弹药防线（唯一发射漏斗）：耗尽即拒绝——键盘（firePressed）、
      * 拖拽松开（releaseDrag）、AI（updateAI）三条路径都经此处，
-     * 全部限量条目（含新增散射/钻地）不可能经任何路径打出负数弹药。 */
+     * 全部限量条目（含散射/钻地/规则武器）不可能经任何路径打出负数弹药。 */
     if (AG.Entities.ammoLeft(tank, weapon) <= 0) {
       game.preview = null;
       game.effects.push(AG.Entities.makeFloatText(
         tank.x, tank.y - 70, weapon.name + ' 已耗尽', '#e06a5a'));
       return;
     }
+    /* —— 规则武器（活局专属；同一漏斗内的回合规则动作分流） ——
+     * 缺省局选择面已封死（selectWeapon 池门禁），此处再拒是纵深防线。 */
+    if (weapon.rule && !AG.Wild.wildOn(game)) {
+      game.preview = null;
+      game.effects.push(AG.Entities.makeFloatText(
+        tank.x, tank.y - 70, weapon.name + ' 仅活局可用', '#e06a5a'));
+      return;
+    }
+    if (weapon.rule === 'swap') {
+      /* 换位炮：双方 x 互换 + 贴地 y 重算；HP/弹药存量/回合权属不变；
+       * 本回合消耗成立（无弹丸，行动结算间隙后照常切换回合）。 */
+      AG.Entities.spendAmmo(tank, weapon);
+      var a = game.tanks[0], b = game.tanks[1];
+      var tx = a.x; a.x = b.x; b.x = tx;
+      snapTanks();
+      game.effects.push(AG.Entities.makeFloatText(a.x, a.y - 80, '换位！', '#8fd0ff'));
+      game.effects.push(AG.Entities.makeFloatText(b.x, b.y - 80, '换位！', '#8fd0ff'));
+      game.shake = Math.max(game.shake, 4);
+      AG.Audio.weaponSwitch();
+      game.preview = null;
+      game.phase = 'postfx';
+      game.postfxTimer = 0.55;
+      return;
+    }
+    if (weapon.rule === 'echo') {
+      /* 回响炮：征用对手上一回合发射参数（角度/力度）以标准弹发射；
+       * 首回合对手无记录 → 确定性拒绝（不消耗、存量不为负）。 */
+      var rec = game.lastShot[1 - tank.idx];
+      if (!rec) {
+        game.preview = null;
+        game.effects.push(AG.Entities.makeFloatText(
+          tank.x, tank.y - 70, '回响炮：无回响可征用', '#e06a5a'));
+        return;
+      }
+      AG.Entities.spendAmmo(tank, weapon);
+      tank.barrel.angle = tank.angle = util.clamp(rec.angle, 5, 88);
+      tank.barrel.power = tank.power = util.clamp(rec.power, 5, 100);
+      weapon = AG.Weapons.get(0); /* 标准弹定义（发射者自身朝向） */
+    }
+    /* 常规弹种消耗（规则武器分支内各自消耗后分流至此） */
     AG.Entities.spendAmmo(tank, weapon);
     var m = AG.AI.muzzlePos(tank);
     var offsets = weapon.spread ? spreadOffsets(weapon.spread) : [0];
@@ -323,6 +404,11 @@ AG.Game = (function () {
         ownerIdx: tank.idx
       }));
     }
+    /* 发射记录（回响炮「对手上一回合」语义的唯一事实源）：
+     * 每次产生弹丸的发射覆盖记录发射瞬间的实际 barrel 参数；
+     * 命中判定面 lastShotHit 复位（爆炸结算按 ownerIdx 置位）。 */
+    game.lastShot[tank.idx] = { angle: tank.barrel.angle, power: tank.barrel.power };
+    game.lastShotHit[tank.idx] = false;
     game.stats.shots[tank.idx] += 1;
     game.phase = 'flight';
     game._flightAcc = 0;
@@ -459,6 +545,10 @@ AG.Game = (function () {
     /* 命中音高随等级（仅敌方受击时发声，缺省 near=历史基线） */
     if (anyHit) AG.Audio.hitTank(level === 'none' ? 'near' : level);
 
+    /* 命中判定面（回响炮 AI 使用判断的事实源）：本次爆炸波及任一非自身坦克
+     * 即置位（发射时已在 fire 漏斗复位——一回合内任一爆炸命中即成立）。 */
+    if (anyHit) game.lastShotHit[ownerIdx] = true;
+
     if (killed) beginDeathSequence();
   }
 
@@ -554,7 +644,12 @@ AG.Game = (function () {
           }
           continue;
         }
-        phys.integrate(p, phys.STEP, game.wind, p.weapon.windMul);
+        /* 积分参数与 AI 解算/预览同一来源（AG.Wild 查询面）：
+         * 非活局恒 windMul×1 与缺省 G——与既有行为逐位一致；
+         * 活局事件生效回合（风暴锁向/低重力窗）实弹与解算同源变形。 */
+        phys.integrate(p, phys.STEP, game.wind,
+          p.weapon.windMul * AG.Wild.windMulOf(game),
+          phys.G * AG.Wild.gravityMulOf(game));
         /* 重力异常场径向加速度（每逻辑步，弹道确定性弯曲） */
         if (game.gravityFields.length > 0) applyGravityFieldTo(p, phys.STEP);
         p.steps += 1;
@@ -751,8 +846,10 @@ AG.Game = (function () {
   game.selectWeapon = function (idx, actorIdx) {
     var actor = actorGate(actorIdx);
     if (actor === null) return;
+    /* 规则武器仅活局模式入池：缺省模式选择面封死（池盘点逐字不变） */
+    if (idx >= AG.Weapons.count() && !AG.Wild.wildOn(game)) return;
     var t = game.tanks[actor];
-    var wpn = AG.Weapons.get(idx);
+    var wpn = AG.Weapons.entryAt(idx);
     if (AG.Entities.ammoLeft(t, wpn) <= 0) {
       game.effects.push(AG.Entities.makeFloatText(t.x, t.y - 70, wpn.name + ' 已耗尽', '#e06a5a'));
       return;
@@ -816,7 +913,7 @@ AG.Game = (function () {
     t.power = power;
     t.barrel.angle = t.angle;
     t.barrel.power = power;
-    /* 预览轨迹：前 ~0.55s 弹道 */
+    /* 预览轨迹：前 ~0.55s 弹道（积分参数与实弹/AI 解算同一来源——同源纪律） */
     var wpn = activeWeapon(t);
     var m = AG.AI.muzzlePos(t);
     var v = AG.Physics.muzzleVelocity(t.angle, power, t.facing, wpn.speedMul);
@@ -824,7 +921,9 @@ AG.Game = (function () {
       x: m.x, y: m.y,
       angle: t.angle, power: power,
       facing: t.facing,
-      speedMul: wpn.speedMul, windMul: wpn.windMul,
+      speedMul: wpn.speedMul,
+      windMul: wpn.windMul * AG.Wild.windMulOf(game),
+      gravity: AG.Physics.G * AG.Wild.gravityMulOf(game),
       wind: game.wind, terrain: game.terrain,
       tanks: null, ownerIdx: t.idx,
       hitRadius: AG.Physics.tankHitRadius(wpn),
@@ -911,6 +1010,7 @@ AG.Game = (function () {
     if (id === 'start') { startGame(false); return; }
     if (id === 'timed') { startGame('timed'); return; }
     if (id === 'two') { startGame('two'); return; }
+    if (id === 'wild') { startGame('wild'); return; } /* 活局战场（主菜单入口） */
     if (id === 'demo') { startGame(true); return; }
     if (id === 'settings') { game.settingsOpen = true; return; }
     if (id === 'back') { game.settingsOpen = false; return; } /* 返回：菜单态关面板；暂停态回暂停 */
@@ -955,6 +1055,9 @@ AG.Game = (function () {
     game.help = false;
     game.demo = false;
     game.mode = 'pve';
+    game.wildDemo = false;      /* 离开对局即退出活局 demo 循环 */
+    game.wildSched = null;
+    game.wildActive = null;
     game.paused = false;        /* 离开对局即离开暂停态 */
     game.settingsOpen = false;
     game.preview = null;
@@ -1187,11 +1290,16 @@ AG.Game = (function () {
     setupMenuWorld();
     var params = new URLSearchParams(window.location.search);
     if (params.get('demo') === '1') {
+      /* 活局 demo 循环（?demo=1&wild=1）：事件层 + 规则武器入池的 AI 对战
+       * 自动循环；wildDemo 由 demo 重开路径跨局保留（toMenu 清除）。 */
+      game.wildDemo = params.get('wild') === '1';
       startGame(true);
     } else if (params.get('two') === '1') {
       startGame('two');
     } else if (params.get('timed') === '1') {
       startGame('timed'); /* 限时决斗直达（主菜单入口同构） */
+    } else if (params.get('wild') === '1') {
+      startGame('wild'); /* 活局战场直达（主菜单入口同构） */
     }
   }
 
