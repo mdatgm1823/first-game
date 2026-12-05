@@ -1,0 +1,55 @@
+{
+  "planVersion": 1,
+  "objective": "炮手在场 ARTILLERIST PRESENCE（视觉/UX 设计轮 p2 冻结切片，推导链见 docs/design/artillery-4-visual.md §五）：炮术玩家双眼结构（参谋/炮手）的炮手面补齐——世界侧「微缩战场」（像素世界层×暮光调色板分层融合：暮色色板驱动像素网格，世界是可读的模型）与操作侧「炮手的手」（底栏移除+信息迁移到操作现场：炮管量角器弧/蓄力环/径向反馈轮/弹种徽标/键位幽灵渐进披露，顶栏对阵概览保留）。设计令牌确立（质询面③）：PIXEL 令牌组+HUD 现场节奏令牌入表，色彩语义/转场语法/镜头语言语义表文档化。视觉/UX 改动全在渲染与 HUD 层，逻辑与渲染解耦纪律不变；新视觉为全模式统一身份（缺省 pve/two/demo/timed 与代收基线上已有的各模式同享），既有功能不降级；全部改动在当前代收基线之上实现（d1 等先行迭代交付以实际 HEAD 为准），既有全家锚回归保持。",
+  "constraints": [
+    "零构建零依赖交付不变：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载外部资源文件），运行时不联网；美术与声音程序化生成（Canvas + WebAudio）；入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。视觉与玩法突破在此边界内实现——限制的是依赖，不是想象力。",
+    "断言环境事实：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟一律走仓库 scripts/smoke_*.sh 已实证形状（断言命令不得直接引用 chrome-headless-shell）；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；HUD 现场元素生命周期（量角器/蓄力环/径向轮/幽灵标签的淡入淡出与驻留计时）由 game 侧固定步长时钟逻辑步推进、渲染只读取（buttonFx 同款纪律）；demo/[two]/timed 等既有观测面约定不破。",
+    "回归底线：既有功能（AI 对战/双人热座/弹种+道具/暂停/设置/暮光视觉基线/限时决斗，及代收基线上已交付的各模式）不得降级或移除；世界坐标系与全部逻辑行为不变（像素化与现场 HUD 是渲染/HUD 层改动，物理/AI/回合循环/发射漏斗逐字不回退）；顶栏（HP/名字/风力计/回合横幅）与限时决斗计时条保留；输入面零改动（键位接线与命中检测语义不变）；世界主题与地形主题同源联动保持。",
+    "渲染分层纪律：世界 pass 与界面 pass 明确分层（世界元素入低清像素层，文字/面板/菜单/帮助保持全分辨率暮光精绘）；像素色板必须由暮光主题令牌派生（确定性纯函数，同主题同色板）；imageSmoothingEnabled=false 整数倍放大；辉光/运镜/氛围管线保持（tier 递增与弹种互异关系锚在低清层重标定后仍成立）。",
+    "assertions 必须零依赖可跑（沿用 scripts/ 已实证模板，新增行为加 scripts/diag_* 锚与 scripts/smoke_* 冒烟）；不得在产品代码中为断言加后门或探测逻辑；视觉锚按新方向更新数值面属本轮工作（更新后既有语义锚结构保持：令牌盘点/纯函数输出/递增互异关系/渲染零异常）；断言不依赖像素精确哈希；提交纪律：commit message 用简体中文；每轮自然终态树干净、全部改动已提交；AC 与断言不写「contracts 工件入库」类子句；不引入 node_modules/pnpm/packages 结构。"
+  ],
+  "budget": { "totalWallClockMs": 14400000, "stopStartThresholdMs": 2700000 },
+  "rounds": [
+    {
+      "id": "first-game-artillery-4-d2",
+      "seriesName": "first-game-artillery-4-d2",
+      "branch": "first-game-artillery-4-d2",
+      "kind": "development",
+      "goal": "本轮让游戏被一眼记住、且操作本身成为乐趣——玩家以「炮手」的身份在场：世界是一台可读的暮色微缩战场模型（像素世界层），操作是一双真实的炮兵仪器（拟真现场 HUD）。（意图：视觉身份签名 × 操作即演出的能动性；推导链：炮术玩家双眼结构——炮手面补齐，详见 docs/design/artillery-4-visual.md §五。）①像素世界层（暮光×像素分层融合）——低清世界缓冲（PIXEL.scale 令牌：整数倍降采样，如 1280/4×800/4）+ imageSmoothingEnabled=false 整数倍放大 blit；暮光主题调色板量化（每主题派生有限色板，色板=主题令牌 stops/ridges/ui/particles 色的确定性纯函数派生，同主题同色板）驱动世界层色彩；世界/界面两 pass 分层——地形/单位/弹丸/粒子/氛围/远山入低清像素层，HUD 数值文字/菜单/面板/帮助/径向轮文字保持全分辨率暮光精绘（「世界是模型，界面是仪器」）；镜头变换（zoom/pan/shake 与既有三窗）作用于像素层（像素运镜语法）；辉光/运镜/氛围管线保持（bloom 在像素层重标定，命中等级严格递增与弹种两两互异关系锚重标定后仍成立）；世界坐标系与全部逻辑行为不变（demo/headless 观测面不受影响）。②拟真现场 HUD（底栏移除·信息迁移）——底栏 44px 移除、战场视野归还；炮管量角器弧（当前行动方炮台根部角度弧刻度+度数文本，调整时淡入/静止淡出，驻留窗生命周期由固定步长时钟推进）；蓄力环（拖拽蓄力时炮口环形进度：力度比例+主题 accent 色）；径向反馈轮（数字键 1-8 切弹种/Q-E 用道具时坦克旁扇区轮：全部弹种或道具+存量+当前高亮，驻留后淡出——输入面零改动，纯展示层反馈）；常驻弹种徽标（当前行动方坦克旁当前弹种小徽标，唯一常驻操作型信息）；键位幽灵标签渐进披露（新对局首回合炮台旁键位标注在场，随对应操作执行逐项淡出——首回合键位可达性锚）；顶栏（HP/名字/风力计/回合横幅）与限时决斗计时条保留不动；HUD 文案公开纯函数面（itemsText/entAmmoText/actorHudName）保留为公开面、消费方改现场元素。③设计令牌确立——tokens.js 新增 PIXEL 令牌组（scale/色板尺寸/UI 分层规则/像素描边策略）与 HUD 现场节奏令牌（hudFadeIn/hudHold/hudFadeOut，MOTION 同表纪律机械锚定）；色彩语义表（accent=行动/agency、accentGlow=冲击/impact、textHi/Mid/Lo=信息层级）、转场语法（径向擦除=模式切换、暗场=面板级）、镜头语言（camKill=决胜聚焦/camPulse=冲击波/camPan=回合呼吸）语义文档化（tokens.js 注释+设计档案）——零机制新增。④机械锚——新增 diag_pixel_front（低清缓冲尺寸与整数放大/每主题色板确定性派生与尺寸/世界-界面分层归属（世界元素进低清层、文字不进）/镜头变换作用面/缺省模式行为不变（渲染解耦逻辑锚））、diag_field_hud（量角器/蓄力环/径向轮/徽标/幽灵标签的公开纯函数状态面：生命周期可见性/比例/内容；固定步长时钟纪律（生命周期由逻辑步推进非 rAF）；底栏移除面（旧底栏元素不再绘制）；首回合键位幽灵在场；限时决斗计时条与顶栏不回退）与 smoke_pixel（像素管线加载+两帧真实渲染零异常+像素/现场 HUD 公开面在位，visual_smoke 同款 harness 形状）；既有全家 diag_*/smoke_* 复跑全部 exit 0（视觉锚 diag_art_tokens/diag_postfx/diag_motion/diag_juice/diag_camera 等按像素方向更新数值面——更新后语义锚结构保持）；README 与游戏内帮助相应更新（像素世界层+现场 HUD 键位说明）。",
+      "scope": [
+        "范围内：像素世界层（低清缓冲+整数放大+暮光调色板量化+世界/界面两 pass 分层+镜头作用于像素层+辉光管线重标定）；拟真现场 HUD（底栏移除+量角器弧/蓄力环/径向反馈轮/弹种徽标/键位幽灵渐进披露，生命周期挂固定步长时钟）；设计令牌确立（PIXEL 组+HUD 节奏令牌+三张语义表文档化）；为上述新增行为新增 diag/smoke 机械锚；视觉锚数值面按新方向更新；README 与游戏内帮助相应更新。",
+        "范围外：玩法机制创意（归 p1 已冻结切片）、音频叙事创意（归 p3）、高光时刻运镜系统与慢镜头（设计档案 §六 归档，复活须确定性时序方案先行）、限时决斗计时条拟真化（归档）、载体多样化（p1 归档）、改编排基础设施；联网；重写主循环时钟结构；逻辑行为与物理参数变更。",
+        "裁决面：Challenger 对分层融合形态（暮光色板驱动像素层、UI 全分辨率保持）、信息迁移完备性（底栏五件信息逐件归位、顶栏保留推导）、固定步长时钟纪律（HUD 生命周期逻辑步推进）、回归面（行为锚天然不破+视觉锚语义结构保持）、推导链与 AC 一致性对抗；像素倍率取值、色板尺寸、现场元素驻留时长等参数在本轮 Builder 判断。"
+      ],
+      "constraints": [
+        "零构建零依赖交付不变（纯静态 HTML/CSS/JS，程序化美术与声音，入口 index.html 内静态 <canvas>，全部 JS .js 文件 node --check 可解析，运行时不联网）。",
+        "HUD 现场元素生命周期（淡入淡出/驻留/渐进披露）全部由 game 侧固定步长时钟逻辑步推进、渲染只读取（禁 rAF 驱动逻辑）；像素色板派生为确定性纯函数（同主题同色板）；世界坐标系 W/H 与全部逻辑行为不变；暂停冻结语义不回退（node scripts/diag_pause.js 回归必须过）；键位接线与输入命中检测语义零改动（node scripts/diag_input_keys.js 回归必须过）。",
+        "世界/界面两 pass 分层纪律：文字与面板不进低清层（可读性自保）；暮光调色板驱动像素层色板（世界主题与地形主题同源联动保持，node scripts/diag_terrain_themes.js、node scripts/diag_art_tokens.js 回归必须过——数值面按新方向更新后语义结构保持）；顶栏与限时决斗计时条保留（node scripts/diag_timed_mode.js 回归必须过）。",
+        "辉光/运镜/氛围管线保持：命中等级辉光严格递增（kill>direct>near>graze）与弹种辉光两两互异关系在重标定后仍成立（node scripts/diag_postfx.js 回归必须过）；运镜三窗与镜头变换作用于像素层、缺省行为不变（node scripts/diag_camera.js、node scripts/diag_juice.js、node scripts/diag_motion.js 回归必须过）；demo/[two]/timed 观测面约定不破（node scripts/diag_viewport.js、sh scripts/smoke_demo.sh 回归必须过）。",
+        "断言零依赖可跑、不在产品代码加测试后门；断言不依赖像素精确哈希；提交纪律：commit message 用简体中文；终态树干净、全部改动已提交。AC 与断言不写「contracts 工件入库」类子句；不引入 node_modules/pnpm/packages 结构。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 像素世界层 WHEN 缺省任意模式渲染 THEN 世界绘制（地形/单位/弹丸/粒子/氛围/远山）入低清像素缓冲并经 imageSmoothingEnabled=false 整数倍放大（PIXEL.scale 令牌定义倍率）、文字与面板保持全分辨率（世界/界面分层归属可机械判定）；世界坐标系与全部逻辑行为不变（机械锚：node scripts/diag_pixel_front.js；回归 node scripts/diag_viewport.js、node scripts/diag_pause.js）",
+        "GIVEN 任意世界主题 WHEN 派生像素色板 THEN 色板为该主题令牌（sky.stops/ridges/ui/particles 色）的确定性纯函数派生（同主题两次派生全等、色板尺寸=PIXEL 令牌定义、三主题色板两两互异）、世界层绘制色经色板量化（机械锚：node scripts/diag_pixel_front.js；回归 node scripts/diag_terrain_themes.js 世界主题联动）",
+        "GIVEN 暮光调色板驱动的像素层 WHEN 辉光管线重标定 THEN 命中等级辉光严格递增（kill>direct>near>graze）与弹种辉光两两互异关系仍成立；运镜三窗与镜头变换作用于像素层、缺省参数与既有行为一致（机械锚：node scripts/diag_pixel_front.js；回归 node scripts/diag_postfx.js、node scripts/diag_camera.js、node scripts/diag_juice.js、node scripts/diag_motion.js）",
+        "GIVEN 对局渲染 WHEN 观察底栏区域 THEN 既有底栏（角度/力度数值行+弹种存量行+键位提示行）不再绘制、战场视野归还；顶栏（双方 HP/名字/风力计/回合横幅）保留（机械锚：node scripts/diag_field_hud.js 底栏移除面）",
+        "GIVEN 当前行动方 WHEN 调整角度 THEN 炮管量角器弧与度数文本淡入、静止驻留窗满后淡出（生命周期状态由固定步长时钟逻辑步推进、可见性为公开纯函数状态面）；WHEN 拖拽蓄力 THEN 炮口蓄力环显示力度比例（机械锚：node scripts/diag_field_hud.js 量角器/蓄力环面）",
+        "GIVEN 数字键 1-8 或 Q/E 操作 WHEN 发生 THEN 坦克旁径向反馈轮展示全部弹种或道具+存量+当前高亮并驻留后淡出，键位接线与输入命中检测语义零改动；当前行动方坦克旁常驻弹种徽标在场（机械锚：node scripts/diag_field_hud.js 径向轮/徽标面；回归 node scripts/diag_input_keys.js、sh scripts/smoke_keys.sh）",
+        "GIVEN 新对局首回合 WHEN 渲染 THEN 键位幽灵标签在行动方炮台旁在场（首回合键位可达性锚），对应操作执行后逐项淡出（渐进披露状态面可机械断言）；GIVEN 限时决斗 WHEN 玩家回合 THEN 计时条与告急行为不回退（机械锚：node scripts/diag_field_hud.js 幽灵标签面；回归 node scripts/diag_timed_mode.js）",
+        "GIVEN 设计令牌 WHEN 机械盘点 THEN tokens.js 含 PIXEL 令牌组（scale/色板尺寸/UI 分层规则）与 HUD 现场节奏令牌（hudFadeIn/hudHold/hudFadeOut，端点与单调特征机械锚定同 MOTION 纪律）；色彩语义/转场语法/镜头语言语义表在 tokens.js 注释与设计档案在案（机械锚：node scripts/diag_pixel_front.js 令牌盘点面；回归 node scripts/diag_art_tokens.js）",
+        "GIVEN 既有交付 WHEN 全家回归（仓库既有 scripts/diag_*.js 全体〔不含 diag_ai_stats 另列〕+ node scripts/diag_ai_stats.js 12 + 仓库既有 scripts/smoke_*.sh 全体〔smoke_demo 另列〕+ 新增 diag_pixel_front/diag_field_hud/smoke_pixel）THEN 全部 exit 0 且既有功能（AI 对战/双人热座/弹种+道具/暂停/设置/暮光基线/限时决斗及代收基线上已交付各模式）不降级；浏览器面：sh scripts/smoke_pixel.sh（像素管线加载+两帧真实渲染零异常+公开面在位）、sh scripts/smoke_demo.sh 900000",
+        "GIVEN 系列终态 WHEN 核对 THEN 树干净、简体中文 commit message（机械锚：git status --porcelain + git log 检查）"
+      ],
+      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        { "command": "for s in scripts/diag_*.js; do case \"$s\" in *diag_ai_stats*) continue;; esac; node \"$s\" >/dev/null 2>&1 || { echo \"diag 失败: $s\"; exit 1; }; done\necho \"DIAG_SUITE_OK\"", "expectExit": 0, "timeoutMs": 600000 },
+        { "command": "node scripts/diag_ai_stats.js 12 >/dev/null 2>&1 || { echo \"AI 统计诊断失败\"; exit 1; }\necho \"AI_STATS_OK\"", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "for s in scripts/smoke_*.sh; do case \"$s\" in *smoke_demo*) continue;; esac; sh \"$s\" >/dev/null 2>&1 || { echo \"smoke 失败: $s\"; exit 1; }; done\necho \"SMOKE_SUITE_OK\"", "expectExit": 0, "timeoutMs": 600000 },
+        { "command": "sh scripts/smoke_demo.sh 900000 >/dev/null 2>&1 || { echo \"demo 冒烟失败\"; exit 1; }\necho \"DEMO_SMOKE_OK\"", "expectExit": 0, "timeoutMs": 180000 },
+        { "command": "node scripts/diag_pixel_front.js >/dev/null 2>&1 || { echo \"像素层诊断失败\"; exit 1; }\nnode scripts/diag_field_hud.js >/dev/null 2>&1 || { echo \"现场 HUD 诊断失败\"; exit 1; }\necho \"PIXEL_FIELD_OK\"", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"", "expectExit": 0, "timeoutMs": 30000 }
+      ]
+    }
+  ]
+}
