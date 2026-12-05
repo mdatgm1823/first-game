@@ -1,0 +1,61 @@
+{
+  "planVersion": 1,
+  "objective": "活局战场 Living Arena（玩法设计轮 p1 冻结切片，推导链见 docs/design/artillery-4-gameplay.md §四）：解算空间动态化的两面合流——世界施加的环境变形（活局事件：塌方/隆起/风暴锁向/低重力窗，作用于高度图/风力/重力三类解算变量）与玩家施加的博弈变形（规则武器：换位炮/回响炮，互换与征用双方博弈要素）。以活局模式承载（菜单入口 + ?wild=1），缺省 pve/two/demo/timed 零事件扰动、武器池逐字不变；全部变形对称生效（悬念来自新题而非补偿）；确定性调度（种子可复现）挂固定步长时钟；既有全家锚回归保持。载体分化与背水赌注落选归档（设计档案 §五）。",
+  "constraints": [
+    "零构建零依赖交付不变：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载外部资源文件），运行时不联网；美术与声音程序化生成（Canvas + WebAudio）；入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。",
+    "断言环境事实：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟一律走仓库 scripts/smoke_*.sh 已实证形状（断言命令不得直接引用 chrome-headless-shell）；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；事件调度、规则武器回合动作与一切时间效应挂固定步长时钟路径；demo/[two]/timed 观测面约定不变，新增 ?wild=1 直达与活局 demo 观测遵循同款前缀日志约定。",
+    "回归底线：既有功能（AI 对战/双人热座/八弹种+道具/暂停/设置/暮光视觉基线/限时决斗）不得降级或移除；缺省 pve/two/demo/timed 路径零事件扰动、武器池与弹种行为逐字不回退；重力/风力参数化必须以纯函数选项面实现（默认值与既有行为逐位一致，有 windMul 先例）；AI 解算与实弹共用同一积分的同源纪律保持（AI 知道的物理=实际发生的物理）。",
+    "发射唯一漏斗纪律扩展到规则武器（键盘/拖拽/AI 三路径同源限量防线、耗尽拒绝、存量不为负、HUD 存量随动）；规则武器仅活局模式入池（缺省模式池盘点逐字不变）；回响炮「对手上一回合」语义机械严格定义（首回合无记录的确定性拒绝）；事件与规则武器对双方对称生效（不偏向落后者，不做橡皮筋）。",
+    "assertions 必须零依赖可跑（沿用 scripts/ 已实证模板，新增行为加 scripts/diag_* 锚与 scripts/smoke_* 冒烟）；不得在产品代码中为断言加后门或探测逻辑；事件/规则断言用效果场状态与确定性序列断言，不得依赖像素精确哈希。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部改动已提交；AC 与断言不写「contracts 工件入库」类子句；不引入 node_modules/pnpm/packages 结构。"
+  ],
+  "budget": { "totalWallClockMs": 14400000, "stopStartThresholdMs": 2700000 },
+  "rounds": [
+    {
+      "id": "first-game-artillery-4-d1",
+      "seriesName": "first-game-artillery-4-d1",
+      "branch": "first-game-artillery-4-d1",
+      "kind": "development",
+      "goal": "本轮让玩家体验到持续演化的战场与规则博弈的对抗深度——每一回合都是一道新解算题（意图：可持续趣味与对战多样性）。活局战场 Living Arena：解算空间动态化两面合流（推导链：预测与修正乐趣本源 × 掌握饱和瓶颈 → 世界侧+玩家侧双变形源，详见 docs/design/artillery-4-gameplay.md §四）。①活局事件系统（世界侧环境变形）——事件池 ≥4 类且覆盖三类解算变量：塌方（地质：随机山脊列高沉降，可级联邻域）、隆起（地质：随机区段抬升生成新脊，与 dig/build 并列的地形操作）、风暴锁向（气象：本回合风力幅度放大且方向锁定）、低重力窗（重力：本回合重力系数下降、弹道曲率变形）；确定性调度——种子可复现（同种子两次开局事件序列逐回合一致）、每回合至多一事件、冷却与互斥规则、事件对双方对称生效；事件参数定义表层参数化（半径/幅度/寿命等），事件生效后世界状态变化确定性可复现；HUD 最小事件提示面。②规则武器（玩家侧博弈变形，非弹丸武器——选择并发射时执行回合规则动作，走发射唯一漏斗）——换位炮（与对手互换位置：x 互换、贴地 y 重算、HP/弹药/回合权属不变）与回响炮（以对手上一回合发射参数（角度/力度）立即发射标准弹——对手成功解算被征用为弹药；首回合对手无记录时确定性拒绝且存量不为负）；三路径漏斗防线、存量 HUD 随动、AI 策略可选中规则武器且有使用判断（如对手上回合命中才回响）、耗尽回退标准弹不卡死；规则武器仅活局模式入池。③活局模式——主菜单入口 + index.html?wild=1 直达：pve 规则 + 事件层全开 + 规则武器全量；缺省 pve/two/demo/timed 路径零事件扰动、武器池与既有行为逐字不回退；demo 模式可自动循环活局局（前缀日志观测面不破）。④物理参数化——重力 G 以纯函数选项面参数化（integrate/simulate 增加 gravity 选项，默认值与既有行为逐位一致，windMul 同款先例），风力通道复用 windMul；AI 解算读事件后世界状态（同源物理纪律保持）。⑤机械锚——新增 diag_wild_events（事件确定性/池盘点/对称与冷却互斥/边界安全）、diag_rule_weapons（换位/回响语义/漏斗三路径/AI 策略）、diag_wild_mode（模式接线/缺省零扰动/demo 活局循环）与 smoke_wild（?wild=1 加载零异常+事件观测面）；既有 diag_*/smoke_* 全家复跑全部 exit 0；README 与游戏内帮助相应更新。",
+      "scope": [
+        "范围内：活局事件系统（≥4 类事件：塌方/隆起/风暴锁向/低重力窗，确定性调度+对称生效+冷却互斥+HUD 提示面）；规则武器换位炮与回响炮（定义+发射唯一漏斗防线+HUD 存量+AI 策略接入+耗尽回退）；活局模式（主菜单入口/?wild=1 直达/缺省模式零扰动/demo 活局循环）；重力与弹道解算的纯函数参数化（默认值不变）；为上述新增行为新增 diag/smoke 机械锚；README 与游戏内帮助相应更新。",
+        "范围外：载体多样化（设计档案 §五 归档，未来独立轮次）；背水赌注/时刻机制/对称押注（落选归档，复活须新设计轮重推导）；对手性格化（p3 主导）；音频叙事与视觉皮肤创意（归 p2/p3）；改编排基础设施；联网；重写主循环时钟结构。",
+        "裁决面：Challenger 对事件确定性（种子复现/对称性/冷却互斥）、规则武器漏斗完备性（三路径/耗尽拒绝/存量不为负）、缺省模式零扰动（逐字不回退）、重力参数化默认值不变、推导链与 AC 一致性对抗；事件参数取值与平衡调优在本轮 Builder 判断。"
+      ],
+      "constraints": [
+        "零构建零依赖交付不变（纯静态 HTML/CSS/JS，程序化美术与声音，入口 index.html 内静态 <canvas>，全部 JS .js 文件 node --check 可解析，运行时不联网）。",
+        "事件调度、规则武器动作、塌方/隆起地形演化全部在固定步长时钟逻辑步内推进（禁 rAF 驱动逻辑）；事件序列与事件后世界状态确定性可复现（种子驱动）；暂停冻结语义不回退（node scripts/diag_pause.js 回归必须过）。",
+        "缺省 pve/two/demo/timed 路径零事件扰动、武器池盘点逐字不变（规则武器仅活局模式入池）；重力参数化默认值与既有行为逐位一致；地形塌方/隆起遵守 dig/build 既有纪律（幂等/边界安全/跨主题一致，node scripts/diag_terrain_themes.js 回归必须过）。",
+        "发射唯一漏斗纪律扩展到规则武器（三路径不绕过、耗尽拒绝、存量不为负、HUD 存量随动）；回响炮以对手上一回合记录参数发射标准弹、首回合无记录确定性拒绝；事件与规则武器对双方对称生效，不做橡皮筋（不偏向落后者）。",
+        "断言零依赖可跑、不在产品代码加测试后门；demo/[two]/timed/?wild=1 观测面约定不破；提交纪律：commit message 用简体中文；终态树干净、全部改动已提交。AC 与断言不写「contracts 工件入库」类子句；不引入 node_modules/pnpm/packages 结构。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 活局事件系统 WHEN 同种子两次开局 THEN 事件序列逐回合一致（事件 id/回合序/参数全等）；事件生效后世界状态（高度图/风力/重力）变化确定性可复现（机械锚：node scripts/diag_wild_events.js stub 泵帧）",
+        "GIVEN 事件池 WHEN 机械盘点 THEN ≥4 类事件定义表层参数化（半径/幅度/寿命等）、任意两类对世界状态的改变可区分、三类解算变量（地质/气象/重力）每类至少一个事件；塌方/隆起边界安全（屏外列安全）、跨主题行为一致、对双方对称生效（不改变任一方 HP/弹药/回合权属）；每回合至多一事件、冷却与互斥规则成立（机械锚：node scripts/diag_wild_events.js；回归 node scripts/diag_terrain_themes.js）",
+        "GIVEN 低重力窗 WHEN 生效 THEN 本回合弹丸每步重力加速度按事件参数缩放（同参数弹道与缺省重力确定性可区分）、过期恢复重力常态；GIVEN 风暴锁向 WHEN 生效 THEN 本回合风力幅度放大且方向锁定、下回合恢复随机（机械锚：node scripts/diag_wild_events.js；回归 node scripts/diag_behavior_anchors.js 风力→弹道锚）",
+        "GIVEN 换位炮 WHEN 键盘/拖拽/AI 任一路径选择并发射 THEN 双方 x 坐标互换且贴地 y 重算、HP/弹药存量/回合权属不变、本回合消耗成立；GIVEN 回响炮 WHEN 对手存在上回合发射记录 THEN 以该记录参数（角度/力度）发射标准弹、弹丸初速向量与记录参数一致；WHEN 首回合对手无记录 THEN 发射被确定性拒绝且存量不为负（机械锚：node scripts/diag_rule_weapons.js）",
+        "GIVEN 规则武器 WHEN 三路径分别打满限量 THEN 耗尽拒绝且存量不为负、HUD 存量文本随扣减；AI 策略可选规则武器且有使用判断、耗尽回退标准弹不卡死；规则武器仅活局模式入池（缺省模式池盘点不变）（机械锚：node scripts/diag_rule_weapons.js；回归 node scripts/diag_weapons_pool.js、node scripts/diag_fire_guard.js）",
+        "GIVEN 活局模式 WHEN 主菜单入口与 index.html?wild=1 直达 THEN 模式生效接线（事件层全开+规则武器入池+HUD 面完整）；WHEN 缺省 pve/two/demo/timed THEN 零事件扰动、武器池与既有行为逐字不回退；GIVEN demo 模式 WHEN 活局局自动循环 THEN 观测面日志输出且零异常（机械锚：node scripts/diag_wild_mode.js；回归 node scripts/diag_pause.js、node scripts/diag_timed_mode.js）",
+        "GIVEN AI WHEN 活局局内解算 THEN 解算读事件后世界状态（AI 解算与实弹共用同一积分函数的同源纪律保持）、AI 可完成活局局不卡死（机械锚：node scripts/diag_wild_mode.js AI 面；回归 node scripts/diag_ai_stats.js）",
+        "GIVEN 既有交付 WHEN 全家回归（r0 轮 assertions 全表 11 条形状 + 新增 diag_wild_events/diag_rule_weapons/diag_wild_mode/sh scripts/smoke_wild.sh）THEN 全部 exit 0 且既有八弹种/道具/暂停/设置/暮光基线/限时决斗不降级；浏览器面：sh scripts/smoke_wild.sh（?wild=1 加载 + 控制台零异常 + 事件观测面）",
+        "GIVEN 系列终态 WHEN 核对 THEN 树干净、简体中文 commit message（机械锚：git status --porcelain + git log 检查）"
+      ],
+      "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
+      "assertions": [
+        { "command": "for i in 1 2 3 4 5; do node scripts/diag_timed_mode.js >/dev/null 2>&1 || { echo \"第 $i 次运行失败\"; exit 1; }; done\necho \"TIMED_DIAG_5X_OK\"", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "node scripts/diag_bounce_weapon.js && node scripts/diag_gravity_field.js && node scripts/diag_build_weapon.js", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "sh scripts/smoke_timed.sh", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "sh scripts/smoke_file.sh && sh scripts/smoke_http.sh", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "sh scripts/smoke_demo.sh 900000", "expectExit": 0, "timeoutMs": 180000 },
+        { "command": "sh scripts/smoke_wild.sh", "expectExit": 0, "timeoutMs": 120000 },
+        { "command": "for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"", "expectExit": 0, "timeoutMs": 60000 },
+        { "command": "node scripts/diag_ai_stats.js 12 && node scripts/diag_fire_guard.js && node scripts/diag_behavior_anchors.js", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "node scripts/diag_two_player.js && node scripts/diag_difficulty.js && node scripts/diag_terrain_themes.js && node scripts/diag_weapons_pool.js && node scripts/diag_balance.js", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "node scripts/diag_wild_events.js && node scripts/diag_rule_weapons.js && node scripts/diag_wild_mode.js", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "node scripts/diag_viewport.js && node scripts/diag_settings.js && node scripts/diag_pause.js && node scripts/diag_juice.js && node scripts/diag_audio_layers.js && node scripts/diag_art_tokens.js && node scripts/diag_postfx.js && node scripts/diag_motion.js && node scripts/diag_camera.js", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "node scripts/diag_input_keys.js && sh scripts/smoke_keys.sh && sh scripts/smoke_two_player.sh && sh scripts/smoke_visual.sh", "expectExit": 0, "timeoutMs": 300000 },
+        { "command": "test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"", "expectExit": 0, "timeoutMs": 30000 }
+      ]
+    }
+  ]
+}
