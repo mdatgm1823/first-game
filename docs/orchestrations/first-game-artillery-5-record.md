@@ -1,0 +1,22 @@
+# 编排记录 · first-game-artillery-5
+
+> 本文件由编排 driver 只追加迭代终态记录，人工不手改 driver 维护的记录节。
+> 本节为运营者会话开轮记录（起草面）。
+
+## 开轮记录（2026-12-05 14:0x，运营者会话起草）
+
+### 开轮缘起
+
+运营者指令三连：①「最新版本我怎么看不出像素风？」——像素风在 #4 p2 设计轮已对抗终审冻结为 d2 切片，但实现段被预算 stop-start 裁掉（#4 终态 stopped_scope_cut，d1 活局战场已代收）；②「我们就工作在 main 分支上吧」——编排 worktree 已由运营者切到 main，后续代收落 main；③「版本号也可以由编排自行规划」——版本化只给意图层输入（可辨识的演进轨迹），方案归设计会话。
+
+### 起跑配置（运营者裁决面）
+
+| 项 | 裁决 |
+| --- | --- |
+| 形态 | 纯实现弧：s1/s2 两个静态开发轮，goal/AC/assertions **逐字转写**自 #4 冻结切片（slices-p2/p3），数据血缘在计划 objective 与 constraints 声明 |
+| s1 | 像素世界层×暮光调色板分层融合 + 拟真现场 HUD（去底栏）+ 版本化意图（方案由会话自行设计，AC 仅锁「界面可见/单一事实源/留痕」） |
+| s2 | 对手人格系统×台词系统×暮光主题曲自适应混音 |
+| 墙钟 | 4h（stopStart 45min），轮超时 2h |
+| 主线 | main（编排 worktree `next-release` 已在 main 上） |
+| 队列/runs-dir | 复用 `first-game-artillery-orch` / `~/.local/state/first-game-artillery-5-runs`（新建） |
+| 预案 | 无（playbook 复跑面必须等于匹配面——#3 止损教训；flake 一律止损升级） |
