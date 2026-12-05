@@ -90,3 +90,9 @@
 - 终态时间戳：2026-12-05T17:24:47.610Z
 - 超线：2514895ms（终态时间戳 − 预算线；正值即穿越预算线）
 
+### 终态 stopped_scope_cut （2026-12-05T17:24:47.610Z）
+
+- phase：stopped_scope_cut
+- 编排实例：first-game-artillery-7 41d67e86c00ee0d33da65e1303dfc6360b18ef2658519cb77ea6cfcc6f33e05b
+- 归因：wall-clock budget stop-start (计划内收缩): remaining -2514874ms < stopStartThresholdMs 2700000ms before iteration first-game-artillery-7-d3 — the next iteration is not started, already-absorbed rounds keep their deliveries (budget totalWallClockMs=21600000ms, anchor startedAt=2026-12-05T10:42:52.715Z, budget line=2026-12-05T16:42:52.715Z, decided at=2026-12-05T17:24:47.589Z)
+
