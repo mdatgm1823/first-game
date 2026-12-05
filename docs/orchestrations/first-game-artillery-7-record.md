@@ -31,3 +31,14 @@
 - 协议版本：0.19.0
 - 编排实例：first-game-artillery-7 a99b8a968f61653e680adeed50a71735200ba919274228a2fbc14a4511558c0b
 
+### 迭代 first-game-artillery-7-p1 attempt-1 （2026-12-05T12:45:31.019Z）
+
+- seriesName：first-game-artillery-7-p1
+- branch：first-game-artillery-7-p1
+- iteration worktree：/Users/midan/GitHub/first-game-worktrees/next-release-iterations/first-game-artillery-7-p1
+- series 终态：succeeded
+- ab-review：（本切片未启用 ab-review 命令）
+- freeze assertion[0]：verdict=passed exit=0（期望 0）command="test -f docs/design/artillery-7-readable-reachable.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-7-slices-p1.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==2, \"rounds!=2\"\nids=[]\nfor x in r:\n    assert x.get(\"kind\") in (None,\"development\"), \"kind\"\n    assert \"expansion\" not in x, \"expansion on dev round\"\n    for k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n        assert k in x, \"missing \"+k\n    assert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\n    ids.append(x[\"id\"])\nassert ids==[\"first-game-artillery-7-d1\",\"first-game-artillery-7-d2\"], \"ids\"\nfor x in r:\n    assert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-p1/attempt-1/0.json
+- freeze assertion[1]：verdict=passed exit=0（期望 0）command="git ls-files --error-unmatch docs/orchestrations/first-game-artillery-7-slices-p1.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-7-readable-reachable.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-7/assertions/first-game-artillery-7-p1/attempt-1/1.json
+- squash 代收：a41cc2bcfaff823082bc228db320ba89ebf7cd1e（branch=first-game-artillery-7-p1）
+- 工件展开：2 轮（源=docs/orchestrations/first-game-artillery-7-slices-p1.json，artifact sha256=9129084fa555c8a6789742ef89a10ba9c6f75f78b843188953568f1ca5d20e06）
