@@ -1,0 +1,83 @@
+{
+  "objective": "本轮让每一帧都锐利、有身份、不糊（意图：高清锐利——运营者质量判定：当前像素层为糊/退化非怀旧）。视觉高清裁决设计轮：糊源机械调查（4× 降采样/色板量化对比坍缩/放大链路平滑与半像素偏移/移动 GPU 采样行为，机械可查逐项留痕 scripts/probe_haze_sources.js F1–F6）+ 候选形态对抗裁决（scale 参数重调 / hi-fi 高清像素风 / 原生分辨率+暮光风格化令牌 / 分层保留对照——胜出：原生分辨率+暮光风格化令牌，逻辑坐标系 1280×800 不变、物理分辨率=视口×DPR 钳制、重采样链数学拔除、辉光职责迁移光晕盘、身份资产转移暮光语汇）+ vendor 静态库 vs 手搓增益对比（PixiJS 评估在案，结论=有推导的够）+ 弹道预览作弊模式顺手项（opt-in 默认关+全程弹道线+终点标记+作弊态标识，数据面零新增成本）。收敛后冻结恰 1 个开发轮切片（first-game-artillery-7-d3），推导链与判据集见 docs/design/artillery-7-hi-def.md。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则（docs/backlog/game-evolution.md 规划方法论节）：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链。大胆面是诚实推导的推论而非原则。",
+    "运营者裁决面：像素层质量判定=糊非怀旧（意图=高清锐利，风格对抗自决——15:5x 意图锁定「锐利、不糊、有身份」）；弹道预览=opt-in 作弊模式（入口/可用规则自设计，与「预测与修正」张力的裁决入档）；vendor 边界=许可面（18:1x 认真评估而非默认手搓惯性，结论入设计档案）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD 可用性）不得降级或移除；渲染管线结构性锚随重设计合法更新须在切片中显式声明（本切片 §受牵动锚声明在 goal ④）。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。",
+    "轮数恰为 1、id 恰为 first-game-artillery-7-d3：展开机械判据强制；切片 assertions 含既有 diag_*/smoke_* 全家复跑，不引用 chrome-headless-shell；实现次序排在 p1 已冻结的 d1/d2 之后（设计全部定稿后统一实现），d3 触世界层与适配器、与 d1 界面层/d2 输入注册表正交。"
+  ],
+  "budget": {
+    "totalWallClockMs": 43200000,
+    "stopStartThresholdMs": 2700000
+  },
+  "planVersion": 1,
+  "rounds": [
+    {
+      "id": "first-game-artillery-7-d3",
+      "seriesName": "first-game-artillery-7-d3",
+      "branch": "first-game-artillery-7-d3",
+      "kind": "development",
+      "goal": "本轮让每一帧都锐利、有身份、不糊——高清锐利是运营者意图锁定，像素网格只是当前手段（意图：锐利×不糊×有身份×微缩战场模型的操控质感）。按设计档案 docs/design/artillery-7-hi-def.md §五方向丙/§六 S 组判据/§八 T 组判据落地：①渲染管线重定标（原生分辨率+暮光风格化令牌）：pixelBuf/quantizePass/bloomPass 三段退役（F1 块化/F2 量化坍缩/F4 辉光雾/F5 缩放采样/F6 读回往返逐项拔除，调查证据 scripts/probe_haze_sources.js E0–E6）；画布适配器纯函数 computeCanvasMetrics(viewportW,viewportH,dpr)——cssW/cssH 按 contain 居中 letterbox、物理尺寸=css×dprEff（DPR 策略=设备像素 1:1 优先+物理面积上限兜底：cssW×cssH×DPR²≤8.4M 时 dprEff=DPR〔iPhone DPR3 全系至桌面 4K@DPR1 全部真实档全量 1:1、宿主零插值——探针 E3b 逐档核算（纯打印数字面，机械断言承载由 S2 锚 diag_render_native 接棒）〕，面积超上限组合 dprEff=sqrt(8.4M/(cssW×cssH))〔例外域宿主插值显式声明——档案 §五丙-2〕）、canvas.style 与内部分辨率同源（无 CSS 缩放=1:1 域宿主零插值）、ctx.setTransform 把逻辑坐标映射物理像素；逻辑坐标系 1280×800 不变（W/H 常量/gameCoordsFromRect contain 换算/按钮几何全部原样，diag_viewport/diag_camera 不牵动原样绿），与 gameCoordsFromRect 构成 contain 互逆对（S2 新锚机械承载：任一支持视口 rect↔逻辑坐标往返恒等）；世界 pass 直接物理分辨率矢量绘制（drawWorld 绘制调用零迁移）、界面 pass 全分辨率精绘；②辉光职责迁移：常驻 bloom 链退役，强调/能量感交手绘径向光晕盘（radial-gradient 圆盘+lighter 合成，零缓冲零读回零缩放），POSTFX.tierGlow/weaponGlow 令牌表保留、glowAlpha 纯函数保留且分层语义不变（kill>direct>near>graze>基线、弹种两两互异）——diag_build_weapon/diag_gravity_field/diag_bounce_weapon 三武器锚（weaponGlow 数值在表+渲染帧零异常）不牵动原样绿，diag_postfx P 组锚更新为光晕盘/雾层在位面；③地形缓存与文字保真：terrain.cache 预渲染随适配物理分辨率重建（resize 低频事件承载），文字直接物理分辨率光栅化（现状 1280 固定画布被 CSS 缩小的软化采样消除，p1 J1 判据逻辑坐标面不变物理锐度只增）；④弹道预览作弊模式（运营者 14:1x 顺手项，opt-in 张力裁决入档案 §八）：设置面板「弹道预览：关 ▸」按钮（主菜单/暂停面板共用 settingsButtons 同构，键鼠+触控双可达）+AG.Settings.save patch trajectory 持久化（缺省 false）；开启后拖拽预览为全程采样虚线（含反弹段折点）+终点标记（地形命中=落点环/坦克直击=准星/失联=边界箭头，随镜头对位）+play 态 HUD 常驻「弹道预览 开」作弊标识；不限制次数（教学工具意图）、双人热座对称可用、demo 保持现状；数据面零新增成本（AG.Physics.simulate 全程解算拖拽期已在场，slice(0,13) 截断只是展示策略——probe E5 实证）；⑤受牵动锚合法更新显式声明：diag_pixel_front 退役（P1–P6/Q1–Q6 管线锚随 pixelBuf/量化/blit 退役，R 组 HUD 令牌生命周期/版本标识语义迁移）→ 新锚 scripts/diag_render_native.js（S1 零 getImageData/putImageData 差分锚、S2 contain 互逆锚、S3 逐帧零 alloc、S4 暮光三主题令牌+POSTFX 分层表盘点、S5 glowAlpha 复现+光晕盘在位、S6 世界/界面两 pass 分层与镜头变换作用于世界变换）；smoke_pixel.sh+pixel_smoke.html 的 quantizePass 真实执行断言更新为原生分辨率冒烟（文件名保留防 suite glob 断链，注释声明演进）；scripts/probe_haze_sources.js 随管线退役并在交付列名（调查已完成固化进档案 §四，「糊源不再存在」回归承载由 diag_render_native S 组接棒；E1/E6 依赖的 tokens.js quantizeRgb/paletteOf 死代码同轮删除〔量化退役后唯一渲染消费方 view.js quantizePass 随管线退役〕；E4 的 pixelOplog 空统计失义问题随退役消失），切片 assertions 探针复跑条目同步移除；新锚 scripts/diag_trajectory_preview.js（T1 缺省关+截断现状/T2 开启全程采样+终点标记+HUD 标识/T3 与 AG.Physics.simulate 同源/T4 持久化往返）；⑥既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座可用性逐项保持，固定步长时钟与 demo 观测面 index.html?demo=1 不动；既有 diag_*/smoke_* 全家复跑全部 exit 0；版本 bump VERSION.semver 5.2.0→5.3.0（bump 纪律唯一修改点 tokens.js）；README 与游戏内帮助同步（弹道预览说明+原生分辨率交付说明）。",
+      "scope": [
+        "范围内：渲染管线重定标（三段退役+画布适配器+逻辑坐标不变）、辉光职责迁移（光晕盘+令牌表保留）、地形缓存与文字物理分辨率保真、弹道预览作弊模式（开关/持久化/全程线/终点标记/HUD 标识）、diag_render_native+diag_trajectory_preview 新锚、diag_pixel_front 退役与 diag_postfx/smoke_pixel 更新（显式列名）、版本 bump 与文档同步。",
+        "范围外：HUD 信息架构与输入抽象（归 p1 d1/d2，已冻结——适配器不触碰信息架构）、包管理器级依赖（§七 vendor 评估结论=手搓够，WebGL 级滤镜留档待运营者批准）、怀旧滤镜语汇（运营者已裁决非诉求）。",
+        "裁决面：Challenger 五轴攻击；「锐利、不糊、有身份」意图链的机械承载（S1–S6/T1–T4 可锚定性）为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链（设计档案 §二/§五在案）。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD 可用性）不得降级或移除；渲染管线结构性锚随重设计合法更新，受牵动锚须在交付中显式列名（diag_pixel_front/diag_postfx/smoke_pixel/probe_haze_sources.js 声明在案；diag_build_weapon/diag_gravity_field/diag_bounce_weapon/diag_viewport/diag_camera/diag_art_tokens 不牵动原样绿）。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 原生分辨率管线 WHEN 渲染任意状态帧 THEN 零 getImageData/putImageData（量化退役 S1 差分锚）、canvas 物理尺寸==css×dprEff（1:1 设备像素域：cssW×cssH×DPR²≤8.4M 时 dprEff==DPR〔含 DPR3 移动端——宿主零插值〕；面积超上限组合 dprEff==sqrt(8.4M/(cssW×cssH))，例外域声明在案）且 style 尺寸与内部分辨率同源（无 CSS 缩放）、computeCanvasMetrics 与 gameCoordsFromRect 在支持视口域 rect↔逻辑坐标往返恒等（S2 互逆锚）、diag_render_native exit 0",
+        "GIVEN 胜出形态 WHEN 对照意图门 THEN 档案 §五 推导链在案（锐利=重采样链数学拔除/不糊=F1–F6 逐项/有身份=暮光语汇承载）；辉光 alpha 分层语义保留（S5 glowAlpha 复现锚绿：kill>direct>near>graze>基线、弹种两两互异）、光晕盘径向渐变在位、POSTFX.weaponGlow 表保留且三武器锚（diag_build_weapon/diag_gravity_field/diag_bounce_weapon）原样绿",
+        "GIVEN 弹道预览作弊模式 WHEN 缺省 THEN trajectory 缺省 false 且 preview 截断现状不变（T1）；WHEN 开启 THEN 拖拽预览全程采样（samples==同参数 simulate 全程）+终点标记状态面+HUD「弹道预览 开」标识（T2）、数据与 AG.Physics.simulate 同源（T3）、patch 持久化往返（T4），diag_trajectory_preview exit 0",
+        "GIVEN 受牵动锚 WHEN 审计 THEN 交付说明逐项显式列名（diag_pixel_front 退役→diag_render_native 承载、diag_postfx P 组更新、smoke_pixel/pixel_smoke.html 更新为原生冒烟、probe_haze_sources.js 随管线退役+tokens.js quantizeRgb/paletteOf 死代码同轮删除），不牵动锚（diag_viewport/diag_camera/diag_art_tokens/三武器锚）原样绿",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局/宿敌/限时/双人热座不降级，固定步长时钟与 demo 观测面不动）",
+        "GIVEN 交付 WHEN 核对 THEN 全部 JS node --check 可解析、VERSION.semver==5.3.0、README 与游戏内帮助同步、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "node scripts/diag_render_native.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_trajectory_preview.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_postfx.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        }
+      ]
+    }
+  ]
+}
