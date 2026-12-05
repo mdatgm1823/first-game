@@ -47,3 +47,12 @@
 - freeze assertion[6]：verdict=passed exit=0（期望 0）command="for s in scripts/smoke_*.sh; do case \"$s\" in *smoke_demo*) continue;; esac; sh \"$s\" >/dev/null 2>&1 || { echo \"smoke 失败: $s\"; exit 1; }; done\necho \"SMOKE_FAMILY_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/6.json
 - freeze assertion[7]：verdict=passed exit=0（期望 0）command="test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-6/assertions/first-game-artillery-6-r0/attempt-1/7.json
 - squash 代收：6f4aec69a61c6749e783d5eaa8c787b96d92f95e（branch=first-game-artillery-6-r0）
+### 预算结算 stopped_replan_requested （2026-12-05T10:42:05.208Z）
+
+- 编排实例：first-game-artillery-6 budget-settlement stopped_replan_requested 50c3d7a618053f8b701cf66f1a889991826c8a5c560e665c0d9a248f92de9ed7
+- 预算：totalWallClockMs=21600000ms，stopStartThresholdMs=2700000ms
+- 锚 startedAt：2026-12-05T09:34:54.068Z
+- 预算线（startedAt + totalWallClockMs）：2026-12-05T15:34:54.068Z
+- 终态时间戳：2026-12-05T10:42:05.200Z
+- 超线：-17568868ms（终态时间戳 − 预算线；正值即穿越预算线）
+
