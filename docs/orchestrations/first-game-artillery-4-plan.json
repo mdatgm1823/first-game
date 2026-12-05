@@ -1,9 +1,9 @@
 {
   "planVersion": 1,
-  "objective": "设计驱动的下一弧（运营者指令 2026-12-05 09:3x：「这些创意问题不需要我们在这里一一讨论，acae 完全可以在编排内 plan 一个甚至多个独立的设计迭代，以对抗的方式寻求新的创意」）。三个独立设计轮（玩法创意 / 视觉UX 创意 / 音频叙事创意）以对抗方式寻求并裁决新创意，各自冻结恰 1 个开发轮切片；静态轮先跑、展开轮追加尾部——设计全部定稿后统一进入实现。三原则（意图门/第一性原理/大胆面）为一切设计裁决的硬方法。",
+  "objective": "设计驱动的下一弧（运营者指令 2026-12-05 09:3x：「这些创意问题不需要我们在这里一一讨论，acae 完全可以在编排内 plan 一个甚至多个独立的设计迭代，以对抗的方式寻求新的创意」）。三个独立设计轮（玩法创意 / 视觉UX 创意 / 音频叙事创意）以对抗方式寻求并裁决新创意，各自冻结恰 1 个开发轮切片；静态轮先跑、展开轮追加尾部——设计全部定稿后统一进入实现。两原则（意图门/第一性原理）为一切设计裁决的硬方法；大胆面是诚实推导的推论而非原则——推导指向突破则突破，指向保守则保守即为正确。",
   "constraints": [
     "零构建零依赖交付不变：纯静态 HTML/CSS/JS（无框架、无 npm/打包器、不下载外部资源文件），运行时不联网；美术与声音程序化生成（Canvas + WebAudio）；入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件随仓库交付（node --check 可解析）。视觉与玩法突破在此边界内实现——限制的是依赖，不是想象力。",
-    "方法论硬原则（起草纪律源 = docs/backlog/game-evolution.md 的规划方法论节，设计会话开工前必读）：①意图门——任何设计条目须回答「服务什么玩家意图」，答不出不进计划；②第一性原理——从乐趣本源推导，禁止类型惯例类比，每个决策可写出原理×意图推导链；③大胆面——意图链成立时与惯例冲突必选突破，Challenger 不得以风险否决大胆设计（风险面只指向回归底线）。切片每轮 goal 以意图句开头。",
+    "方法论硬原则（起草纪律源 = docs/backlog/game-evolution.md 的规划方法论节，设计会话开工前必读）：①意图门——任何设计条目须回答「服务什么玩家意图」，答不出不进计划；②第一性原理——从乐趣本源推导，禁止类型惯例类比，每个决策可写出原理×意图推导链；两可时回到意图门与原理重新推导，不以大胆做平局裁断（大胆面是推论非原则；惯例在推导中幸存即正当）。切片每轮 goal 以意图句开头。",
     "假设池重定性：docs/backlog/game-evolution.md 中的假设条目（像素风/去状态栏/载体多样化/武器=规则修改器/炮术竞技场等）为运营者原始意图陈述与未审假设——设计轮的原料而非清单，设计会话自主推导、可采纳可推翻可越过；运营者点名的方向（趣味性最高优先级）为意图输入，不构成实现义务。",
     "回归底线：每个展开的开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（AI 对战/双人热座/五弹种+道具/暂停/设置/暮光视觉基线）不得降级或移除。",
     "断言环境事实：冻结断言在迭代 worktree 内以 /bin/sh -c 单命令运行；浏览器冒烟用本机 chrome-headless-shell（$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell）+ python3 http.server 本地回环随机端口；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
@@ -21,7 +21,7 @@
         "expectedRoundCount": 1,
         "maxRoundBudget": 8
       },
-      "goal": "本轮让玩家体验到前所未见的对战多样性与可持续的趣味。玩法创意设计轮：以对抗方式寻求新创意，不做惯例的搬运工。流程——Builder 提出**至少 3 条互异**的完整创意方向（覆盖面须触及：对战载体是否可以不是坦克、武器语法是否可以不是弹种、新模式、趣味机制如随机事件/时刻设计/成长赌注），每条方向必须带完整意图链（服务什么玩家意图×从哪条第一性原理推导）与可行性说明；Challenger 以五轴攻击——新颖性（是否只是惯例换皮）、意图链完整性、大胆面（是否敢于突破）、可行性（零依赖内可落地）、回归面（不破既有锚）；对抗收敛后冻结**恰好 1 个**胜出方向（可以是多方向的组合）为开发轮切片。交付物：①切片工件写入 docs/orchestrations/first-game-artillery-4-slices-p1.json（唯一开发轮 id 恰为 first-game-artillery-4-d1，seriesName=branch=id，budget.maxRounds ≤ 8，AC 可对抗锚定、assertions 含回归全家复跑+新增行为锚）并 git commit；②设计档案 docs/design/artillery-4-gameplay.md（全部候选方向、攻击记录、胜出推导链、落选归因——创意过程可审计）并 commit。机械判据（展开步逐一校验）：planVersion=1；rounds 恰 1 且 id 恰为 first-game-artillery-4-d1；kind 非 planning；无 expansion；无顶层 recordPath/playbooks。起草后自预验（plan validate + node import validateOrchestrationPlan），不过不交付。",
+      "goal": "本轮让玩家体验到前所未见的对战多样性与可持续的趣味。玩法创意设计轮：以对抗方式寻求新创意，不做惯例的搬运工。流程——Builder 提出**至少 3 条互异**的完整创意方向（覆盖面须触及：对战载体是否可以不是坦克、武器语法是否可以不是弹种、新模式、趣味机制如随机事件/时刻设计/成长赌注），每条方向必须带完整意图链（服务什么玩家意图×从哪条第一性原理推导）与可行性说明；Challenger 以五轴攻击——新颖性（侦测惯例换皮的推导失实）、意图链完整性、推导质量、可行性（零依赖内可落地）、回归面（不破既有锚）；对抗收敛后冻结**恰好 1 个**胜出方向（可以是多方向的组合）为开发轮切片。交付物：①切片工件写入 docs/orchestrations/first-game-artillery-4-slices-p1.json（唯一开发轮 id 恰为 first-game-artillery-4-d1，seriesName=branch=id，budget.maxRounds ≤ 8，AC 可对抗锚定、assertions 含回归全家复跑+新增行为锚）并 git commit；②设计档案 docs/design/artillery-4-gameplay.md（全部候选方向、攻击记录、胜出推导链、落选归因——创意过程可审计）并 commit。机械判据（展开步逐一校验）：planVersion=1；rounds 恰 1 且 id 恰为 first-game-artillery-4-d1；kind 非 planning；无 expansion；无顶层 recordPath/playbooks。起草后自预验（plan validate + node import validateOrchestrationPlan），不过不交付。",
       "scope": [
         "范围内：玩法创意对抗脑暴（≥3 方向）、胜出方向切片冻结、设计档案落盘。",
         "范围外：直接实现（归 d1）、音频/视觉/叙事创意（归 p2/p3）、改编排基础设施。",
@@ -35,7 +35,7 @@
       "acceptanceCriteria": [
         "GIVEN 设计档案 docs/design/artillery-4-gameplay.md WHEN 审读 THEN ≥3 条互异方向在案、每条含意图链与原理推导、攻击记录与落选归因可审计",
         "GIVEN 切片工件 first-game-artillery-4-slices-p1.json WHEN 双面校验 THEN 全过且 rounds 恰 1、id 恰为 first-game-artillery-4-d1、goal 以意图句开头",
-        "GIVEN 胜出方向 WHEN 对照五轴 THEN 新颖性与大胆面有正面对抗记录，非惯例搬运",
+        "GIVEN 胜出方向 WHEN 对照五轴 THEN 新颖性与推导质量有正面对抗记录，非惯例搬运",
         "GIVEN 系列终态 WHEN 核对 THEN 两份工件均已 commit、树干净"
       ],
       "budget": { "maxRounds": 8, "maxRetries": 2, "maxSessionFailures": 3 },
@@ -66,7 +66,7 @@
       "scope": [
         "范围内：视觉/UX 创意对抗脑暴（≥3 方向）、三项质询面裁决、胜出方向切片冻结、设计档案落盘。",
         "范围外：玩法机制创意（归 p1）、音频叙事创意（归 p3）、直接实现（归 d2）。",
-        "裁决面：Challenger 五轴攻击；「是否足够大胆」为一等质询。"
+        "裁决面：Challenger 五轴攻击；推导质量为一等质询。"
       ],
       "constraints": [
         "切片轮数恰为 1、id 恰为 first-game-artillery-4-d2：展开机械判据强制。",
