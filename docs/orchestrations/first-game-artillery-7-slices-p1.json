@@ -1,0 +1,149 @@
+{
+  "objective": "本轮让玩家在任何屏幕上都读得清、够得着——可读与可达是同一个「在场感操作」问题的两面（意图：可读性×可达性×操作即演出）。统一设计轮三支柱互锁：①HUD/信息架构重设计（缺陷级，禁「放大现有元素」主解）；②输入动作一等抽象（触控功能缺失补齐，键盘/触控绑定为第二层）；③移动横屏人机功效（可读性一等质询面，可锚定判据不许「应该能看清」交差）。三方向对抗收敛后冻结恰 2 个开发轮切片（d1=读的面/HUD 信息架构，d2=够的面/输入抽象与触控），推导链与攻击记录见 docs/design/artillery-7-readable-reachable.md（第 4 轮按 C14 补齐顶层 objective/constraints/budget 三键，与历代切片工件 schema 同态，acae plan validate exit 0）。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则（docs/backlog/game-evolution.md 规划方法论节）：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链。大胆面是诚实推导的推论而非原则。",
+    "运营者裁决面：HUD 可读性=缺陷级信息架构重设计（禁放大主解）；输入语法单模态=触控功能缺失（动作一等抽象）；移动横屏人机功效=支柱（可读性一等质询面，禁「应该能看清」交差）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD 可用性）不得降级或移除；HUD 结构性锚随重设计合法更新须在切片中显式声明。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。",
+    "轮数恰为 2、id 恰为 first-game-artillery-7-d1 / first-game-artillery-7-d2：展开机械判据强制；切片 assertions 含既有 diag_*/smoke_* 全家复跑，不引用 chrome-headless-shell。"
+  ],
+  "budget": {
+    "totalWallClockMs": 43200000,
+    "stopStartThresholdMs": 2700000
+  },
+  "planVersion": 1,
+  "rounds": [
+    {
+      "id": "first-game-artillery-7-d1",
+      "seriesName": "first-game-artillery-7-d1",
+      "branch": "first-game-artillery-7-d1",
+      "kind": "development",
+      "goal": "本轮让玩家在任何屏幕上读得清对局——信息跟随注意力、形态先于尺寸（意图：可读性×在场感操作）。按设计档案 docs/design/artillery-7-readable-reachable.md §八冻结的三层信息架构落地：①世界层拟真承载（损伤=烟量/车体姿态、风=旗面/环境粒子流向、弹种=炮口装填标识形态、回合归属=行动方聚光/描边）+仪器层现场铭牌（HP 数字/风值/计时以高对比铭牌增援，锚定在信息主体旁）+隐没层操作参数（量角器弧/蓄力环/径向轮保留「调整时淡入、驻留后淡出」生命周期、形态与尺寸重定标）——每个拟真编码须回答「比文字快多少」（glance 态势 vs 精确读数双层冗余），不可判读者移除或改形态；②顶栏重设计：文字条→形态化简报条（回合归属/双方态势/风），禁止「放大现有元素」为主解，解空间=信息层级/对比/位置/动势/形态；③可读性判据落地（档案 §六 J1 字号档按 0.45 系数律重导：次要 ≥18/一般读数 ≥22/关键判读 ≥26 画布px；J2 有效衬底对比度 ≥4.5:1、告急大字号 ≥3:1）并以新锚 scripts/diag_hud_architecture.js 机械承载（HUD 注册面字号盘点+半透明衬底与世界底色的混合对比度纯函数计算，锚注释含视角换算表：最差支持视口系数 0.45〔支持域=系数 ≥0.45 的充要谓词：横屏 CSS 宽 ≥576 且 CSS 高 ≥360，第 3 轮按 C3 完备化；手机横屏纵横比 >1.6 时 contain 系数由 CSS 高度决定〕、40cm 判读视角 ≥0.2°，DPR3 @0.06mm）；④运营者缺陷报告（2026-12-05 18:0x，最高消费优先级）修复：玩家开第一枪后 AI 回合背景白噪音——按档案 §十实测根因（回合边界风重掷 + 命中掉血张力抬升双分量推高环境层可闻度；非回合切换未 stop——音源无悬挂已实测）收紧环境层响度纪律：amb.gain = 0.015 + strength×0.05（张力 mood 分量退出增益面、风系数 0.085→0.05），张力叙事保留在滤波音色通道（320 + strength×780 + mood×140 不动），防回归锚 scripts/diag_audio_hygiene.js 四锚先红后绿（响度纪律锚逐写入步断言 gain ≤ 0.015+strength×0.05+0.005 / 张力音色通道锚频率 mood 分量在场单调 / 源卫生锚无 stop 非 loop 源 = 0 / 层存活锚 loop 常驻源 = 1 且静置 gain > 0）；⑤版本号显示随手项（H-版本号：代码内单一带版本常量，主菜单页脚与帮助浮层可见，避免双源漂移）；⑥既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座可用性逐项保持；结构性锚合法更新显式声明——diag_field_hud（现场件重定标）、diag_pixel_front（HUD 生命周期端点如受牵动）、diag_timed_mode（计时条形态如受牵动）、diag_audio_identity B5/B7（增益公式逐位锚与 mood 增益单调锚随响度纪律更新，单调性语义迁频率面）随重设计/修复更新并在交付中逐项列名，既有 diag_*/smoke_* 全家复跑全部 exit 0，README 与游戏内帮助同步。",
+      "scope": [
+        "范围内：三层信息架构落地（世界/仪器/隐没）、顶栏简报化重设计、J1/J2 可读性判据+diag_hud_architecture 新锚、白噪音缺陷修复+diag_audio_hygiene 防回归锚、版本号显示随手项、受牵动结构性锚的显式声明式更新。",
+        "范围外：输入动作抽象与触控（归 d2）、视觉高清/糊源/弹道预览（归 p2 设计轮→d3）、包管理器级依赖（vendor 边界外须证据留档待批准）。",
+        "裁决面：Challenger 五轴攻击；HUD 可读性判据（J1/J2）的可锚定性为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链（设计档案 §四/§五在案）。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD 可用性）不得降级或移除；HUD 结构性锚随重设计合法更新，受牵动锚须在交付中显式列名（diag_field_hud/diag_pixel_front/diag_timed_mode 候选在案）。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 三层信息架构 WHEN 对照判据 THEN 世界层拟真编码/仪器层铭牌/隐没层参数三类在案，HUD 注册面逐项过 J1（18/22/26 画布px 档，0.45 系数律）与 J2（有效衬底对比度 ≥4.5:1、告急 ≥3:1），diag_hud_architecture exit 0",
+        "GIVEN 运营者白噪音缺陷 WHEN AI 回合窗口（含回合边界风重掷与命中掉血张力抬升） THEN 环境层响度纪律成立：逐写入步 amb.gain ≤ 0.015+strength×0.05+0.005（张力不进响度面）、滤波频率 mood 分量在场且随张力单调（叙事存活）、无 stop 非 loop 源 = 0（源卫生）、loop 常驻源 = 1 且静置 gain > 0（层存活），diag_audio_hygiene 先红（现状树双分量推高可闻度）后绿 exit 0",
+        "GIVEN 「禁放大主解」裁决 WHEN 审读交付说明 THEN 主解为信息层级/对比/位置/动势/形态的重组，尺寸仅作判据档位内的最后一维",
+        "GIVEN 结构性锚更新 WHEN 审计 THEN 受牵动锚逐项显式列名于交付说明，未受牵动锚原样绿",
+        "GIVEN 版本号条目 WHEN 打开主菜单与帮助浮层 THEN 单一常量版本号可见且两处同源",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局/宿敌/限时/双人热座不降级）",
+        "GIVEN 交付 WHEN 核对 THEN 全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "node scripts/diag_hud_architecture.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_audio_hygiene.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_field_hud.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-7-d2",
+      "seriesName": "first-game-artillery-7-d2",
+      "branch": "first-game-artillery-7-d2",
+      "kind": "development",
+      "goal": "本轮让玩家在任何输入模态下都够得着每个动作——交互以动作为一等抽象，模态绑定是第二层（意图：可达性×操作即演出）。按设计档案 docs/design/artillery-7-readable-reachable.md §八冻结的输入抽象落地：①动作注册表：AG.Input 重构为「意图动作→模态绑定」两层——动作清单覆盖既有 game 漏斗全部（selectWeapon/useItem/adjustAngle/adjustPower/firePressed/releaseDrag/togglePause/toggleMute/toggleHelp/restart 等），每个动作 ≥2 模态可达；键盘绑定原样保留为第二层，diag_input_keys 全锚不降级；②触控路径补齐功能缺失（运营者证据 2026-12-05 15:5x：触控上现无暂停/重开/弹种/道具路径）：弹种径向轮交互化（aim 相位现场展开、扇区点选，既有反馈轮绘制面扩展）、道具环、元操作栏（暂停/静音/帮助/重开的触控等价入口）；③移动横屏人机功效判据落地（档案 §六按 0.45 系数律重导：J3 触控热区命中区 ≥98 画布px〔=44.1 CSS px 触控下限〕、相邻间距 ≥27 画布px〔=12.15 CSS px〕误触防线；J4 拇指弧带——play 态触控件中心 y ≥ 画布高×0.55 且在边缘带/下半中央带，热区外交互件须有等效替代路径；J5 安全区 env(safe-area-inset) 经 viewport-fit=cover 换算进画布坐标系；J6 帧预算——新交互件走「状态面纯函数→绘制」既有管线、逐帧零 alloc、注册面常量结构）并以新锚 scripts/diag_touch_reach.js 机械承载（动作多模态完备盘点+触控注册面几何断言，锚注释含 0.45 系数换算表：支持域=系数 ≥0.45 的充要谓词：横屏 CSS 宽 ≥576 且 CSS 高 ≥360（第 3 轮按 C3 完备化））；④无 hover 等价路径：触控件以按下态/长按态承担 hover 语义，hover 不构成任何动作的唯一路径；DPR 与 letterbox 换算沿 gameCoordsFromRect contain 感知扩展安全区项；⑤既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座可用性逐项保持，键盘路径与拖拽瞄准行为逐字不回退；既有 diag_*/smoke_* 全家复跑全部 exit 0，README 与游戏内帮助同步（触控操作说明）。",
+      "scope": [
+        "范围内：动作注册表两层重构（动作一等抽象+键盘第二层）、弹种径向轮/道具环/元操作栏触控补齐、J3/J4/J5/J6 人机功效判据+diag_touch_reach 新锚、无 hover 等价路径、DPR/安全区换算面。",
+        "范围外：HUD 信息架构重设计（归 d1，触控件几何以 d1 交付的信息架构为基）、视觉高清（归 p2）、包管理器级依赖（vendor 边界外须证据留档待批准）。",
+        "裁决面：Challenger 五轴攻击；触控可达性（每动作 ≥2 模态）与拇指热区判据（J3/J4）为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链（设计档案 §四/§五在案）。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；键盘绑定不降级（diag_input_keys 全锚保留）；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拖拽瞄准）不得降级或移除。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 动作清单 WHEN 盘点 THEN 既有 game 漏斗全部动作 ≥2 模态可达（diag_touch_reach 多模态面 exit 0），触控上弹种/道具/暂停/重开不再功能缺失",
+        "GIVEN 触控交互件 WHEN 对照判据 THEN 命中区 ≥98 画布px（0.45 系数律下 44.1 CSS px）、相邻间距 ≥27 画布px、play 态交互件中心落在拇指弧带（y ≥ 0.55H）或存在等效替代路径（J3/J4，diag_touch_reach exit 0）",
+        "GIVEN 安全区与 DPR WHEN 换算 THEN env(safe-area-inset) 换算进画布坐标系的纯函数在案且行为锚绿（J5）",
+        "GIVEN 帧预算 WHEN 审计 THEN 新交互件全部为状态面纯函数+常量注册面、逐帧零 alloc（J6 锚绿），固定步长时钟不动",
+        "GIVEN 键盘玩家 WHEN 复跑 diag_input_keys THEN 全锚 exit 0（键盘绑定第二层不降级，拖拽瞄准行为逐字不回退）",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局/宿敌/限时/双人热座不降级）",
+        "GIVEN 交付 WHEN 核对 THEN 全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "node scripts/diag_touch_reach.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_input_keys.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_field_hud.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        }
+      ]
+    }
+  ]
+}
