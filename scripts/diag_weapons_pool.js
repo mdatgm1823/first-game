@@ -34,7 +34,11 @@ var SRC = path.join(__dirname, '..', 'js');
 
 var ctxStub = new Proxy({}, {
   get: function (t, k) {
-    if (k === 'createLinearGradient') return function () { return { addColorStop: function () {} }; };
+    /* 渐变面：线性/径向都返回可 addColorStop 的对象（i1 视觉管线天空
+     * halo/弹丸 glow 必经 createRadialGradient——渲染面演进后的 stub 对齐） */
+    if (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern') {
+      return function () { return { addColorStop: function () {} }; };
+    }
     if (k === 'canvas') return { width: 1280, height: 800 };
     return function () {};
   },
@@ -60,7 +64,7 @@ global.document = {
   }
 };
 
-['util.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
+['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
   .forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 
 var failures = [];

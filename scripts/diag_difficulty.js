@@ -51,7 +51,7 @@ global.document = {
   }
 };
 
-['util.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
+['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
   .forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 
 var failures = [];

@@ -56,6 +56,23 @@ AG.Game = (function () {
       slowMoLeft: 0,
       slowMoScale: 0.3,
       timeScale: 1
+    },
+    /* —— 暮光战线：世界主题 / 转场 / 动效 / 镜头通道（全部挂固定步长时钟） ——
+     * worldThemeId：世界主题与地形主题同源联动（开局一次选定，见 startGame）；
+     * trans：状态转场状态机（状态立即切换、转场是揭开演出；进行中按钮点击被吞）；
+     * menuTitle：标题入场演出进度（titleProgress 纯函数消费）；
+     * buttonFx：按钮 hover/按下动效状态表（view 渲染读取）；
+     * camera：镜头语言通道（击杀 zoom 聚焦回弹 / 爆炸冲击波脉冲 / 回合微运镜，
+     *   推进用真实时间 rawDt，与 juice.timeScale 世界时间正交不互吞）。 */
+    worldThemeId: 'grassland',
+    trans: { active: false, kind: 'wipe', t: 0, dur: 0.5 },
+    menuTitle: { t: 0 },
+    buttonFx: {},
+    camera: {
+      x: 0, y: 0, zoom: 1,
+      killT: 0, killDur: 0, killFocusX: 0,
+      pulseT: 0, pulseDur: 0, pulseAmp: 0,
+      panT: 0, panDur: 0, panDir: 0
     }
   };
 
@@ -105,6 +122,35 @@ AG.Game = (function () {
     return AG.Terrain.randomTheme();
   }
 
+  /* —— 菜单世界（世界主题与地形剪影同源联动） ——
+   * 固定偏好联动该主题；random 缺省时一次随机同时决定世界主题与地形剪影
+   * （pickWorldId 单点选择 = 同步随机的「同源」语义）。 */
+  function setupMenuWorld() {
+    var pref = game.settingsView && game.settingsView.theme ? game.settingsView.theme : 'random';
+    var id = AG.Tokens.pickWorldId(pref);
+    game.worldThemeId = id;
+    var th = null;
+    var list = AG.Terrain.THEMES;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) th = list[i];
+    }
+    game.menuTerrain = AG.Terrain.generate(null, th);
+  }
+
+  /* —— 状态转场状态机 ——
+   * 状态切换是立即的（语义面与历史逐位一致），转场是「揭开新状态」的演出：
+   * wipe=径向擦除（开局/回菜单）、fade=暗场渐显（play→gameover）。
+   * 转场进度挂固定步长时钟（update 内以真实时间 rawDt 推进，暂停冻结下不推进）；
+   * 转场进行中按钮点击被 buttonClick 整体吞掉（不可点）。 */
+  function beginTransition(kind) {
+    var M = AG.Tokens.MOTION;
+    game.trans.active = true;
+    game.trans.kind = kind;
+    game.trans.t = 0;
+    game.trans.dur = kind === 'fade' ? M.transFade : M.transWipe;
+  }
+  game.beginTransition = beginTransition;
+
   function startGame(modeArg) {
     var mode = normalizeMode(modeArg);
     game.demo = mode === 'demo';
@@ -128,9 +174,11 @@ AG.Game = (function () {
     resetJuice();
 
     var spots = tankSpots();
-    /* 地形主题：pve/two 按地形偏好（缺省随机）；demo 固定缺省（草地）——demo 行为面不变 */
+    /* 地形主题：pve/two 按地形偏好（缺省随机）；demo 固定缺省（草地）——demo 行为面不变。
+     * 世界主题与地形主题同源联动：同一选择喂给两侧（worldThemeId = themeName）。 */
     var theme = mode === 'demo' ? null : pickThemeForGame();
     game.themeName = (theme || AG.Terrain.THEMES[0]).id;
+    game.worldThemeId = game.themeName;
     game.terrain = AG.Terrain.generate(spots, theme);
     var names = modeNames(mode);
     var t0 = AG.Entities.makeTank(0, spots[0], 1, names[0]);
@@ -151,6 +199,8 @@ AG.Game = (function () {
     beginTurn(mode === 'demo' ? '演示局 · AI 对战开始'
       : mode === 'two' ? '双人局 · P1 先手操作'
         : '第 1 回合 · 你的回合');
+    /* 入局径向擦除转场（揭开新局；boot 直达开局同样带演出，不阻塞逻辑） */
+    beginTransition('wipe');
     if (mode === 'two') {
       AG.ConsoleTwo.log('局开始 tank0=' + t0.name + ' tank1=' + t1.name
         + ' theme=' + game.themeName + ' wind=' + game.wind.toFixed(1));
@@ -185,6 +235,10 @@ AG.Game = (function () {
     game.preview = null;
     game.drag = false;
     game.banner = { text: text, t: 0, dur: 1.6 };
+    /* 回合切换微运镜：短位移侧移（方向随行动方），走完归零 */
+    game.camera.panDur = AG.Tokens.MOTION.camPan.dur;
+    game.camera.panT = game.camera.panDur;
+    game.camera.panDir = game.turn === 0 ? -1 : 1;
     if (game.mode === 'two') {
       AG.ConsoleTwo.log('回合 ' + game.round + ' 操作者=' + game.tanks[game.turn].name);
     }
@@ -279,6 +333,11 @@ AG.Game = (function () {
     AG.Terrain.dig(game.terrain, x, y, weapon.blast);
     AG.Entities.burstEffects(game.effects, x, y, weapon, game.terrain);
     AG.Audio.explode(weapon.blast >= 40);
+    /* 爆炸冲击波镜头脉冲：幅度记录武器威力（blast），渲染 zoom 额外分量随
+     * pulseAmp 单调（diag_camera 的威力单调锚面）。 */
+    game.camera.pulseAmp = weapon.blast;
+    game.camera.pulseDur = AG.Tokens.MOTION.camPulse.dur;
+    game.camera.pulseT = game.camera.pulseDur;
 
     var killed = false;
     var anyHit = false;   /* 是否有非开炮方坦克被波及（四级反馈的门槛） */
@@ -364,6 +423,10 @@ AG.Game = (function () {
     game.winner = game.tanks[other].dead ? game.turn : other;
     game.overTimer = 1.5;
     var victim = game.tanks[other].dead ? game.tanks[other] : game.tanks[1 - game.winner];
+    /* 击杀运镜：短 zoom 聚焦窗口（朝受害者偏移），走完自动回弹（updateCamera） */
+    game.camera.killT = AG.Tokens.MOTION.camKill.dur;
+    game.camera.killDur = AG.Tokens.MOTION.camKill.dur;
+    game.camera.killFocusX = victim.x;
     /* 击杀慢镜头演出：短窗 timeScale 缩速，走完后主循环恢复原速（坠崖击杀同享） */
     game.juice.lastLevel = 'kill';
     game.juice.slowMoLeft = JUICE_TIERS.kill.slowMo;
@@ -758,7 +821,11 @@ AG.Game = (function () {
   };
 
   game.buttonClick = function (id) {
+    /* 转场进行中按钮整体不可点（点击被吞，不产生任何状态变化与反馈） */
+    if (game.trans.active) return;
     AG.Audio.click();
+    /* 按下脉冲（按下动效：view 渲染读取，固定步长时钟衰减） */
+    if (game.buttonFx[id]) game.buttonFx[id].pressT = 1;
     if (id === 'start') { startGame(false); return; }
     if (id === 'two') { startGame('two'); return; }
     if (id === 'demo') { startGame(true); return; }
@@ -799,6 +866,8 @@ AG.Game = (function () {
   };
 
   function toMenu() {
+    /* 从其他状态回菜单：径向擦除转场揭开（menu→menu 的 Esc 重入不重播） */
+    if (game.state !== 'menu') beginTransition('wipe');
     game.state = 'menu';
     game.help = false;
     game.demo = false;
@@ -809,13 +878,84 @@ AG.Game = (function () {
     game.drag = false;
     resetJuice();
     game.wind = util.rand(-2, 2);
-    game.menuTerrain = AG.Terrain.generate(null);
+    game.menuTitle.t = 0;       /* 回菜单重播标题入场演出 */
+    setupMenuWorld();
   }
   game.toMenu = toMenu;
 
+  /* —— 动效时钟（全部以真实时间 rawDt 推进，与 juice.timeScale 世界时间正交；
+   * 暂停时 update 整体不被调用 = 全部冻结） —— */
+
+  /* 状态转场推进：t 到 dur 即完成（active=false），目标状态早已无损就位 */
+  function updateTransition(rawDt) {
+    if (!game.trans.active) return;
+    game.trans.t += rawDt;
+    if (game.trans.t >= game.trans.dur) {
+      game.trans.active = false;
+    }
+  }
+
+  /* 按钮动效：hover 渐近当前 hover 按钮、移开渐退；按下脉冲随时间衰减。
+   * 状态表只含当前按钮面（切面清理陈旧条目）。 */
+  function updateButtonFx(rawDt) {
+    var M = AG.Tokens.MOTION;
+    var list = AG.View.buttons(game);
+    var hoverId = game.mouse.overButton ? game.mouse.overButton.id : null;
+    var seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var id = list[i].id;
+      seen[id] = 1;
+      var fx = game.buttonFx[id];
+      if (!fx) fx = game.buttonFx[id] = { hoverT: 0, pressT: 0 };
+      var target = id === hoverId ? 1 : 0;
+      fx.hoverT += (target - fx.hoverT) * Math.min(1, M.hoverSpeed * rawDt);
+      if (fx.pressT > 0) {
+        fx.pressT = Math.max(0, fx.pressT - M.pressDecay * rawDt);
+      }
+    }
+    for (var k in game.buttonFx) {
+      if (!seen[k]) delete game.buttonFx[k];
+    }
+  }
+
+  /* 镜头语言：击杀 zoom 聚焦回弹 / 爆炸冲击波脉冲 / 回合微运镜。
+   * 计时以 rawDt 递减（真实时间），生效值（zoom/x/y）每帧由窗口包络合成。 */
+  function updateCamera(rawDt) {
+    var M = AG.Tokens.MOTION;
+    var cam = game.camera;
+    if (cam.killT > 0) cam.killT = Math.max(0, cam.killT - rawDt);
+    if (cam.pulseT > 0) cam.pulseT = Math.max(0, cam.pulseT - rawDt);
+    if (cam.panT > 0) cam.panT = Math.max(0, cam.panT - rawDt);
+
+    var zoom = 1, ox = 0;
+    if (cam.killDur > 0 && cam.killT > 0) {
+      var p = 1 - cam.killT / cam.killDur;                 /* 0→1 聚焦窗进度 */
+      var env = Math.sin(Math.min(1, p * 1.15) * Math.PI); /* 升到峰后回弹 */
+      zoom += M.camKill.zoomAmp * env;
+      ox += (cam.killFocusX - W / 2) * M.camKill.focusAmp * env;
+    }
+    if (cam.pulseDur > 0 && cam.pulseT > 0) {
+      zoom += M.camPulse.zoomPerBlast * cam.pulseAmp
+        * AG.Motion.pulse(1 - cam.pulseT / cam.pulseDur);
+    }
+    if (cam.panDur > 0 && cam.panT > 0) {
+      var pp = 1 - cam.panT / cam.panDur;
+      ox += cam.panDir * M.camPan.amp * (1 - AG.Motion.easeOutCubic(pp));
+    }
+    cam.zoom = zoom;
+    cam.x = ox;
+    cam.y = 0;
+  }
+
   /* —— 主更新 —— */
-  function update(dt) {
+  function update(dt, rawDt) {
     game.time += dt;
+    /* 演出/动效/镜头时钟：真实时间推进（rawDt 缺省 = dt，兼容旧调用面） */
+    var r = rawDt === undefined ? dt : rawDt;
+    updateTransition(r);
+    updateButtonFx(r);
+    game.menuTitle.t += r;
+    updateCamera(r);
     updateEffects(dt);
     updateWindStreaks(dt);
     /* 音频持续层挂在游戏时钟路径：环境风声随风力调制、BGM 按状态推进
@@ -842,6 +982,7 @@ AG.Game = (function () {
       if (game.overTimer <= 0) {
         game.state = 'gameover';
         game.demoRestartTimer = 0;
+        beginTransition('fade'); /* 胜负面暗场转场（转场中按钮不可点） */
         if (game.mode === 'two') {
           AG.Audio.victory();
           AG.ConsoleTwo.log('局结束 winner=' + game.tanks[game.winner].name
@@ -901,7 +1042,9 @@ AG.Game = (function () {
     } else {
       j.timeScale = 1;
     }
-    update(raw * j.timeScale);
+    /* 世界逻辑吃 timeScale 缩放时间（dt）；转场/动效/镜头吃真实时间（raw）
+     * ——两路正交：hit-stop/慢镜头不吞演出时钟，演出不拖慢世界。 */
+    update(raw * j.timeScale, raw);
   }, TICK);
 
   function renderFrame() {
@@ -925,6 +1068,8 @@ AG.Game = (function () {
     if (AG.AI.DIFFICULTIES[st.difficulty]) game.difficulty = st.difficulty;
     game.settingsView.theme = st.theme;
     game.settingsView.music = st.music;
+    /* 菜单世界主题与地形剪影按偏好同源联动（random 同步随机 / 固定偏好联动） */
+    setupMenuWorld();
     var params = new URLSearchParams(window.location.search);
     if (params.get('demo') === '1') {
       startGame(true);

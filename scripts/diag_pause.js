@@ -58,7 +58,7 @@ global.document = {
   }
 };
 
-['util.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
+['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
   .forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 
 var failures = [];
@@ -194,6 +194,10 @@ var returnGame;
     && g.state === 'play' && g.projectiles.length === 0;
   check('A4 重开按钮：新局（round=' + g.round + ' turn=' + g.turn + ' paused=false，重开前 round=' + roundBefore + '）',
     restarted);
+  /* 重开触发入局径向擦除转场（i1 转场状态机）：转场进行中按钮点击被吞，
+   * 泵帧至转场完成再驱动后续面板动作。 */
+  for (var rw = 0; rw < 40 && g.trans.active; rw++) capturedTick(1 / 60);
+  check('A4b 重开转场：入局径向擦除在泵帧后完成（trans.active=false）', g.trans.active === false);
 
   /* A5 回主菜单 */
   g.togglePause();
@@ -206,7 +210,7 @@ var returnGame;
 (function () {
   var g = returnGame;
   if (g.state !== 'play' || g.paused) { AG.Game.startGame(false); g = AG.Game.game; }
-  for (var i = 0; i < 10; i++) capturedTick(1 / 60);
+  for (var i = 0; i < 40 && g.trans.active; i++) capturedTick(1 / 60); /* 等入局转场完成（转场中面板点击被吞） */
   g.phase = 'aim';
   g.togglePause();
   var pre = tankSnap(g.tanks[0]);

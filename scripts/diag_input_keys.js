@@ -48,7 +48,7 @@ global.document = {
   }
 };
 
-['util.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
+['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js']
   .forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 
 var failures = [];
@@ -208,6 +208,16 @@ function pumpBackToP1(g) {
   var kp2 = g.state === 'play' && g.paused === false;
   check('K6 对局按 p×2：暂停→恢复对称切换（P 键暂停接线）', kp && kp2);
   pressKey('p');
+  /* R 重开（K4）触发入局径向擦除转场：转场进行中按钮点击被吞（i1 转场语义），
+   * 且转场挂固定步长时钟——暂停冻结下不推进。先解除暂停等转场走完，
+   * 再回暂停驱动暂停面板按钮（同时实证「暂停冻结转场」语义）。 */
+  for (var tw = 0; tw < 40 && g.trans.active; tw++) capturedTick(1 / 60);
+  check('K6 转场挂固定步长时钟：暂停冻结下转场不推进（trans.active 保持）',
+    g.trans.active === true);
+  pressKey('p'); /* 解除暂停 → 转场恢复推进 */
+  for (var tw2 = 0; tw2 < 60 && g.trans.active; tw2++) capturedTick(1 / 60);
+  check('K6 解除暂停后转场走完（trans.active=false）', g.trans.active === false);
+  pressKey('p'); /* 回暂停，驱动暂停面板 */
   var menuBtn = null;
   AG.View.buttons(g).forEach(function (b) { if (b.id === 'pausemenu') menuBtn = b; });
   var hadPauseMenuBtn = !!menuBtn;

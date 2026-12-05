@@ -26,6 +26,15 @@ python3 -m http.server 8000
 - **设置持久化**：音量 / 静音 / AI 难度 / 地形偏好 / 音乐开关自动保存到本机浏览器存储（隐私模式等存储不可用时静默回落默认值，零异常）。
 - **音效分层**：爆炸按威力分层（低频冲击 + 噪声碎裂 + 回声尾）、环境风声随风力调制、菜单与对局各有程序化合成 BGM；静音一键全关，音量设置全局生效。
 
+### 美术方向「暮光战线 TWILIGHT FRONT」
+
+- **设计令牌系统**（`js/tokens.js` 单点来源）：三套世界主题与地形主题一一联动——草地→**暮色草原**（月牙 + 星空 + 萤火）、荒漠→**熔金峡谷**（落日 + 沙尘）、雪原→**极光冻原**（极光幕 + 飘雪）。每套含天空渐变、主题天体与体积光晕、≥3 层视差远山、主题氛围粒子、UI 强调色与文字三级亮度层级；任意两套调色板机械互异。
+- **世界主题联动**：世界主题与地形主题同源（随机同步、设置固定偏好时两侧同 id），菜单与对局一致呈现。
+- **氛围引擎**：主题氛围粒子漂移随风力调制；三层视差远山按镜头偏移以互异速度因子平移；星闪烁 / 云缓漂 / 极光波动的天空动态层。
+- **辉光后期管线**：主场景绘制入离屏缓冲（复用不逐帧新建）→ 辉光 pass（降采样模糊 + additive 叠加，弹丸 / 爆炸 / 击杀飘字 / 行动方标识亮度溢出成 bloom，强度随命中等级与弹种分层）→ vignette → 主题氛围雾叠层；headless 单帧安全。
+- **动效系统**：集中缓动库 `AG.Motion`（linear / easeOutCubic / easeInOutCubic / easeOutBack / easeOutElastic）；按钮 hover 缩放 + 辉光呼吸、按下脉冲；标题逐字滑入入场演出；状态转场状态机（开局 / 回菜单径向擦除、胜负面暗场渐显，转场中按钮不可点，全部挂固定步长时钟——暂停冻结转场）。
+- **镜头语言**：击杀 zoom 聚焦后回弹、爆炸冲击波屏幕脉冲（幅度随威力单调）、回合切换微运镜；与 hit-stop / 慢镜头 timeScale 通道正交不互吞，暂停时全部冻结。
+
 ## 模式
 
 - **单人对抗 AI**：菜单「开始游戏」。
@@ -60,6 +69,7 @@ sh scripts/smoke_http.sh            # http 静态服务冒烟
 sh scripts/smoke_demo.sh            # demo 模式完整循环冒烟（[demo] 日志 + 零异常）
 sh scripts/smoke_two_player.sh      # 双人热座冒烟（?two=1 + [two] 日志 + 零异常）
 sh scripts/smoke_keys.sh            # 键盘面冒烟（合成键事件：菜单回车开局/弹种键 4/道具键 q/重开键 R + 零异常）
+sh scripts/smoke_visual.sh          # 视觉面冒烟（暮光战线：canvas 挂载 + 令牌/缓动/管线公开面在位 + 世界主题联动 + 双帧渲染零异常）
 node scripts/diag_ai_stats.js 12         # 离线 AI 对战统计（双方胜负分布 / 命中率）
 node scripts/diag_fire_guard.js          # 发射弹药防线与 AI 弹种同步的机械锚
 node scripts/diag_behavior_anchors.js    # AC 行为防回退锚：风力→弹道 / 命中→地形挖掘 / 拖拽→发射参数
@@ -74,25 +84,10 @@ node scripts/diag_settings.js            # 设置持久化机械锚：全字段�
 node scripts/diag_pause.js               # 暂停菜单机械锚：aim/flight/postfx 三相位时钟冻结 / 面板四动作（继续/重开/回菜单/设置入口）/ 叠加态 Esc/P 语义（面板在位先关面板、零残留）/ 菜单与胜负面负路径 / 暂停态动作拒绝
 node scripts/diag_juice.js               # 命中四级反馈机械锚：平地确定性四等级场景对比 hit-stop / 震幅单调 / 慢镜头与恢复原速 / 飘字分层 / 命中音高分层
 node scripts/diag_audio_layers.js        # 音效分层机械锚（记录型 stub AudioContext）：无手势零触碰 / 爆炸低频层与碎裂层分档 / 风声单调调制 / BGM 调度与静音全关 / 音量生效面 / 命中音高
-```
-
-## 开发工具
-
-```sh
-sh scripts/smoke_file.sh            # file:// 直开冒烟（canvas 挂载 + 零异常）
-sh scripts/smoke_http.sh            # http 静态服务冒烟
-sh scripts/smoke_demo.sh            # demo 模式完整循环冒烟（[demo] 日志 + 零异常）
-sh scripts/smoke_two_player.sh      # 双人热座冒烟（?two=1 + [two] 日志 + 零异常）
-sh scripts/smoke_keys.sh            # 键盘面冒烟（合成键事件：菜单回车开局/弹种键 4/道具键 q/重开键 R + 零异常）
-node scripts/diag_ai_stats.js 12         # 离线 AI 对战统计（双方胜负分布 / 命中率）
-node scripts/diag_fire_guard.js          # 发射弹药防线与 AI 弹种同步的机械锚
-node scripts/diag_behavior_anchors.js    # AC 行为防回退锚：风力→弹道 / 命中→地形挖掘 / 拖拽→发射参数
-node scripts/diag_input_keys.js          # 键盘面接线机械锚：经 Input 层真实 keydown 监听器逐键驱动（开局/弹种/道具/重开/胜负面再来一局）
-node scripts/diag_two_player.js          # 双人热座机械锚：入口接线 / 严格轮流（含非本回合方拒绝负路径）/ 胜负 / [two] 观测面 / HUD 操作者标识
-node scripts/diag_difficulty.js          # AI 难度三档机械锚：菜单入口 / 生效范围 / 命中率单调分级（大样本）/ updateAI→plan 难度接线
-node scripts/diag_terrain_themes.js      # 地形主题池机械锚：描述表互异 / 生成/挖掘/压平跨主题一致
-node scripts/diag_weapons_pool.js        # 武器道具池机械锚：池盘点 / 三路径漏斗防线 / 道具防线与护盾实弹 / HUD 存量文本面
-node scripts/diag_balance.js             # 平衡性观测：单行 JSON（分弹种使用/伤害期望/各难度档胜率）+ DIAG_OK
+node scripts/diag_art_tokens.js          # 设计令牌「暮光战线」机械锚：三套世界主题盘点互异 / 文字三级亮度 / 与地形同源联动 / 氛围粒子风力调制 / 三层视差互异因子 / 天空缓存复用 / 天空动态层时间动态（星闪烁/云漂移/极光波动）
+node scripts/diag_postfx.js              # 辉光后期管线机械锚（记录型效果场断言）：headless 三态单帧零异常 / lighter additive 在场 / vignette+雾叠层在位 / 缓冲复用零新建 / glow 分层（等级与弹种）
+node scripts/diag_motion.js              # 动效与转场机械锚：缓动库端点/单调/过冲特征 / 按钮 hover 推进与按下脉冲可区分 / 标题入场一次性停驻 / 转场状态机（吞点击/暂停冻结/完成无损/遮罩方向：fade 渐退与 wipe 径向扩孔）
+node scripts/diag_camera.js              # 镜头语言机械锚：击杀 zoom 聚焦回弹（剥离 pulse 上界的分量专属归因）/ 冲击波幅度随威力单调 / 回合微运镜 / 暂停冻结 / 与 timeScale 正交不互吞
 ```
 
 ## 代码结构
@@ -100,11 +95,12 @@ node scripts/diag_balance.js             # 平衡性观测：单行 JSON（分�
 全部为原生 JS（无框架、无构建、经典 script 加载，全局命名空间 `AG`）：
 
 - `js/util.js` — 工具函数与弹道物理（纯函数，实弹 / AI 解算 / 轨迹预览共用）+ `[demo]`/`[two]` 日志通道
+- `js/tokens.js` — 设计令牌系统「暮光战线」（三套世界主题表 + 同源联动纯函数）、集中缓动库 `AG.Motion`、动效/后期参数令牌
 - `js/audio.js` — WebAudio 合成音效（惰性初始化、可静音、音量面；爆炸分层 / 风声环境层 / 合成 BGM / 命中音高分层）
 - `js/settings.js` — 设置持久化（localStorage 全防御读写：音量/静音/难度/地形偏好/音乐，异常静默降级）
 - `js/terrain.js` — 可破坏地形（1D 高度图 + 弹坑挖掘 + 离屏缓存 + 三主题池）
 - `js/weapons.js` — 五弹种定义、道具池（AG.Items）与实体（炮台 / 弹丸 / 粒子 / 飘字，飘字支持等级样式）
 - `js/ai.js` — 内置 AI（弹道解算两阶段搜索 + 难度三档误差注入 + 弹种策略）
-- `js/view.js` — 渲染（世界 / HUD / 菜单 / 设置面板 / 暂停面板 / 胜负 / 帮助，全程序化绘制）+ 按钮单一来源
+- `js/view.js` — 渲染（世界主题化天空 / 三层视差远山 / 主题氛围粒子 / 世界 / HUD / 菜单 / 面板 / 胜负 / 帮助，全程序化绘制）+ 辉光后期管线（场景缓冲 → bloom → vignette → 氛围雾 → 转场遮罩）+ 按钮单一来源与动效渲染
 - `js/input.js` — 键鼠输入（letterbox 感知指针换算纯函数 `gameCoordsFromRect`：按钮命中与拖拽共用）
 - `js/game.js` — 状态机（pve/demo/two 三模式）、回合流转、发射/道具唯一漏斗、命中四级反馈与时间缩放通道、暂停冻结、主循环（固定步长逻辑 + rAF 渲染）

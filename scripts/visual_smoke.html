@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>视觉面冒烟 harness（测试脚手架，非产品页面）</title>
+</head>
+<body>
+<!-- 冒烟 harness：iframe 加载产品入口 index.html（菜单态起步），
+     校验暮光战线新视觉面「加载即挂载」：
+       v1 canvas 在 DOM 且尺寸非零（视觉载体挂载）；
+       v2 设计令牌系统在位（AG.Tokens ≥3 套世界主题、AG.Motion 缓动库 ≥5 曲线）；
+       v3 渲染管线面在位（AG.View.themeOf/glowAlpha/transitionMask/titleProgress 公开面）；
+       v4 世界主题联动面在位（game.worldThemeId 与 AG.Tokens.forTheme 一致）；
+       v5 连续两帧真实渲染后控制台零异常（渲染主路径 headless 安全）。
+     汇总以 [visual-smoke] verdict 输出到控制台（shell 侧 grep 裁决）。 -->
+<iframe id="f" src="../index.html" width="1280" height="800"></iframe>
+<script>
+(function () {
+  var f = document.getElementById('f');
+  var results = {};
+
+  function log(msg) { console.log('[visual-smoke] ' + msg); }
+
+  function pump() {
+    try {
+      var w = f.contentWindow;
+      if (!w || !w.AG || !w.AG.Game || !w.AG.View || !w.document) return;
+      var g = w.AG.Game.game;
+      var doc = w.document;
+      var canvas = doc.getElementById('game');
+      if (!results.v1) {
+        var nonEmpty = canvas && canvas.width >= 100 && canvas.height >= 100;
+        results.v1 = nonEmpty ? 'ok' : 'bad';
+        log('v1 canvas-mounted ' + results.v1 + ' size=' + (canvas ? canvas.width + 'x' + canvas.height : 'none'));
+      }
+      if (!results.v2) {
+        var nTheme = w.AG.Tokens && w.AG.Tokens.WORLD_THEMES ? w.AG.Tokens.WORLD_THEMES.length : 0;
+        var curves = w.AG.Motion
+          ? ['linear', 'easeOutCubic', 'easeInOutCubic', 'easeOutBack', 'easeOutElastic']
+            .filter(function (c) { return typeof w.AG.Motion[c] === 'function'; }).length
+          : 0;
+        results.v2 = (nTheme >= 3 && curves >= 5) ? 'ok' : 'bad';
+        log('v2 tokens-mounted ' + results.v2 + ' worldThemes=' + nTheme + ' curves=' + curves);
+      }
+      if (!results.v3) {
+        var faces = [w.AG.View.themeOf, w.AG.View.glowAlpha, w.AG.View.transitionMask, w.AG.View.titleProgress];
+        var allFn = faces.every(function (x) { return typeof x === 'function'; });
+        results.v3 = allFn ? 'ok' : 'bad';
+        log('v3 pipeline-faces ' + results.v3);
+      }
+      if (!results.v4) {
+        var th = w.AG.View.themeOf(g);
+        results.v4 = (th && g.worldThemeId && th.id === g.worldThemeId
+          && typeof th.ui.accent === 'string' && th.ridges.length >= 3) ? 'ok' : 'bad';
+        log('v4 world-theme-linked ' + results.v4 + ' worldThemeId=' + g.worldThemeId
+          + ' accent=' + (th && th.ui.accent));
+      }
+      if (!results.v5) {
+        /* 双 rAF 真实渲染帧（虚拟时间下 rAF 有限走帧，仍足以驱动两帧渲染路径） */
+        var err = null;
+        try {
+          w.AG.View.render(g, canvas.getContext('2d'));
+          w.AG.View.render(g, canvas.getContext('2d'));
+        } catch (e) { err = e; }
+        results.v5 = err ? 'bad' : 'ok';
+        log('v5 render-two-frames ' + results.v5 + (err ? ' err=' + err.message : ''));
+        var all = results.v1 === 'ok' && results.v2 === 'ok'
+          && results.v3 === 'ok' && results.v4 === 'ok' && results.v5 === 'ok';
+        log('summary v1=' + results.v1 + ' v2=' + results.v2 + ' v3=' + results.v3
+          + ' v4=' + results.v4 + ' v5=' + results.v5
+          + ' verdict=' + (all ? 'ALL_OK' : 'HAS_BAD'));
+        return true;
+      }
+    } catch (e) { /* 跨帧就绪前静默 */ }
+    return false;
+  }
+
+  f.addEventListener('load', function () {
+    log('iframe-loaded');
+    var iv = setInterval(function () {
+      if (pump()) clearInterval(iv);
+    }, 250);
+    /* 虚拟时间下 setTimeout 照常虚拟化：总观测窗后兜底输出汇总 */
+    setTimeout(function () {
+      clearInterval(iv);
+      if (!pump()) {
+        log('summary TIMEOUT v1=' + (results.v1 || 'n/a') + ' v2=' + (results.v2 || 'n/a')
+          + ' v3=' + (results.v3 || 'n/a') + ' v4=' + (results.v4 || 'n/a')
+          + ' v5=' + (results.v5 || 'n/a') + ' verdict=HAS_BAD');
+      }
+    }, 20000);
+  });
+})();
+</script>
+</body>
+</html>

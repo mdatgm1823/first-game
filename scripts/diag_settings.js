@@ -78,7 +78,7 @@ function throwingStorage() {
 }
 function setStorage(s) { global.localStorage = s; }
 
-var MODULES = ['util.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js'];
+var MODULES = ['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'ai.js', 'view.js', 'input.js', 'game.js'];
 function loadModules() {
   MODULES.forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 }
@@ -260,8 +260,11 @@ function storedJson() {
   var g2 = AG.Game.game;
   var themeApplied = g2.state === 'play' && g2.themeName === th2; /* 偏好 → 本局主题 */
   var appliedName = g2.themeName; /* 快照（下一局开局会覆盖同一单例的 themeName） */
-  /* 回菜单（game 对象面 toMenu），面板内循环回 random（desert→snow→random） */
+  /* 回菜单（game 对象面 toMenu），面板内循环回 random（desert→snow→random）。
+   * toMenu 触发回菜单径向擦除转场：转场进行中按钮点击被吞（i1 转场语义），
+   * 泵帧至转场完成再驱动面板按钮。 */
   g2.toMenu();
+  for (var tw2 = 0; tw2 < 40 && AG.Game.game.trans.active; tw2++) capturedTick(1 / 60);
   var gm = AG.Game.game;
   gm.settingsOpen = true;
   var clicks = 0;
@@ -280,6 +283,7 @@ function storedJson() {
   /* P5 返回按钮关闭面板 */
   var gg = AG.Game.game;
   if (gg.state !== 'menu') gg.toMenu();
+  for (var tw3 = 0; tw3 < 40 && gg.trans.active; tw3++) capturedTick(1 / 60); /* 等回菜单转场完成 */
   gg.settingsOpen = true;
   var closed = clickViaButtonAt(gg, 'back');
   var menuFace = buttonById(gg, 'start') !== null && buttonById(gg, 'vol') === null;

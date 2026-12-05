@@ -1,12 +1,23 @@
-/* 炮火阵地 · 渲染层：世界（天空/地形/单位/弹丸/粒子）+ HUD + 菜单 + 胜负 + 帮助。
- * 全部程序化绘制，零素材；按钮布局由 buttons() 单一来源提供，input 命中检测共用。 */
+/* 炮火阵地 · 渲染层（暮光战线 TWILIGHT FRONT 视觉管线）：
+ * 世界主题化天空（per 主题离屏缓存：渐变 + 天体 + 体积光晕）+ 星/极光/云动态层
+ * + 主题氛围粒子（漂移随风力调制）+ 三层视差远山（互异速度因子随镜头平移）
+ * + 世界（地形/单位/弹丸/粒子）+ HUD + 菜单 + 胜负 + 帮助；
+ * 后期管线：主场景绘制入离屏缓冲（复用，不逐帧新建）→ 辉光 pass
+ * （降采样模糊近似 + additive 叠加，强调元素亮度溢出成 bloom）→ vignette
+ * → 氛围雾叠层 → 状态转场遮罩（暗场/径向擦除）。
+ * 动效面：按钮 hover/按下过渡（缩放 + 辉光呼吸，状态由 game 挂固定步长时钟
+ * 推进、渲染只读取）、标题入场演出（逐字滑入 + 辉光脉冲，进度由 titleProgress
+ * 纯函数承载）。全部程序化绘制，零素材；按钮布局由 buttons() 单一来源提供，
+ * input 命中检测共用。 */
 AG.View = (function () {
   var util = AG.Util;
+  var motion = AG.Motion;
+  var tokens = AG.Tokens;
   var W = 1280, H = 800;
 
   var FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace';
 
-  /* —— 按钮 —— */
+  /* —— 按钮（几何面与历史一致：input 命中检测共用） —— */
   function difficultyLabel(game) {
     var d = (typeof AG.AI !== 'undefined' && AG.AI.DIFFICULTIES)
       ? AG.AI.DIFFICULTIES[game.difficulty] : null;
@@ -86,29 +97,57 @@ AG.View = (function () {
     return null;
   }
 
+  /* —— 世界主题解析 —— */
+  function worldId(game) {
+    return (game && game.worldThemeId) || 'grassland';
+  }
+  function themeOf(game) {
+    return tokens.forTheme(worldId(game));
+  }
+
   /* —— 通用绘制小件 —— */
-  function drawButton(ctx, b, hot, t) {
+  function drawButton(ctx, b, hot, t, th, game) {
     var hovered = hot && hot.id === b.id;
+    /* 动效状态由 game 挂固定步长时钟推进（game.buttonFx），渲染只读取：
+     * hoverT ∈ [0,1] 渐近、pressT 点击脉冲衰减；缩放 + 辉光呼吸可区分。 */
+    var fx = (game && game.buttonFx && game.buttonFx[b.id]) || null;
+    var h = fx ? motion.clamp01(fx.hoverT) : 0;
+    var pr = fx ? motion.clamp01(fx.pressT) : 0;
+    var breathe = 0.5 + 0.5 * Math.sin(t * 4);
+    var glow = Math.max(h * (0.55 + 0.45 * breathe), pr);
+    var scale = 1 + 0.04 * motion.easeOutCubic(h) - 0.03 * pr;
+    var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    var accent = (th && th.ui && th.ui.accent) || '#7fb0e8';
+    var accentGlow = (th && th.ui && th.ui.accentGlow) || '#ffb84d';
     ctx.save();
+    if (scale !== 1) {
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.translate(-cx, -cy);
+    }
     roundRect(ctx, b.x, b.y, b.w, b.h, 10);
     var grad = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-    if (hovered) {
-      grad.addColorStop(0, '#3d5a80');
-      grad.addColorStop(1, '#2c4368');
-    } else {
-      grad.addColorStop(0, '#2b3a55');
-      grad.addColorStop(1, '#1e2a40');
-    }
+    grad.addColorStop(0, motion.mixHex('#2b3a55', '#3d5a80', h));
+    grad.addColorStop(1, motion.mixHex('#1e2a40', '#2c4368', h));
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = hovered ? '#7fb0e8' : '#4a5d80';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = motion.mixHex('#4a5d80', accent, glow);
+    ctx.lineWidth = 2 + glow * 1.5;
     ctx.stroke();
-    ctx.fillStyle = hovered ? '#ffffff' : '#d6e2f5';
+    if (glow > 0.02) {
+      ctx.shadowColor = accentGlow;   /* 辉光呼吸（hover 渐近 / 按下脉冲） */
+      ctx.shadowBlur = glow * 16;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.fillStyle = motion.mixHex('#d6e2f5', '#ffffff', Math.max(h, pr));
     ctx.font = '600 20px ' + FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+    if (hovered) { /* 语义参数保留：hot 仍指示输入面 hover（动效另由 hoverT 承载） */
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
 
@@ -122,85 +161,188 @@ AG.View = (function () {
     ctx.closePath();
   }
 
-  /* —— 天空与远景 —— */
+  /* —— 确定性伪随机（星表/氛围粒子种子：无状态可复现） —— */
+  function hash01(n) {
+    var x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  /* —— 世界主题天空缓存（per 主题 id 惰性建、复用不逐帧新建） ——
+   * 静态部分：天空渐变 stops + 主题天体 + 体积光晕（月晕/日冕）；
+   * 星表随缓存生成（确定性 hash）。动态部分（星闪烁/极光/云）逐帧绘制。 */
+  var skyCacheMap = {};
+  function ensureSky(th) {
+    var entry = skyCacheMap[th.id];
+    if (entry) return entry;
+    var c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    var g = c.getContext('2d');
+    var grad = g.createLinearGradient(0, 0, 0, H);
+    for (var i = 0; i < th.sky.stops.length; i++) {
+      grad.addColorStop(th.sky.stops[i][1], th.sky.stops[i][0]);
+    }
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+    /* 主题天体 + 体积光晕（三层 radial 光环） */
+    var ce = th.celestial;
+    for (var hI = 3; hI >= 1; hI--) {
+      var rg = g.createRadialGradient(ce.x, ce.y, 0, ce.x, ce.y, ce.haloR * hI / 1.5);
+      rg.addColorStop(0, ce.haloColor + (0.3 / hI).toFixed(2) + ')');
+      rg.addColorStop(1, ce.haloColor + '0)');
+      g.fillStyle = rg;
+      g.beginPath();
+      g.arc(ce.x, ce.y, ce.haloR * hI / 1.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = ce.kind === 'sun' ? 'rgba(255, 236, 190, 0.98)' : 'rgba(240, 240, 220, 0.92)';
+    g.beginPath();
+    g.arc(ce.x, ce.y, ce.r, 0, Math.PI * 2);
+    g.fill();
+    if (ce.bite) { /* 月牙咬口（近似天色圆叠出弦月） */
+      g.fillStyle = th.sky.stops[1] ? th.sky.stops[1][0] : th.sky.stops[0][0];
+      g.beginPath();
+      g.arc(ce.x - ce.r * 0.45, ce.y - ce.r * 0.3, ce.r * 0.86, 0, Math.PI * 2);
+      g.fill();
+    }
+    /* 星表（确定性生成一次，随缓存复用） */
+    var stars = null;
+    if (th.stars) {
+      stars = [];
+      for (var s2 = 0; s2 < th.stars.count; s2++) {
+        stars.push({
+          x: hash01(s2 * 3 + 1) * W,
+          y: hash01(s2 * 7 + 5) * 300,
+          r: 0.5 + hash01(s2 * 11 + 9) * 1.1,
+          tw: hash01(s2 * 13 + 2) * Math.PI * 2
+        });
+      }
+    }
+    entry = { canvas: c, stars: stars };
+    skyCacheMap[th.id] = entry;
+    return entry;
+  }
+
+  /* —— 三层视差远山（无状态纯函数 + 互异速度因子） ——
+   * 位移量 = -camX * factor；factor 两两不等 ⇒ 同镜头偏移下三层位移量
+   * 机械互异（diag_art_tokens 的锚面）。 */
+  function ridgeOffset(factor, camX) {
+    return -camX * factor;
+  }
+  function ridgeY(th, layer, x, camX) {
+    var r = th.ridges[layer];
+    var px = x + ridgeOffset(r.factor, camX);
+    return r.baseY + Math.sin(px * r.freq) * r.amp + Math.sin(px * r.freq * 2.3 + layer * 2.1) * r.amp * 0.4;
+  }
+  function drawRidges(ctx, th, camX) {
+    for (var l = 0; l < th.ridges.length; l++) {
+      ctx.fillStyle = th.ridges[l].color;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (var x = 0; x <= W; x += 32) {
+        ctx.lineTo(x, ridgeY(th, l, x, camX));
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  /* —— 主题氛围粒子（无状态纯函数：位置 = f(seed, time, wind)） ——
+   * 三种运动模式互异（沙尘水平疾驰 / 飘雪下落 + 侧漂 / 萤火悬浮闪烁），
+   * 水平漂移速度全部随风力线性调制（atmosVel 公开面）。 */
+  function wrap(v, range) {
+    return ((v % range) + range) % range;
+  }
+  function atmosVel(kind, wind) {
+    if (kind === 'sand') return { vx: 40 + wind * 14, vy: 0 };
+    if (kind === 'snow') return { vx: 10 + wind * 5, vy: 26 };
+    return { vx: 4 + wind * 2.2, vy: 0 }; /* firefly */
+  }
+  function atmosPos(kind, seed, time, wind) {
+    var v = atmosVel(kind, wind);
+    if (kind === 'sand') {
+      return {
+        x: wrap(seed.x + v.vx * time, W),
+        y: seed.y + Math.sin(time * 2.1 + seed.p) * 8,
+        a: 0.5
+      };
+    }
+    if (kind === 'snow') {
+      return {
+        x: wrap(seed.x + v.vx * time + Math.sin(time * 0.9 + seed.p) * 14, W),
+        y: 40 + wrap(seed.y - 40 + v.vy * time, 560),
+        a: 0.75
+      };
+    }
+    /* firefly：缓慢漂移 + 悬浮摆动 + 呼吸闪烁 */
+    return {
+      x: wrap(seed.x + v.vx * time + Math.sin(time * 0.5 + seed.p) * 22, W),
+      y: seed.y + Math.sin(time * 0.8 + seed.p * 2) * 16,
+      a: 0.25 + 0.6 * Math.abs(Math.sin(time * (0.6 + seed.f) + seed.p))
+    };
+  }
+  function drawAtmos(ctx, th, game) {
+    var P = th.particles;
+    ctx.save();
+    for (var i = 0; i < P.count; i++) {
+      var seed = {
+        x: hash01(i * 17 + 3) * W,
+        y: 60 + hash01(i * 23 + 7) * 480,
+        p: hash01(i * 29 + 11) * Math.PI * 2,
+        f: hash01(i * 31 + 13)
+      };
+      var pos = atmosPos(P.kind, seed, game.time, game.wind);
+      ctx.globalAlpha = pos.a;
+      ctx.fillStyle = P.colors[i % P.colors.length];
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, P.size * (0.7 + 0.6 * ((i % 5) / 5)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  /* —— 极光幕（极光冻原专属，波动幕帘 + additive：上缘波动、垂直渐隐，
+   * 避免硬边实心带） —— */
+  /* 极光上缘波动（公开纯函数：绘制与机械锚共用同一实现）。
+   * 相位推进项 time*(0.5+band*0.22) 使固定 x 的 wob 随时间跨零摆动
+   * （diag_art_tokens SD3 的符号穿越锚面）；幅度包络项随时间缓变。 */
+  function auroraWob(au, band, x, time) {
+    return Math.sin(x * 0.004 + time * (0.5 + band * 0.22)) * au.amp
+      * (0.6 + 0.4 * Math.sin(x * 0.0013 - time * 0.35));
+  }
+  function drawAurora(ctx, au, time) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var b = 0; b < au.colors.length; b++) {
+      var y0 = au.baseY + b * 30;
+      var grad = ctx.createLinearGradient(0, y0 - au.amp, 0, y0 + 170);
+      grad.addColorStop(0, au.colors[b] + '0)');
+      grad.addColorStop(0.35, au.colors[b] + '0.11)');
+      grad.addColorStop(1, au.colors[b] + '0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, y0 + 170);
+      for (var x = 0; x <= W; x += 32) {
+        ctx.lineTo(x, y0 + auroraWob(au, b, x, time));
+      }
+      ctx.lineTo(W, y0 + 170);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* —— 天空动态层 —— */
   var CLOUDS = [
     { x: 140, y: 110, s: 1.3, spd: 6 },
     { x: 560, y: 180, s: 0.9, spd: 10 },
     { x: 940, y: 90, s: 1.1, spd: 8 }
   ];
-  var STARS = [];
-  for (var si = 0; si < 60; si++) {
-    STARS.push({ x: util.rand(0, W), y: util.rand(0, 300), r: util.rand(0.5, 1.6), tw: util.rand(0, Math.PI * 2) });
-  }
-  var RIDGE = (function () {
-    var pts = [];
-    for (var x = 0; x <= W; x += 32) {
-      pts.push({ x: x, y: 470 + Math.sin(x * 0.006) * 40 + Math.sin(x * 0.017 + 2) * 22 });
-    }
-    return pts;
-  })();
-
-  /* 天空静态部分（渐变 + 月亮 + 远山）缓存为离屏位图——每帧只需一次 blit，
-   * 星星闪烁与云保持动态。 */
-  var skyCache = null;
-  function ensureSkyCache(ctx) {
-    if (skyCache) return;
-    skyCache = document.createElement('canvas');
-    skyCache.width = W;
-    skyCache.height = H;
-    var c = skyCache.getContext('2d');
-    var grad = c.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#141c33');
-    grad.addColorStop(0.45, '#2b3d5f');
-    grad.addColorStop(0.75, '#4d5d80');
-    grad.addColorStop(1, '#8d8aa0');
-    c.fillStyle = grad;
-    c.fillRect(0, 0, W, H);
-    /* 月亮 */
-    c.fillStyle = 'rgba(240, 240, 220, 0.9)';
-    c.beginPath();
-    c.arc(1080, 120, 34, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = 'rgba(43, 61, 95, 1)';
-    c.beginPath();
-    c.arc(1064, 110, 30, 0, Math.PI * 2);
-    c.fill();
-    /* 远山剪影 */
-    c.fillStyle = 'rgba(24, 32, 52, 0.55)';
-    c.beginPath();
-    c.moveTo(0, H);
-    for (var r = 0; r < RIDGE.length; r++) c.lineTo(RIDGE[r].x, RIDGE[r].y);
-    c.lineTo(W, H);
-    c.closePath();
-    c.fill();
-  }
-
-  function drawSky(ctx, game) {
-    ensureSkyCache(ctx);
-    ctx.drawImage(skyCache, 0, 0);
-
-    /* 星（闪烁） */
-    for (var i = 0; i < STARS.length; i++) {
-      var s = STARS[i];
-      var tw = 0.4 + 0.6 * Math.abs(Math.sin(game.time * 0.8 + s.tw));
-      ctx.fillStyle = 'rgba(220, 230, 255, ' + (0.5 * tw).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    /* 云（随风缓漂） */
-    var drift = 8 + game.wind * 1.6;
-    for (var c = 0; c < CLOUDS.length; c++) {
-      var cl = CLOUDS[c];
-      var cx = ((cl.x + game.time * cl.spd + drift * game.time * 0.3) % (W + 360)) - 180;
-      drawCloud(ctx, cx, cl.y, cl.s);
-    }
-  }
-
-  function drawCloud(ctx, x, y, s) {
+  function drawCloud(ctx, x, y, s, color) {
     ctx.save();
-    ctx.fillStyle = 'rgba(200, 210, 235, 0.16)';
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(x, y, 36 * s, 0, Math.PI * 2);
     ctx.arc(x + 40 * s, y + 6 * s, 28 * s, 0, Math.PI * 2);
@@ -209,8 +351,42 @@ AG.View = (function () {
     ctx.fill();
     ctx.restore();
   }
+  /* —— 天空动态层时间动态（公开纯函数：绘制与机械锚共用同一实现，
+   * diag_art_tokens SD 组锚面）—— */
+  /* 星闪烁：0.4..1.0 呼吸（时间项 time*0.8 + 星相位 phase） */
+  function starTwinkle(time, phase) {
+    return 0.4 + 0.6 * Math.abs(Math.sin(time * 0.8 + phase));
+  }
+  /* 云漂移：基准风速 8 + wind 调制（drift*time 项），随时间持续右移 */
+  function cloudX(cl, time, wind) {
+    var drift = 8 + wind * 1.6;
+    return ((cl.x + time * cl.spd + drift * time * 0.3) % (W + 360)) - 180;
+  }
+  function drawSky(ctx, th, game) {
+    var entry = ensureSky(th);
+    ctx.drawImage(entry.canvas, 0, 0);
+    /* 星（闪烁） */
+    if (entry.stars && th.stars) {
+      for (var i = 0; i < entry.stars.length; i++) {
+        var s = entry.stars[i];
+        var tw = starTwinkle(game.time, s.tw);
+        ctx.fillStyle = 'rgba(' + th.stars.rgb + ', ' + (0.5 * tw).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    /* 极光幕（波动） */
+    if (th.aurora) drawAurora(ctx, th.aurora, game.time);
+    /* 云（主题色，随风缓漂） */
+    for (var c = 0; c < CLOUDS.length; c++) {
+      var cl = CLOUDS[c];
+      var cx = cloudX(cl, game.time, game.wind);
+      drawCloud(ctx, cx, cl.y, cl.s, th.clouds.color);
+    }
+  }
 
-  function drawWindStreaks(ctx, game) {
+  function drawWindStreaks(ctx, game, th) {
     ctx.save();
     ctx.strokeStyle = 'rgba(210, 225, 255, 0.14)';
     ctx.lineWidth = 1.5;
@@ -232,7 +408,7 @@ AG.View = (function () {
     return gy === null ? tank.y : gy;
   }
 
-  function drawTank(ctx, tank, terrain, isActive, game) {
+  function drawTank(ctx, tank, terrain, isActive, game, th) {
     var gy = tankGroundY(tank, terrain);
     var x = tank.x, y = gy;
     var col = tank.color;
@@ -292,13 +468,13 @@ AG.View = (function () {
     ctx.font = '600 12px ' + FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillStyle = tank.dead ? '#8a93a5' : '#e8eef8';
+    ctx.fillStyle = tank.dead ? th.ui.textLo : th.ui.textHi;
     ctx.fillText(tank.name, x, y - 56);
 
-    /* 当前行动方指示箭头（上下浮动） */
+    /* 当前行动方指示箭头（上下浮动；主题强调色 = bloom 强调元素） */
     if (isActive && !tank.dead) {
       var bob = Math.sin(game.time * 5) * 4;
-      ctx.fillStyle = '#ffd27d';
+      ctx.fillStyle = th.ui.accent;
       ctx.beginPath();
       ctx.moveTo(x - 8, y - 78 + bob);
       ctx.lineTo(x + 8, y - 78 + bob);
@@ -380,7 +556,12 @@ AG.View = (function () {
         ctx.stroke();
       } else if (e.kind === 'text') {
         ctx.globalAlpha = Math.min(1, lt * 1.6);
-        /* 飘字字号随命中等级分层（e.textSize 由反馈层写入，缺省 20=历史样式） */
+        /* 飘字字号随命中等级分层（e.textSize 由反馈层写入，缺省 20=历史样式）；
+         * 击杀飘字（tier=kill）加辉光描边 = bloom 强调元素。 */
+        if (e.tier === 'kill') {
+          ctx.shadowColor = e.color;
+          ctx.shadowBlur = 14;
+        }
         ctx.font = '700 ' + (e.textSize || 20) + 'px ' + FONT;
         ctx.textAlign = 'center';
         ctx.fillStyle = e.color;
@@ -388,6 +569,7 @@ AG.View = (function () {
         ctx.lineWidth = 3;
         ctx.strokeText(e.text, e.x, e.y);
         ctx.fillText(e.text, e.x, e.y);
+        ctx.shadowBlur = 0;
       }
       ctx.globalAlpha = 1;
     }
@@ -395,7 +577,7 @@ AG.View = (function () {
   }
 
   /* —— HUD —— */
-  function drawHud(ctx, game) {
+  function drawHud(ctx, game, th) {
     var t0 = game.tanks[0], t1 = game.tanks[1];
     ctx.save();
     /* 顶栏 */
@@ -405,11 +587,11 @@ AG.View = (function () {
     ctx.fillRect(0, 64, W, 1);
 
     /* 左：玩家 */
-    drawHudSide(ctx, 24, t0, game, false);
-    /* 右：AI */
-    drawHudSide(ctx, W - 24, t1, game, true);
+    drawHudSide(ctx, 24, t0, game, false, th);
+    /* 右：AI / P2 */
+    drawHudSide(ctx, W - 24, t1, game, true, th);
     /* 中：风 */
-    drawWindGauge(ctx, W / 2, 32, game.wind);
+    drawWindGauge(ctx, W / 2, 32, game.wind, th);
     /* 回合横幅 */
     if (game.banner && game.banner.t < game.banner.dur) {
       var bt = game.banner;
@@ -418,7 +600,7 @@ AG.View = (function () {
       ctx.font = '700 22px ' + FONT;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillStyle = '#ffd27d';
+      ctx.fillStyle = th.ui.accent;
       ctx.strokeStyle = 'rgba(0,0,0,0.65)';
       ctx.lineWidth = 4;
       ctx.strokeText(bt.text, W / 2, 74);
@@ -437,28 +619,28 @@ AG.View = (function () {
     /* 左：角度/力度（当前行动方） */
     ctx.font = '600 15px ' + FONT;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#aebbd3';
+    ctx.fillStyle = th.ui.textMid;
     ctx.fillText('角度', 24, H - 26);
     ctx.font = '700 20px ' + FONT;
-    ctx.fillStyle = '#e8eef8';
+    ctx.fillStyle = th.ui.textHi;
     ctx.fillText(active.barrel.angle.toFixed(0) + '°', 70, H - 26);
     ctx.font = '600 15px ' + FONT;
-    ctx.fillStyle = '#aebbd3';
+    ctx.fillStyle = th.ui.textMid;
     ctx.fillText('力度', 140, H - 26);
     ctx.font = '700 20px ' + FONT;
-    ctx.fillStyle = '#e8eef8';
+    ctx.fillStyle = th.ui.textHi;
     ctx.fillText(active.barrel.power.toFixed(0), 184, H - 26);
     /* 力度条 */
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(230, H - 30, 110, 9);
-    ctx.fillStyle = '#ffd27d';
+    ctx.fillStyle = th.ui.accent;
     ctx.fillRect(230, H - 30, 110 * (active.barrel.power / 100), 9);
 
     /* 中：弹种与道具（当前行动方的存量） */
     var wpn = AG.Weapons.get(active.weaponIdx);
     ctx.textAlign = 'center';
     ctx.font = '600 15px ' + FONT;
-    ctx.fillStyle = '#aebbd3';
+    ctx.fillStyle = th.ui.textMid;
     ctx.fillText('弹种 [1-5]', W / 2 - 130, H - 26);
     ctx.font = '700 17px ' + FONT;
     ctx.fillStyle = wpn.coreColor;
@@ -466,14 +648,14 @@ AG.View = (function () {
     ctx.fillText(wpn.name + ' ' + ammoTxt, W / 2 + 6, H - 26);
     /* 道具存量 */
     ctx.font = '600 14px ' + FONT;
-    ctx.fillStyle = '#aebbd3';
+    ctx.fillStyle = th.ui.textMid;
     var itemTxt = '道具 [Q/E] ' + itemsText(active);
     ctx.fillText(itemTxt, W / 2 + 148, H - 26);
 
     /* 右：键位提示 */
     ctx.textAlign = 'right';
     ctx.font = '500 13px ' + FONT;
-    ctx.fillStyle = '#8a94a8';
+    ctx.fillStyle = th.ui.textLo;
     ctx.fillText('← → 角度 · ↑ ↓ 力度 · 空格/拖拽 发射 · Q/E 道具 · M 静音 · H 帮助 · R 重开 · P 暂停', W - 116, H - 26);
 
     ctx.restore();
@@ -505,14 +687,14 @@ AG.View = (function () {
       ? tank.name + ' ◀ 操作中' : tank.name;
   }
 
-  function drawHudSide(ctx, anchorX, tank, game, rightAlign) {
+  function drawHudSide(ctx, anchorX, tank, game, rightAlign, th) {
     var active = game.tanks[game.turn] === tank;
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.font = '700 16px ' + FONT;
     ctx.textAlign = rightAlign ? 'right' : 'left';
     var nameX = rightAlign ? anchorX - 96 : anchorX + 96;
-    var highlight = active ? '#ffd27d' : (tank.dead ? '#8a93a5' : '#d6e2f5');
+    var highlight = active ? th.ui.accent : (tank.dead ? th.ui.textLo : th.ui.textMid);
     ctx.fillStyle = highlight;
     ctx.fillText(actorHudName(game, tank), nameX, 22);
     /* HP 条 */
@@ -528,27 +710,30 @@ AG.View = (function () {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#0d1219';
     ctx.fillText('HP ' + Math.max(0, Math.ceil(tank.hp)) + '/' + tank.maxHp, bx + bw / 2, 44);
-    /* 行动方描边 */
+    /* 行动方描边（主题强调色） */
     if (active) {
-      ctx.strokeStyle = 'rgba(255, 210, 125, 0.9)';
+      ctx.strokeStyle = th.ui.accent;
+      ctx.globalAlpha = 0.9;
       ctx.lineWidth = 1.5;
       roundRect(ctx, bx - 3, 33, bw + 6, 20, 5);
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
 
-  function drawWindGauge(ctx, cx, cy, wind) {
+  function drawWindGauge(ctx, cx, cy, wind, th) {
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.font = '700 16px ' + FONT;
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#aebbd3';
+    ctx.fillStyle = th.ui.textMid;
     ctx.fillText('风', cx - 92, cy);
     var maxLen = 70;
     var len = Math.abs(wind) / 10 * maxLen;
     var dir = wind >= 0 ? 1 : -1;
-    ctx.strokeStyle = Math.abs(wind) > 6 ? '#ffcf6e' : '#9fe08a';
+    var barColor = Math.abs(wind) > 6 ? '#ffcf6e' : '#9fe08a';
+    ctx.strokeStyle = barColor;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(cx - dir * len / 2, cy);
@@ -560,23 +745,23 @@ AG.View = (function () {
     ctx.lineTo(cx + dir * (len / 2 - 7), cy - 5);
     ctx.lineTo(cx + dir * (len / 2 - 7), cy + 5);
     ctx.closePath();
-    ctx.fillStyle = Math.abs(wind) > 6 ? '#ffcf6e' : '#9fe08a';
+    ctx.fillStyle = barColor;
     ctx.fill();
     ctx.font = '700 15px ' + FONT;
-    ctx.fillStyle = '#e8eef8';
+    ctx.fillStyle = th.ui.textHi;
     ctx.fillText((wind > 0 ? '→ ' : wind < 0 ? '← ' : '· ') + Math.abs(wind).toFixed(1), cx + 96, cy);
     ctx.restore();
   }
 
-  function drawHelp(ctx) {
+  function drawHelp(ctx, th) {
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 14, 0.82)';
     ctx.fillRect(0, 0, W, H);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd27d';
+    ctx.fillStyle = th.ui.accent;
     ctx.font = '700 30px ' + FONT;
     ctx.textBaseline = 'top';
-    ctx.fillText('操作说明', W / 2, 150);
+    ctx.fillText('操作说明', W / 2, 130);
     var rows = [
       ['← →  或  A D', '调整射击角度'],
       ['↑ ↓  或  W S', '调整发射力度'],
@@ -592,7 +777,7 @@ AG.View = (function () {
     ];
     ctx.font = '500 17px ' + FONT;
     for (var i = 0; i < rows.length; i++) {
-      var y = 196 + i * 30;
+      var y = 176 + i * 28;
       ctx.textAlign = 'right';
       ctx.fillStyle = '#8fd0ff';
       ctx.fillText(rows[i][0], W / 2 - 30, y);
@@ -603,86 +788,126 @@ AG.View = (function () {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#8a94a8';
     ctx.font = '500 15px ' + FONT;
-    ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 548);
-    ctx.fillStyle = '#ffd27d';
-    ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 580);
-    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。', W / 2, 606);
-    ctx.fillText('按 H 或点击任意处关闭', W / 2, 640);
+    ctx.fillText('弹道受重力与风力影响 — 善用高弧与侧风。提示：也可炸断敌方脚下地形。', W / 2, 502);
+    ctx.fillStyle = th.ui.accent;
+    ctx.fillText('世界主题与地形主题同源联动：暮色草原（萤火）/ 熔金峡谷（落日沙尘）/ 极光冻原（极光飘雪）。', W / 2, 534);
+    ctx.fillStyle = '#8a94a8';
+    ctx.fillText('双人热座：主菜单入口或 index.html?two=1，P1/P2 严格轮流操作，任一方 HP 归零判负。', W / 2, 560);
+    ctx.fillText('AI 难度（新兵/老兵/精英）与音量/地形偏好/音乐在设置面板调整（自动保存）。', W / 2, 586);
+    ctx.fillText('按 H 或点击任意处关闭', W / 2, 620);
     ctx.restore();
   }
 
+  /* —— 标题入场演出（公开纯函数：进度 → 逐字位移/透明度 + 辉光脉冲） ——
+   * 一次性演出后停驻（t 饱和后 chars 全部落位、settled=true）。 */
+  function titleProgress(t) {
+    var M = tokens.MOTION;
+    var chars = [];
+    var n = 4; /* 「炮火阵地」四字 */
+    for (var i = 0; i < n; i++) {
+      var local = motion.clamp01((t - i * M.titleStep) / (M.titleDur * 0.6));
+      chars.push({
+        ch: '炮火阵地'[i],
+        dx: (1 - motion.easeOutCubic(local)) * -34,
+        alpha: local
+      });
+    }
+    var pulse = 0.5 + 0.5 * Math.sin(Math.max(0, t) * 2.2);
+    var settled = t >= M.titleDur + (n - 1) * M.titleStep;
+    return { chars: chars, pulse: pulse, settled: settled };
+  }
+
   /* —— 菜单 / 胜负 —— */
-  function drawMenu(ctx, game) {
-    drawSky(ctx, game);
-    /* 装饰地形剪影 */
+  function drawMenu(ctx, game, th) {
+    drawSky(ctx, th, game);
+    drawRidges(ctx, th, 0);
+    drawAtmos(ctx, th, game);
+    /* 装饰地形剪影（主题联动生成） */
     if (game.menuTerrain) {
       ctx.drawImage(game.menuTerrain.cache, 0, 0);
     }
-    drawWindStreaks(ctx, game);
+    drawWindStreaks(ctx, game, th);
 
     ctx.save();
     ctx.textAlign = 'center';
-    /* 标题 */
-    var t = game.time;
-    var bob = Math.sin(t * 1.2) * 6;
+    /* 标题入场演出：逐字滑入（titleProgress 纯函数承载进度）+ 辉光脉冲 */
+    var tp = titleProgress(game.menuTitle ? game.menuTitle.t : 999);
+    var bob = Math.sin(game.time * 1.2) * 6;
     ctx.textBaseline = 'alphabetic';
     ctx.font = '900 72px ' + FONT;
     var grad = ctx.createLinearGradient(0, 150, 0, 250);
-    grad.addColorStop(0, '#ffd27d');
-    grad.addColorStop(1, '#e8875a');
-    ctx.fillStyle = grad;
-    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-    ctx.lineWidth = 8;
-    ctx.strokeText('炮 火 阵 地', W / 2, 230 + bob);
-    ctx.fillText('炮 火 阵 地', W / 2, 230 + bob);
-    ctx.font = '600 18px ' + FONT;
-    ctx.fillStyle = '#9fb2d0';
-    ctx.fillText('ARTILLERY DUEL · 重力 · 风力 · 弹坑 · 智能敌手', W / 2, 268 + bob);
+    grad.addColorStop(0, th.ui.accent);
+    grad.addColorStop(1, th.ui.accentGlow);
+    var charStep = 88;
+    var x0 = W / 2 - (tp.chars.length - 1) * charStep / 2;
+    for (var i = 0; i < tp.chars.length; i++) {
+      var c = tp.chars[i];
+      if (c.alpha <= 0) continue;
+      ctx.save();
+      ctx.globalAlpha = c.alpha;
+      ctx.shadowColor = th.ui.accentGlow;
+      ctx.shadowBlur = 12 + 14 * tp.pulse; /* 辉光脉冲 */
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 8;
+      ctx.strokeText(c.ch, x0 + i * charStep + c.dx, 230 + bob);
+      ctx.fillStyle = grad;
+      ctx.fillText(c.ch, x0 + i * charStep + c.dx, 230 + bob);
+      ctx.restore();
+    }
+    /* 副标题（演出后段渐显） */
+    var subA = motion.clamp01((game.menuTitle ? game.menuTitle.t : 999) - tokens.MOTION.titleDur * 0.8) * 0.9;
+    if (subA > 0) {
+      ctx.globalAlpha = subA;
+      ctx.font = '600 18px ' + FONT;
+      ctx.fillStyle = th.ui.textMid;
+      ctx.fillText('TWILIGHT FRONT · 炮火阵地 · 重力 · 风力 · 弹坑 · 智能敌手', W / 2, 268 + bob);
+      ctx.globalAlpha = 1;
+    }
 
     /* 按钮（设置面板打开时改画设置面板） */
     var hot = game.mouse.overButton;
     if (game.settingsOpen) {
-      drawSettingsPanel(ctx, game);
+      drawSettingsPanel(ctx, game, th);
     } else {
       var list = menuButtons(game);
-      for (var i = 0; i < list.length; i++) {
-        drawButton(ctx, list[i], hot);
+      for (var bi = 0; bi < list.length; bi++) {
+        drawButton(ctx, list[bi], hot, game.time, th, game);
       }
     }
     ctx.font = '500 14px ' + FONT;
-    ctx.fillStyle = '#76839b';
-    ctx.fillText('纯本地运行 · 零依赖 · 声音可按 M 静音 · 双人局可用 ?two=1 直达', W / 2, 700);
+    ctx.fillStyle = th.ui.textLo;
+    ctx.fillText('暮光战线 · 纯本地运行 · 零依赖 · 声音可按 M 静音 · 双人局可用 ?two=1 直达', W / 2, 700);
     ctx.restore();
   }
 
   /* —— 设置面板（主菜单 / 暂停态共用绘制面；按钮面 settingsButtons 单一来源） —— */
-  function drawSettingsPanel(ctx, game) {
+  function drawSettingsPanel(ctx, game, th) {
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 14, 0.78)';
     ctx.fillRect(0, 0, W, H);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd27d';
+    ctx.fillStyle = th.ui.accent;
     ctx.font = '700 32px ' + FONT;
     ctx.textBaseline = 'top';
     ctx.fillText('设 置', W / 2, 170);
     ctx.font = '500 14px ' + FONT;
-    ctx.fillStyle = '#8a94a8';
+    ctx.fillStyle = th.ui.textLo;
     ctx.fillText('调整立即生效并自动保存（本机浏览器存储）', W / 2, 216);
     var hot = game.mouse.overButton;
     var list = settingsButtons(game);
     for (var i = 0; i < list.length; i++) {
-      drawButton(ctx, list[i], hot);
+      drawButton(ctx, list[i], hot, game.time, th, game);
     }
     ctx.restore();
   }
 
   /* —— 暂停面板（对局冻结画面之上的遮罩 + 四动作按钮） —— */
-  function drawPausePanel(ctx, game) {
+  function drawPausePanel(ctx, game, th) {
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 14, 0.62)';
     ctx.fillRect(0, 0, W, H);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd27d';
+    ctx.fillStyle = th.ui.accent;
     ctx.font = '900 54px ' + FONT;
     ctx.textBaseline = 'alphabetic';
     ctx.strokeStyle = 'rgba(0,0,0,0.6)';
@@ -690,23 +915,23 @@ AG.View = (function () {
     ctx.strokeText('已 暂 停', W / 2, 270);
     ctx.fillText('已 暂 停', W / 2, 270);
     ctx.font = '500 15px ' + FONT;
-    ctx.fillStyle = '#aebbd3';
+    ctx.fillStyle = th.ui.textMid;
     ctx.fillText('P 或 Esc 继续 · 对局时间与计时器已全部冻结', W / 2, 300);
     if (game.settingsOpen) {
-      drawSettingsPanel(ctx, game);
+      drawSettingsPanel(ctx, game, th);
     } else {
       var hot = game.mouse.overButton;
       var list = pauseButtons(game);
       for (var i = 0; i < list.length; i++) {
-        drawButton(ctx, list[i], hot);
+        drawButton(ctx, list[i], hot, game.time, th, game);
       }
     }
     ctx.restore();
   }
 
-  function drawGameOver(ctx, game) {
+  function drawGameOver(ctx, game, th) {
     /* 先画定格战场 */
-    drawWorld(ctx, game);
+    drawWorld(ctx, game, th);
     ctx.save();
     ctx.fillStyle = 'rgba(5, 8, 14, 0.55)';
     ctx.fillRect(0, 0, W, H);
@@ -723,12 +948,15 @@ AG.View = (function () {
     ctx.font = '900 64px ' + FONT;
     ctx.strokeStyle = 'rgba(0,0,0,0.6)';
     ctx.lineWidth = 8;
-    ctx.fillStyle = (win || demo || two) ? '#ffd27d' : '#e06a5a';
+    ctx.shadowColor = th.ui.accentGlow;
+    ctx.shadowBlur = (win || demo || two) ? 22 : 0;
+    ctx.fillStyle = (win || demo || two) ? th.ui.accent : '#e06a5a';
     ctx.strokeText(title, W / 2, 300);
     ctx.fillText(title, W / 2, 300);
+    ctx.shadowBlur = 0;
 
     ctx.font = '600 20px ' + FONT;
-    ctx.fillStyle = '#d6e2f5';
+    ctx.fillStyle = th.ui.textMid;
     var s = game.stats;
     var sub = two
       ? '历经 ' + game.round + ' 回合 · P1 发射 ' + s.shots[0] + ' 次（命中 ' + s.hits[0] + '）· P2 发射 ' + s.shots[1] + ' 次（命中 ' + s.hits[1] + '）'
@@ -739,19 +967,23 @@ AG.View = (function () {
       var list = overButtons();
       var hot = game.mouse.overButton;
       for (var i = 0; i < list.length; i++) {
-        drawButton(ctx, list[i], hot);
+        drawButton(ctx, list[i], hot, game.time, th, game);
       }
     }
     ctx.font = '500 14px ' + FONT;
-    ctx.fillStyle = '#8a94a8';
+    ctx.fillStyle = th.ui.textLo;
     if (demo) ctx.fillText('演示局即将自动开始下一局…', W / 2, 660);
     ctx.restore();
   }
 
   /* —— 世界（对局中） —— */
-  function drawWorld(ctx, game) {
-    drawSky(ctx, game);
-    drawWindStreaks(ctx, game);
+  function drawWorld(ctx, game, th) {
+    drawSky(ctx, th, game);
+    /* 三层视差远山随镜头偏移平移（互异速度因子） */
+    var cam = (game.state !== 'menu' && game.camera) ? game.camera : null;
+    drawRidges(ctx, th, cam ? (cam.x || 0) : 0);
+    drawAtmos(ctx, th, game);
+    drawWindStreaks(ctx, game, th);
     if (game.terrain) {
       ctx.drawImage(game.terrain.cache, 0, 0);
     }
@@ -767,16 +999,16 @@ AG.View = (function () {
       }
       ctx.restore();
     }
-    for (var i = 0; i < game.tanks.length; i++) {
-      drawTank(ctx, game.tanks[i], game.terrain, game.turn === i && game.state === 'play', game);
+    for (var ti = 0; ti < game.tanks.length; ti++) {
+      drawTank(ctx, game.tanks[ti], game.terrain, game.turn === ti && game.state === 'play', game, th);
     }
     drawProjectiles(ctx, game);
     drawEffects(ctx, game);
-    drawAimGauge(ctx, game);
+    drawAimGauge(ctx, game, th);
   }
 
   /* 炮口准星短线（当前行动方是玩家时，指示发射方向；双人局双方回合均显示） */
-  function drawAimGauge(ctx, game) {
+  function drawAimGauge(ctx, game, th) {
     if (game.state !== 'play' || game.demo) return;
     if (typeof game.activeActor === 'function' && game.activeActor() === null) return;
     var active = game.tanks[game.turn];
@@ -788,37 +1020,174 @@ AG.View = (function () {
     var x1 = active.x + f * Math.cos(a) * 56;
     var y1 = active.y - 12 - Math.sin(a) * 56;
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 210, 125, 0.8)';
+    ctx.strokeStyle = th.ui.accent;
+    ctx.globalAlpha = 0.8;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 210, 125, 0.9)';
+    ctx.fillStyle = th.ui.accent;
+    ctx.globalAlpha = 0.9;
     ctx.beginPath();
     ctx.arc((x0 + x1) / 2, (y0 + y1) / 2, 2.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  function render(game, ctx) {
+  /* —— 辉光后期管线（缓冲全部复用，不逐帧新建） ——
+   * glowAlpha：bloom 叠加强度随命中等级 / 在飞弹种机械分层（公开纯函数）。 */
+  function glowAlpha(game) {
+    var P = tokens.POSTFX;
+    var a = P.glowBase;
+    var lvl = game && game.juice ? game.juice.lastLevel : null;
+    if (lvl && P.tierGlow[lvl] !== undefined) a = P.tierGlow[lvl];
+    if (game && game.projectiles && game.projectiles.length > 0) {
+      var wp = game.projectiles[game.projectiles.length - 1].weapon;
+      var wg = P.weaponGlow[wp.id];
+      if (wg !== undefined) a = Math.max(a, wg);
+    }
+    return a;
+  }
+
+  var sceneBuf = null, glowA = null, glowB = null, vignette = null;
+  function ensurePostfx() {
+    if (sceneBuf) return;
+    sceneBuf = document.createElement('canvas');
+    sceneBuf.width = W;
+    sceneBuf.height = H;
+    var gw = Math.max(2, Math.ceil(W / tokens.POSTFX.glowScale));
+    var gh = Math.max(2, Math.ceil(H / tokens.POSTFX.glowScale));
+    glowA = document.createElement('canvas');
+    glowA.width = gw;
+    glowA.height = gh;
+    glowB = document.createElement('canvas');
+    glowB.width = Math.max(2, gw >> 1);
+    glowB.height = Math.max(2, gh >> 1);
+    vignette = document.createElement('canvas');
+    vignette.width = W;
+    vignette.height = H;
+    var vg = vignette.getContext('2d');
+    var vgrad = vg.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.sqrt(W * W + H * H) * 0.62);
+    vgrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vgrad.addColorStop(1, tokens.POSTFX.vignetteOuter);
+    vg.fillStyle = vgrad;
+    vg.fillRect(0, 0, W, H);
+  }
+
+  function bloomPass(sctx, game) {
+    var P = tokens.POSTFX;
+    var gw = glowA.width, gh = glowA.height;
+    var g1 = glowA.getContext('2d');
+    var g2 = glowB.getContext('2d');
+    g1.setTransform(1, 0, 0, 1, 0, 0);
+    g2.setTransform(1, 0, 0, 1, 0, 0);
+    /* 高亮溢出近似：场景降采样 → 再降半 → 放大回（盒式模糊近似） */
+    g1.drawImage(sceneBuf, 0, 0, W, H, 0, 0, gw, gh);
+    g2.drawImage(glowA, 0, 0, gw, gh, 0, 0, glowB.width, glowB.height);
+    g1.clearRect(0, 0, gw, gh);
+    g1.drawImage(glowB, 0, 0, glowB.width, glowB.height, 0, 0, gw, gh);
+    /* additive 叠回主场景：强调元素（弹丸/爆炸/击杀飘字/行动方标识）亮度溢出 */
+    sctx.save();
+    sctx.globalCompositeOperation = 'lighter';
+    sctx.globalAlpha = glowAlpha(game);
+    sctx.drawImage(glowA, 0, 0, gw, gh, 0, 0, W, H);
+    sctx.restore();
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.globalAlpha = 1;
+  }
+
+  /* —— 氛围雾叠层（主题色，底部渐入） —— */
+  function drawFog(ctx, th) {
+    var y0 = H * tokens.POSTFX.fogTopFrac;
+    var grad = ctx.createLinearGradient(0, y0, 0, H);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(1, th.fog.bottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, y0, W, H - y0);
+  }
+
+  /* —— 状态转场（公开纯函数 transitionMask + 遮罩绘制） ——
+   * wipe=径向擦除（孔从中心扩大揭开）、fade=暗场渐显；进度挂固定步长时钟
+   * （game.trans，暂停冻结），转场中按钮点击被 game.buttonClick 吞掉。 */
+  function transitionMask(game) {
+    var tr = game && game.trans;
+    if (!tr || !tr.active) return { active: false, kind: null, p: 0, alpha: 0, radius: 0 };
+    var p = motion.clamp01(tr.t / (tr.dur || 1));
+    var e = motion.easeInOutCubic(p);
+    if (tr.kind === 'fade') {
+      return { active: true, kind: 'fade', p: p, alpha: 1 - e, radius: 0 };
+    }
+    return { active: true, kind: 'wipe', p: p, alpha: 0, radius: e };
+  }
+  function drawTransition(ctx, game) {
+    var m = transitionMask(game);
+    if (!m.active) return;
+    if (m.kind === 'fade') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(5, 8, 14, ' + m.alpha.toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+      return;
+    }
+    /* 径向擦除：全屏遮罩挖中心圆孔，孔半径随进度扩大 */
+    var maxR = Math.sqrt(W * W + H * H) / 2 * 1.05;
     ctx.save();
-    /* 屏幕震动 */
-    if (game.shake > 0.3) {
-      ctx.translate(util.rand(-game.shake, game.shake), util.rand(-game.shake, game.shake));
-    }
-    if (game.state === 'menu') {
-      drawMenu(ctx, game);
-    } else if (game.state === 'gameover') {
-      drawGameOver(ctx, game);
-    } else {
-      drawWorld(ctx, game);
-      drawHud(ctx, game);
-      if (game.paused) drawPausePanel(ctx, game); /* 冻结画面之上暂停遮罩/面板 */
-    }
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.arc(W / 2, H / 2, Math.max(0.01, m.radius * maxR), 0, Math.PI * 2, true);
+    ctx.fillStyle = 'rgba(5, 8, 14, 1)';
+    ctx.fill('evenodd');
     ctx.restore();
+  }
+
+  /* —— 主渲染（管线：场景缓冲 → bloom → blit → vignette → 雾 → 转场 → 帮助） —— */
+  function applyCameraTransform(ctx2, game) {
+    var zoom = 1, tx = 0, ty = 0;
+    if (game.state !== 'menu' && game.camera) {
+      zoom = game.camera.zoom || 1;
+      tx = game.camera.x || 0;
+      ty = game.camera.y || 0;
+    }
+    if (game.shake > 0.3) {
+      tx += util.rand(-game.shake, game.shake);
+      ty += util.rand(-game.shake, game.shake);
+    }
+    if (zoom !== 1 || tx !== 0 || ty !== 0) {
+      ctx2.translate(W / 2, H * 0.58);
+      ctx2.scale(zoom, zoom);
+      ctx2.translate(-W / 2 - tx, -H * 0.58 - ty);
+    }
+  }
+
+  function render(game, ctx) {
+    var th = themeOf(game);
+    ensurePostfx();
+    var sctx = sceneBuf.getContext('2d');
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, W, H);
+    sctx.save();
+    applyCameraTransform(sctx, game);
+    if (game.state === 'menu') {
+      drawMenu(sctx, game, th);
+    } else if (game.state === 'gameover') {
+      drawGameOver(sctx, game, th);
+    } else {
+      drawWorld(sctx, game, th);
+      drawHud(sctx, game, th);
+      if (game.paused) drawPausePanel(sctx, game, th); /* 冻结画面之上暂停遮罩/面板 */
+    }
+    sctx.restore();
+    bloomPass(sctx, game);
+    ctx.drawImage(sceneBuf, 0, 0);
+    drawVignetteOn(ctx);
+    drawFog(ctx, th);
+    drawTransition(ctx, game);
     /* 帮助浮层覆盖全部状态（含菜单与对局） */
-    if (game.help) drawHelp(ctx);
+    if (game.help) drawHelp(ctx, th);
+  }
+  function drawVignetteOn(ctx) {
+    ctx.drawImage(vignette, 0, 0);
   }
 
   return {
@@ -830,6 +1199,19 @@ AG.View = (function () {
     /* HUD 文案公开纯函数面（绘制与机械锚共用同一实现） */
     itemsText: itemsText,
     entAmmoText: entAmmoText,
-    actorHudName: actorHudName
+    actorHudName: actorHudName,
+    /* 暮光战线新增公开面（机械锚与绘制共用同一实现） */
+    themeOf: themeOf,
+    glowAlpha: glowAlpha,
+    titleProgress: titleProgress,
+    transitionMask: transitionMask,
+    atmosVel: atmosVel,
+    atmosPos: atmosPos,
+    ridgeOffset: ridgeOffset,
+    ridgeY: ridgeY,
+    /* 天空动态层时间动态（diag_art_tokens SD 组锚面） */
+    starTwinkle: starTwinkle,
+    cloudX: cloudX,
+    auroraWob: auroraWob
   };
 })();
