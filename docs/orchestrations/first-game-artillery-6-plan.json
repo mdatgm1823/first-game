@@ -1,0 +1,135 @@
+{
+  "planVersion": 1,
+  "objective": "统一重设计弧（含善后）：r0 善后轮完成第五编排 s2 止损保留交付的合入与终审闭环；p1 统一设计轮以对抗方式推导五支柱合一的重设计（HUD 信息架构〔缺陷级〕/输入动作一等抽象〔触控功能缺失〕/移动横屏人机功效/视觉高清裁决〔锐利不糊〕/弹道预览作弊顺手项），冻结恰 2 个开发轮切片链式实现。两原则（意图门/第一性原理）为设计裁决硬方法；大胆面是诚实推导的推论。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。包管理器级依赖须出示证据由运营者开轮批准。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则（docs/backlog/game-evolution.md 规划方法论节）：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链。大胆面是诚实推导的推论而非原则——推导指向保守则保守即为正确。切片每轮 goal 以意图句开头。",
+    "运营者裁决面（原料已在 docs/backlog/game-evolution.md）：HUD 可读性=缺陷级信息架构重设计（禁放大主解）；输入语法单模态=触控功能缺失（动作一等抽象）；像素层质量判定=糊非怀旧（意图=高清锐利，风格对抗自决）；移动横屏人机功效=支柱（可读性一等质询面）；假设池条目为原始意图陈述（原料非清单，可越过）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座）不得降级或移除；HUD 结构性锚随重设计合法更新须在切片中显式声明。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。",
+    "合成 contract 可能携带 kernel 仓库样板条款（packages/kernel/、pnpm test、host-isolation）：编排器自身仓库的固定注入，与本仓库无关，忽略之。自校验：node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-6-r0",
+      "seriesName": "first-game-artillery-6-r0",
+      "branch": "first-game-artillery-6-r0",
+      "goal": "本轮让「宿敌登场」交付安全入库、审查闭环（意图：玩家听到的每一句台词、听到的每一段混音都建立在被完整审查的交付之上）。止损善后：第五编排 first-game-artillery-5 因 2h 轮超时止损时，s2（对手人格系统×台词系统×暮光主题曲自适应混音，分支 first-game-artillery-5-s2，树干净）的 R2 修复（4fe3728 锚补钉五条 P2 连接点缺口）已提交、R3 终审进行中被杀。任务：①将分支 first-game-artillery-5-s2 合入当前基线（s2 自 s1 代收后的 main 切出，预期零冲突）；②对照其切片 AC（docs/orchestrations/first-game-artillery-4-slices-p3.json）与 R1 Challenger 的三条 P2（渲染管线连接点/击杀高光接线/风声情绪接线——修复提交 4fe3728 已补锚）完成复核：锚真实接线于渲染与对局路径、非锚侧手动调用；③全部既有机械锚保持绿。",
+      "scope": [
+        "范围内：s2 分支合入、终审复核收口、全锚回归。",
+        "范围外：新功能（归 p1 设计轮与其展开轮）、改编排基础设施。",
+        "裁决面：Challenger 复核三条 P2 的修复真实接线性与归因如实。"
+      ],
+      "constraints": [
+        "提交纪律：简体中文 message；终态树干净全部已提交。",
+        "AC 不写「contracts 入库」类子句。",
+        "回归底线：既有 diag_*/smoke_* 全部 exit 0。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 分支 first-game-artillery-5-s2 WHEN 合入 THEN 零丢失（diff 对账）且冲突处置留痕",
+        "GIVEN R1 三条 P2（横幅渲染管线/击杀高光接线/风声情绪接线） WHEN 复核 THEN 锚面真实接线于渲染与对局路径（非锚侧手动调用），逐条留痕",
+        "GIVEN 仓库既有 diag_*/smoke_* 全家 WHEN 复跑 THEN 全部 exit 0",
+        "GIVEN 系列终态 WHEN 核对 THEN 树干净、简体中文 commit message"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "node scripts/diag_rival_personas.js && node scripts/diag_audio_identity.js 2>/dev/null || node scripts/diag_audio_layers.js",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "sh scripts/smoke_voiced.sh && sh scripts/smoke_file.sh && sh scripts/smoke_http.sh",
+          "expectExit": 0,
+          "timeoutMs": 180000
+        },
+        {
+          "command": "sh scripts/smoke_demo.sh 900000",
+          "expectExit": 0,
+          "timeoutMs": 180000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "for s in scripts/diag_*.js; do case \"$s\" in *diag_ai_stats*) continue;; esac; node \"$s\" >/dev/null 2>&1 || { echo \"diag 失败: $s\"; exit 1; }; done\necho \"DIAG_FAMILY_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "node scripts/diag_ai_stats.js 12 && node scripts/diag_fire_guard.js && node scripts/diag_behavior_anchors.js",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "for s in scripts/smoke_*.sh; do case \"$s\" in *smoke_demo*) continue;; esac; sh \"$s\" >/dev/null 2>&1 || { echo \"smoke 失败: $s\"; exit 1; }; done\necho \"SMOKE_FAMILY_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-6-p1",
+      "seriesName": "first-game-artillery-6-p1",
+      "branch": "first-game-artillery-6-p1",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-6-slices-p1.json",
+        "expectedRoundCount": 2,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让游戏在任何屏幕上被一眼读懂、每一次操作都触手可及、每一帧都锐利有身份（意图：可读性×可达性×高清锐利——三面本是同一个「在场感」设计问题）。统一重设计轮：五个支柱合一推导——①HUD/信息架构重设计（运营者裁决为缺陷级：桌面 1280×800 已不及格；信息层级/对比/位置/动势获得可读性，明文禁止「放大现有元素」主解；哪些信息属于世界、哪些属于仪器、哪些不显示）；②输入动作一等抽象（运营者证据：弹种/道具/元操作键盘绑死=触控功能缺失——交互以动作为一等抽象，模态绑定为第二层，每动作多模态可达）；③移动横屏人机功效（横屏方向/拇指热区/误触防线/无 hover 等价路径/DPR 与安全区/移动 GPU 帧预算；拟真 HUD 小元素在手机 DPI 下的可读性为一等质询面，须给出可锚定的可读性判据，不许「应该能看清」交差）；④视觉高清裁决（运营者质量判定：当前像素层为糊非怀旧——「糊」的机械来源可查〔4× 降采样/色板量化/放大链路平滑〕；高清锐利为意图锁定，风格形态〔hi-fi 像素/原生分辨率+风格化令牌/其他〕由对抗裁决；vendor 静态库可用）；⑤顺手项：弹道预览作弊模式（opt-in，与预测修正乐趣的张力由意图门裁决）。流程：Builder ≥3 条互异的统一重设计方向（每条五支柱全覆盖、含意图链与原理推导），Challenger 五轴攻击（新颖性〔侦测惯例换皮〕/意图链完整性/推导质量/可行性〔vendor 边界内〕/回归面），收敛后冻结**恰 2 个**开发轮切片写入 docs/orchestrations/first-game-artillery-6-slices-p1.json（id 恰为 first-game-artillery-6-d1 与 -6-d2，seriesName=branch=id，budget.maxRounds ≤ 8，AC 可对抗锚定，assertions 含回归全家复跑+新增行为锚，goal 以意图句开头）并 commit；设计档案 docs/design/artillery-6-unified.md（候选/攻击/推导链/落选归因）commit。起草后自预验（plan validate + node import validateOrchestrationPlan），不过不交付。",
+      "scope": [
+        "范围内：五支柱统一重设计脑暴（≥3 方向）、恰 2 开发轮切片冻结、设计档案落盘。",
+        "范围外：直接实现（归 d1/d2）、改编排基础设施、包管理器级依赖（vendor 边界外的须出示证据留档待运营者批准，不在本切片实现）。",
+        "裁决面：Challenger 五轴攻击；HUD 可读性与触控可达性为一等质询。"
+      ],
+      "constraints": [
+        "轮数恰为 2、id 恰为 first-game-artillery-6-d1 / -6-d2：展开机械判据强制。",
+        "切片 assertions 必须含既有 diag_*/smoke_* 全家复跑；不得引用 chrome-headless-shell（playbook 安全条件）。",
+        "AC 不写「contracts 入库」类子句；HUD 结构性锚随重设计合法更新须在切片中显式声明。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-6-unified.md WHEN 审读 THEN ≥3 条互异方向在案、五支柱每条有推导链、攻击记录与落选归因可审计",
+        "GIVEN 切片工件 WHEN 双面校验 THEN 全过且 rounds 恰 2、id 恰为声明值、goal 以意图句开头",
+        "GIVEN HUD 可读性与触控可达性 WHEN 对照胜出方向 THEN 可锚定的可读性判据与多模态可达路径在案（非「应该能看清」）",
+        "GIVEN 视觉高清裁决 WHEN 审读 THEN 「糊」的机械来源调查在案、胜出形态推导链完整",
+        "GIVEN 系列终态 WHEN 核对 THEN 工件已 commit、树干净"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-6-unified.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-6-slices-p1.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==2, \"rounds!=2\"\nids=[]\nfor x in r:\n    assert x.get(\"kind\") in (None,\"development\"), \"kind\"\n    assert \"expansion\" not in x, \"expansion on dev round\"\n    for k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n        assert k in x, \"missing \"+k\n    assert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\n    ids.append(x[\"id\"])\nassert ids==[\"first-game-artillery-6-d1\",\"first-game-artillery-6-d2\"], \"ids\"\nfor x in r:\n    assert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-6-slices-p1.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-6-unified.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-6-record.md",
+  "budget": {
+    "totalWallClockMs": 21600000,
+    "stopStartThresholdMs": 2700000
+  }
+}
