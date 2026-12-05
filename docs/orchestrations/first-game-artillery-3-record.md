@@ -77,3 +77,10 @@
 - freeze assertion[23]：verdict=passed exit=0（期望 0）command="node scripts/diag_camera.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-3/assertions/first-game-artillery-3-i1/attempt-1/23.json
 - freeze assertion[24]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"SYNTAX_ALL_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-3/assertions/first-game-artillery-3-i1/attempt-1/24.json
 - squash 代收：4b343c4778f7c1cf331f001837a5d42c5960ccbf（branch=first-game-artillery-3-i1）
+
+### 运行中补记二（2026-12-05 04:26，运营者会话）
+
+运营者于 i2 进行中追加指令：「趣味性上还要大幅加强」。处置：在跑实例不动（i2 机制突破即趣味主轮，
+反弹弹/三新弹种/限时决斗在途）；候选池增补六方向（节奏多样性/对手性格化/时刻设计/成长赌注/
+物理趣味/开放池）已 commit——i3/i4 的迭代 worktree 在其轮准备时将含该文件，会话与其 Challenger
+可感知此优先级；第三编排收官后以剩余墙钟起第四编排专攻趣味性（规划直接消费增补池）。
