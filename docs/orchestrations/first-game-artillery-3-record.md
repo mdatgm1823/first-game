@@ -84,3 +84,12 @@
 反弹弹/三新弹种/限时决斗在途）；候选池增补六方向（节奏多样性/对手性格化/时刻设计/成长赌注/
 物理趣味/开放池）已 commit——i3/i4 的迭代 worktree 在其轮准备时将含该文件，会话与其 Challenger
 可感知此优先级；第三编排收官后以剩余墙钟起第四编排专攻趣味性（规划直接消费增补池）。
+### 预算结算 stopped_assertion_failed （2026-12-05T01:37:29.364Z）
+
+- 编排实例：first-game-artillery-3 budget-settlement stopped_assertion_failed 7df09ca10aa79f106f13bbe1e92e0995355775adf1aa97bdc570c396cb116982
+- 预算：totalWallClockMs=18000000ms，stopStartThresholdMs=3600000ms
+- 锚 startedAt：2026-12-04T23:24:55.651Z
+- 预算线（startedAt + totalWallClockMs）：2026-12-05T04:24:55.651Z
+- 终态时间戳：2026-12-05T01:37:29.352Z
+- 超线：-10046299ms（终态时间戳 − 预算线；正值即穿越预算线）
+
