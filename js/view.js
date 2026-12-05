@@ -30,17 +30,38 @@ AG.View = (function () {
     return d ? d.name : '老兵';
   }
 
+  /* 对手人格 label（难度选择器同构）：中立显示缺省名；可选人格显示
+   * 军衔 · 代号（身份层：宿敌可被称呼与记忆）。 */
+  function personaLabel(game) {
+    var R = AG.Rivals;
+    if (!R) return '中立';
+    var id = R.normalize(game && game.persona);
+    if (id === R.NEUTRAL_ID) return '中立（无档案）';
+    var p = R.PERSONAS[id];
+    return p ? p.rank + ' · ' + p.code : '中立（无档案）';
+  }
+
   function menuButtons(game) {
-    /* 八入口布局（活局战场加入）：间距 48 紧凑重排（48/44 高交替不变语义） */
+    /* 九入口布局（对手人格选择加入——难度选择器同构，插在对局配置区末）：
+     * h=42 / 步长 45 紧凑重排（语义不变：id 序 diff→start→timed→wild→
+     * two→demo→persona→settings→help；既有按钮相对次序保持——
+     * buttons 索引消费面 diag_motion [1]='start' 不破） */
+    var y = 288, step = 45, h = 42;
+    function btn(id, label) {
+      var b = { id: id, x: W / 2 - 150, y: y, w: 300, h: h, label: label };
+      y += step;
+      return b;
+    }
     return [
-      { id: 'diff', x: W / 2 - 150, y: 288, w: 300, h: 44, label: 'AI 难度：' + difficultyLabel(game) + ' ▸' },
-      { id: 'start', x: W / 2 - 150, y: 340, w: 300, h: 44, label: '开始游戏（对抗 AI）' },
-      { id: 'timed', x: W / 2 - 150, y: 392, w: 300, h: 44, label: '限时决斗（' + (tokens.TIMED ? tokens.TIMED.turnSeconds : 15) + ' 秒/回合）' },
-      { id: 'wild', x: W / 2 - 150, y: 444, w: 300, h: 44, label: '活局战场（事件 · 规则武器）' },
-      { id: 'two', x: W / 2 - 150, y: 496, w: 300, h: 44, label: '双人热座（P1/P2 轮流）' },
-      { id: 'demo', x: W / 2 - 150, y: 548, w: 300, h: 44, label: '观看 AI 演示' },
-      { id: 'settings', x: W / 2 - 150, y: 600, w: 300, h: 44, label: '设 置' },
-      { id: 'help', x: W / 2 - 150, y: 652, w: 300, h: 44, label: '操作说明' }
+      btn('diff', 'AI 难度：' + difficultyLabel(game) + ' ▸'),
+      btn('start', '开始游戏（对抗 AI）'),
+      btn('timed', '限时决斗（' + (tokens.TIMED ? tokens.TIMED.turnSeconds : 15) + ' 秒/回合）'),
+      btn('wild', '活局战场（事件 · 规则武器）'),
+      btn('two', '双人热座（P1/P2 轮流）'),
+      btn('demo', '观看 AI 演示'),
+      btn('persona', '对手人格：' + personaLabel(game) + ' ▸'),
+      btn('settings', '设 置'),
+      btn('help', '操作说明')
     ];
   }
   function overButtons() {
@@ -655,6 +676,24 @@ AG.View = (function () {
       ctx.fillText(bt.text, W / 2, 74);
       ctx.globalAlpha = 1;
     }
+    /* 对手台词横幅（无线电口吻；驻留计时由 game 侧固定步长时钟逻辑步推进，
+     * 渲染只读取——与回合横幅错位同屏：banner y=74、radio y=112，
+     * 限时决斗计时条下方 y≈108 不冲突） */
+    if (game.radio && game.radio.t < game.radio.dur) {
+      var rt = game.radio;
+      var rAlpha = rt.t < 0.25 ? rt.t / 0.25 : (rt.t > rt.dur - 0.35 ? (rt.dur - rt.t) / 0.35 : 1);
+      ctx.globalAlpha = Math.max(0, Math.min(1, rAlpha));
+      ctx.font = '600 18px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#e8a08a';
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+      ctx.lineWidth = 3.5;
+      var rText = '◉ ' + rt.text;
+      ctx.strokeText(rText, W / 2, 112);
+      ctx.fillText(rText, W / 2, 112);
+      ctx.globalAlpha = 1;
+    }
 
     /* 底栏已移除（拟真现场 HUD：操作型信息迁移到操作现场——量角器弧/
      * 蓄力环/径向反馈轮/弹种徽标/键位幽灵标签，战场视野归还）。顶栏
@@ -1150,12 +1189,12 @@ AG.View = (function () {
       ['Q / E', '使用道具：修复包 / 护盾（消耗本回合）'],
       ['空格 或 回车', '发射'],
       ['鼠标拖拽', '从炮台拖出方向与力度，松开发射'],
-      ['P 或 Esc', '暂停 / 继续（对局中；面板在位先关面板）'],
-      ['M', '静音 / 取消静音'],
+      ['P / Esc', '暂停或继续（对局中；面板在位先关面板）；菜单/胜负面 Esc 回主菜单'],
+      ['M / R', '静音切换 / 重开一局'],
       ['H', '打开 / 关闭本说明'],
-      ['R', '重开一局'],
-      ['Esc（菜单/胜负）', '回到主菜单'],
-      ['现场仪器', '量角器弧随调整淡入 · 蓄力环显拖拽力度 · 切弹/道具弹出反馈轮 · 键位标注用后逐项淡出']
+      ['现场仪器', '量角器弧随调整淡入 · 蓄力环显拖拽力度 · 切弹/道具弹出反馈轮 · 键位标注用后逐项淡出'],
+      ['对手人格', '主菜单选择（缺省中立）：AI 对手按人格行动、使用道具并发无线电台词'],
+      ['暮光主题曲', 'BGM 为同一动机的五支变奏；战况越险配乐越紧（绝境时切换绝境令）']
     ];
     ctx.font = '500 17px ' + FONT;
     for (var i = 0; i < rows.length; i++) {

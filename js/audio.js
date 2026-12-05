@@ -4,10 +4,32 @@
  * i2 分层面：
  *   - 爆炸三层：低频冲击层（<80Hz，仅威力档出现）+ 噪声碎裂层（随威力增强）
  *     + 可选回声尾（威力档）；威力参数 level（1=小档 / 1.4=大档，兼容布尔签名）。
- *   - 环境风声：循环噪声 + 带通，增益与滤波频率随风力强度单调调制。
- *   - 合成 BGM：菜单 / 对局两套程序化音序（每帧 tick 推进相位调度音符，
- *     挂在游戏固定步长时钟路径上——暂停冻结时调度随之停走）。
- *   - 命中音高随等级分层（graze/near/direct/kill 单调上行）。 */
+ *   - 环境风声：循环噪声 + 带通，增益与滤波频率随风力强度单调调制；
+ *     情绪参数（mood，缺省 0）随战况张力同向单调加深（缺省路径逐位不变）。
+ *   - 命中音高随等级分层（graze/near/direct/kill 单调上行）。
+ * 暮光主题曲（p3 切片「有声的对手戏」声音侧）：
+ *   - MOTIF 动机材料：频率序列纯数据（A 自然小调 + 纯五度骨架的六音短动机）；
+ *   - 五变奏 menu/play/victory/defeat/desperation：全部为材料的确定性变换
+ *     （循环移位 rotation × 半音移调 transpose × 节拍缩放 beat × 配器波形
+ *     waves）——变奏与材料共享音程向量结构（相邻半音差排序后逐位相等，
+ *     机械可判），变奏间两两可区分（频率序列 / 节拍 / 配器互异）。
+ *   - battleTension 战况张力纯函数（HP 占比差 + 残血输入）→ 混音参数单调
+ *     映射（play 变奏紧张层增益 / 风声情绪参数）；张力越过阈值确定性切换
+ *     desperation 变奏（play 态调度面）。
+ *   - victory / defeat 音效使用动机变奏（旧独立四音序列移除）。
+ *
+ * —— 事件音效情绪语义表（情绪功能文档化：每个事件的声音讲什么） ——
+ *   发射   shoot()          行动宣告：炮口即是发言权
+ *   爆炸   explode(level)   结局揭示：威力档 = 揭示幅度（低频层只给大结局）
+ *   命中   hitTank(level)   反馈梯度：四级音高上行（擦过→击杀）
+ *   风声   updateWind()     环境呼吸：风力可听；情绪参数随战况加深
+ *   BGM    tickMusic()      局势基调：动机变奏随状态与张力调度
+ *   blip   blip(freq)       对手在场：无线电滴声 = 人格专属音高（动机移调）
+ *   告急   desperate()      绝境警号：残血的一次性听觉签名
+ *   高光   killHighlight()  决胜署名：击杀时刻的动机碎片上行
+ * —— 命名纪律（暮光军语，纪律表见 js/rivals.js 头注释与设计档案 §四.③）：
+ *   变奏名（menu 晨号 / play 行军 / victory 凯旋 / defeat 落幕 /
+ *   desperation 绝境令）取军语功能名，人格代号取世界观意象。 */
 AG.Audio = (function () {
   var ctx = null;
   var master = null;
@@ -16,6 +38,7 @@ AG.Audio = (function () {
   var musicOn = true;
   var amb = null;          // 风声环境层 {src, filter, gain}
   var music = { state: null, phase: 0, step: 0 };
+  var tension = 0;         // 战况张力（0..1，game 每逻辑步 setTension 单点写入）
 
   function ensure() {
     if (muted) return;
@@ -117,36 +140,113 @@ AG.Audio = (function () {
     }
   }
 
-  /* —— 合成 BGM（菜单 / 对局两套音序；调度挂在游戏固定步长时钟上：
-   * 每帧 tick 推进相位、到拍即调度一个短音——暂停冻结时游戏 update 短路、
-   * tickMusic 不被调用，BGM 自然停走；静音 / 无手势时零节点创建。） —— */
-  var MUSIC_PATTERNS = {
-    menu: [220.0, 277.18, 329.63, 415.30, 329.63, 277.18], /* 明亮琶音 */
-    play: [174.61, 220.0, 261.63, 220.0, 207.65, 174.61]   /* 低沉推进 */
+  /* —— 暮光主题曲：MOTIF 动机材料与五变奏 ——
+   * 材料：A3 起的六音短动机（A3-E4 纯五度骨架 + A 自然小调音级）。
+   * 变奏 = 材料 × 确定性变换（rot 循环移位起音索引 / transpose 半音移调 /
+   * beat 节拍缩放 / waves 配器波形表）；循环移位保持音程多重集 = 与材料
+   * 共享音程向量结构（diag_audio_identity 机械锚面）。
+   * 调度：menu/play/desperation 走 tickMusic 循环调度（play 态张力 ≥
+   * DESPERATION_T 确定性切换 desperation 变奏）；victory/defeat 由
+   * victory()/defeat() 一次性整条播放（旧独立四音序列移除）。 */
+  var MOTIF = [220.0, 329.63, 392.0, 440.0, 523.25, 440.0];
+  var VARIANTS = {
+    /* 晨号：动机原序原调（菜单的平静陈述） */
+    menu: { rot: 0, transpose: 0, beat: 0.42, waves: ['triangle'], vol: 0.05 },
+    /* 行军：动机自第 3 音重入、下移纯五度（对局的低沉推进） */
+    play: { rot: 2, transpose: -5, beat: 0.5, waves: ['triangle'], vol: 0.04 },
+    /* 凯旋：动机原序上移大三度、急节拍双层配器（胜利一次性） */
+    victory: { rot: 0, transpose: 4, beat: 0.16, waves: ['square', 'triangle'], vol: 0.24 },
+    /* 落幕：动机自第 4 音重入、下移纯五度、缓拍单层（失败一次性） */
+    defeat: { rot: 3, transpose: -7, beat: 0.18, waves: ['sine'], vol: 0.26 },
+    /* 绝境令：行军的紧张变奏——再上移纯一度、节拍压缩、方波配器 */
+    desperation: { rot: 2, transpose: -4, beat: 0.28, waves: ['square'], vol: 0.055 }
   };
+  var TRANSPOSE_STEP = Math.pow(2, 1 / 12);
+
+  function variantSeq(v) {
+    var seq = [];
+    for (var i = 0; i < MOTIF.length; i++) {
+      seq.push(MOTIF[(i + v.rot) % MOTIF.length] * Math.pow(TRANSPOSE_STEP, v.transpose));
+    }
+    return seq;
+  }
+
+  /* —— 战况张力（game 每逻辑步单点写入；缺省 0 = 既有混音逐位不变） —— */
+  function setTension(t) {
+    if (typeof t !== 'number' || !isFinite(t)) t = 0;
+    tension = t < 0 ? 0 : (t > 1 ? 1 : t);
+  }
+  function getTension() {
+    return tension;
+  }
+
+  /* battleTension 战况张力纯函数：HP 占比差 + 残血输入 → [0,1] 张力。
+   * 单调：玩家占比降 → 张力升；敌占比升 → 张力升；玩家残血（playerLow）
+   * 加成 0.2；边界值确定（clamp01）：碾压 (1,0,false)=0、濒败 (0,1,true)=1。 */
+  function battleTension(playerRatio, enemyRatio, playerLow) {
+    var pr = (typeof playerRatio === 'number' && isFinite(playerRatio)) ? playerRatio : 1;
+    var er = (typeof enemyRatio === 'number' && isFinite(enemyRatio)) ? enemyRatio : 0;
+    var base = ((er - pr + 1) / 2) * 0.8;
+    var t = base + (playerLow ? 0.2 : 0);
+    return t < 0 ? 0 : (t > 1 ? 1 : t);
+  }
+  /* 张力 → 风声情绪参数（单调同源映射；缺省混音面 windMood(0)=0） */
+  function windMood(t) {
+    if (typeof t !== 'number' || !isFinite(t)) return 0;
+    return t < 0 ? 0 : (t > 1 ? 1 : t);
+  }
+
+  /* —— 合成 BGM（动机变奏调度；调度挂在游戏固定步长时钟上：
+   * 每帧 tick 推进相位、到拍即调度一个短音——暂停冻结时游戏 update 短路、
+   * tickMusic 不被调用，BGM 自然停走；静音 / 无手势时零节点创建。）
+   * play 态张力混音：音符音量随张力单调加深（0.04 → 0.07）；张力 ≥
+   * DESPERATION_T（0.8）确定性切换 desperation 绝境令变奏。 */
+  var DESPERATION_T = 0.8;
   function tickMusic(stateName, dt) {
     if (!ready() || !musicOn) return;
-    var pat = MUSIC_PATTERNS[stateName];
-    if (!pat) return;
+    var v = VARIANTS[stateName];
+    if (!v) return;
     try {
       if (music.state !== stateName) {
         music.state = stateName;
         music.phase = 0;
         music.step = 0;
       }
+      var useV = v;
+      if (stateName === 'play' && tension >= DESPERATION_T) {
+        useV = VARIANTS.desperation;
+      }
       music.phase += dt;
-      var beat = stateName === 'menu' ? 0.42 : 0.5;
-      while (music.phase >= beat) {
-        music.phase -= beat;
-        var f = pat[music.step % pat.length];
+      while (music.phase >= useV.beat) {
+        music.phase -= useV.beat;
+        var seq = variantSeq(useV);
+        var f = seq[music.step % seq.length];
         music.step += 1;
-        tone(f, f, beat * 1.7, stateName === 'menu' ? 0.05 : 0.04, 'triangle');
+        var vol = useV.vol + (stateName === 'play' ? tension * 0.03 : 0);
+        for (var w = 0; w < useV.waves.length; w++) {
+          tone(f, f, useV.beat * 1.7, vol, useV.waves[w]);
+        }
       }
     } catch (e) { /* 忽略 */ }
   }
 
-  /* —— 环境风声：循环噪声 + 带通；增益与滤波频率随风力强度（0..1）单调调制 —— */
-  function updateWind(wind) {
+  /* 变奏一次性整条播放（victory/defeat 音效动机化；旧独立四音序列移除） */
+  function playVariantOnce(v) {
+    if (!ready()) return;
+    try {
+      var seq = variantSeq(v);
+      for (var i = 0; i < seq.length; i++) {
+        for (var w = 0; w < v.waves.length; w++) {
+          tone(seq[i], seq[i] * 0.995, Math.max(0.12, v.beat * 1.8), v.vol, v.waves[w], i * v.beat);
+        }
+      }
+    } catch (e) { /* 忽略 */ }
+  }
+
+  /* —— 环境风声：循环噪声 + 带通；增益与滤波频率随风力强度（0..1）单调
+   * 调制；情绪参数 mood（战况张力，缺省 0）同向单调加深——缺省路径
+   * （不传 mood）参数面与既有行为逐位一致。 —— */
+  function updateWind(wind, mood) {
     if (!ready()) return;
     try {
       if (!amb) {
@@ -169,9 +269,10 @@ AG.Audio = (function () {
         src.start(0);
         amb = { src: src, filter: filt, gain: g };
       }
+      var m = (typeof mood === 'number' && isFinite(mood)) ? (mood < 0 ? 0 : (mood > 1 ? 1 : mood)) : 0;
       var strength = Math.min(1, Math.abs(wind) / 10); /* 0..1 单调 */
-      amb.gain.gain.value = 0.015 + strength * 0.085;
-      amb.filter.frequency.value = 320 + strength * 780;
+      amb.gain.gain.value = 0.015 + strength * 0.085 + m * 0.03;
+      amb.filter.frequency.value = 320 + strength * 780 + m * 140;
     } catch (e) { /* 忽略 */ }
   }
 
@@ -196,6 +297,14 @@ AG.Audio = (function () {
     musicEnabled: function () { return musicOn; },
     updateWind: updateWind,
     tickMusic: tickMusic,
+    setTension: setTension,
+    tension: getTension,
+    battleTension: battleTension,
+    windMood: windMood,
+    DESPERATION_T: DESPERATION_T,
+    MOTIF: MOTIF,
+    VARIANTS: VARIANTS,
+    variantSeq: variantSeq,
 
     /* —— 具体音效 —— */
     shoot: function () {
@@ -224,6 +333,28 @@ AG.Audio = (function () {
       tone(f, f * 0.55, 0.12, 0.35, 'square');
       tone(f * 1.44, f * 0.9, 0.08, 0.2, 'sine', 0.04);
     },
+    /* radio blip：对手在场的无线电滴声（双滴：人格音高短滴 + 纯五度回滴）。
+     * freq 由人格派生自 MOTIF 基频（AG.Rivals.blipFreqOf）；静音/无手势时
+     * 内部 ready 门禁零操作——台词文本面不受影响。 */
+    blip: function (freq) {
+      var f = (typeof freq === 'number' && isFinite(freq) && freq >= 20) ? freq : 220;
+      tone(f, f * 0.92, 0.05, 0.22, 'square');
+      tone(f * 1.5, f * 1.4, 0.04, 0.14, 'square', 0.07);
+    },
+    /* 绝境告急音：残血的一次性听觉签名（低鸣双层，<200Hz 起振——
+     * 与命中四级 700Hz+ 频率面互异）。 */
+    desperate: function () {
+      tone(150, 90, 0.5, 0.3, 'sawtooth');
+      tone(96, 64, 0.7, 0.22, 'sine', 0.08);
+    },
+    /* 击杀高光音：决胜时刻的动机碎片上行（MOTIF 前四音上移八度）——
+     * p2 归档的高光运镜面的听觉承接。 */
+    killHighlight: function () {
+      var seq = [MOTIF[0] * 2, MOTIF[2] * 2, MOTIF[3] * 2, MOTIF[4] * 2];
+      for (var i = 0; i < seq.length; i++) {
+        tone(seq[i], seq[i], 0.14, 0.28, 'triangle', i * 0.09);
+      }
+    },
     move: function () {
       tone(340, 340, 0.03, 0.08, 'square');
     },
@@ -236,17 +367,13 @@ AG.Audio = (function () {
     turnChange: function () {
       tone(300, 450, 0.14, 0.15, 'sine');
     },
+    /* 凯旋：动机变奏一次性整条（旧独立四音上行序列移除） */
     victory: function () {
-      var seq = [392, 523, 659, 784];
-      for (var i = 0; i < seq.length; i++) {
-        tone(seq[i], seq[i], 0.28, 0.3, 'triangle', i * 0.16);
-      }
+      playVariantOnce(VARIANTS.victory);
     },
+    /* 落幕：动机变奏一次性整条（旧独立四音下行序列移除） */
     defeat: function () {
-      var seq = [392, 330, 262, 196];
-      for (var i = 0; i < seq.length; i++) {
-        tone(seq[i], seq[i] * 0.97, 0.32, 0.3, 'triangle', i * 0.18);
-      }
+      playVariantOnce(VARIANTS.defeat);
     }
   };
 

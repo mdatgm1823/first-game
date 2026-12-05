@@ -13,8 +13,11 @@
  *   C 组（环境风声——AC6「风声参数随风力单调调制」）：
  *     C1 updateWind(0)→(5)→(10)：增益与带通频率单调递增；
  *     C2 |wind| 相同方向相反（±6）：调制参数相同（强度按幅值）。
- *   D 组（合成 BGM——AC6「菜单/对局 BGM 调度存在且静音后零节点创建」）：
- *     D1 菜单态泵帧有音符调度；D2 对局态音序与菜单不同；
+ *   D 组（合成 BGM——AC6「菜单/对局 BGM 调度存在且静音后零节点创建」；
+ *        暮光主题曲动机化后 D 组数值面按动机方向更新，语义锚逐条存活：
+ *        D1 调度在场 / D2 两态音序不同（且起音=动机材料移调派生可判——
+ *        menu=材料原调原序、play=行军变奏移调派生）/ D3 静音零节点）：
+ *     D1 菜单态泵帧有音符调度；D2 对局态音序与菜单不同（动机移调派生）；
  *     D3 静音后泵帧零节点创建（一键全关）。
  *   E 组（音量面——设置持久化的生效面）：setVolume(0.75) → master.gain=0.75。
  *   F 组（命中音高分层）：hitTank 四级起振频率严格单调上行。
@@ -230,7 +233,13 @@ function check(name, cond) {
   var playFreqs = playOscs.map(function (n) { return n.frequency.events[0].v; });
   var distinct = menuFreqs.length > 0 && playFreqs.length > 0
     && menuFreqs[0] !== playFreqs[0];
-  check('D2 对局态 BGM 音序与菜单不同（菜单起音 ' + menuFreqs[0] + ' vs 对局起音 ' + playFreqs[0] + '）', distinct);
+  /* 动机派生面：菜单起音 = MOTIF 材料原调原序首音、对局起音 = 行军变奏
+   * 移调派生首音（调度面消费动机变奏的接线锚；变奏共享结构的本体在
+   * diag_audio_identity I 组）。 */
+  var motifDerived = Math.abs(menuFreqs[0] - AG.Audio.MOTIF[0]) < 0.01
+    && Math.abs(playFreqs[0] - AG.Audio.variantSeq(AG.Audio.VARIANTS.play)[0]) < 0.01;
+  check('D2 对局态 BGM 音序与菜单不同（菜单起音 ' + menuFreqs[0] + ' vs 对局起音 ' + playFreqs[0]
+    + '）且为动机移调派生（menu=MOTIF[0]、play=行军变奏首音）', distinct && motifDerived);
 
   AG.Audio.setMuted(true);
   mark = NODES.length;

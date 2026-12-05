@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>对手戏冒烟 harness（测试脚手架，非产品页面）</title>
+</head>
+<body>
+<!-- 冒烟 harness：iframe 加载产品入口 index.html，
+     校验宿敌登场（对手人格 × 台词 × 音频身份）的浏览器公开面：
+       w1 canvas 加载后非空挂载（产品入口加载）；
+       w2 人格选择器在位（菜单按钮面含 id=persona、label 含「对手人格」）；
+       w3 对局泵帧零异常（真实开局 + 两帧渲染主路径，headless 安全）；
+       w4 台词横幅公开面（开局问候 radio 横幅 = 人格 greet 台词、
+          驻留字段形状 text/t/dur 齐备）；
+       w5 音频身份公开面（MOTIF 材料与五变奏、battleTension 纯函数在位）。
+     汇总以 [voiced-smoke] verdict 输出到控制台（shell 侧 grep 裁决）。
+     注意：headless 无手势——音频恒零触碰（台词文本面照常即 T5 纪律的
+     浏览器面），冒烟断言全部走公开状态面与渲染零异常。 -->
+<iframe id="f" src="../index.html" width="1280" height="800"></iframe>
+<script>
+(function () {
+  var f = document.getElementById('f');
+  var results = {};
+
+  function log(msg) { console.log('[voiced-smoke] ' + msg); }
+
+  function pump() {
+    try {
+      var w = f.contentWindow;
+      if (!w || !w.AG || !w.AG.Game || !w.AG.View || !w.AG.Rivals || !w.document) return;
+      var g = w.AG.Game.game;
+      var doc = w.document;
+      var canvas = doc.getElementById('game');
+      if (!results.w1) {
+        var nonEmpty = canvas && canvas.width >= 100 && canvas.height >= 100;
+        results.w1 = nonEmpty ? 'ok' : 'bad';
+        log('w1 canvas-mounted ' + results.w1 + ' size=' + (canvas ? canvas.width + 'x' + canvas.height : 'none'));
+      }
+      if (!results.w2) {
+        var btns = w.AG.View.buttons(g);
+        var pb = null;
+        btns.forEach(function (b) { if (b.id === 'persona') pb = b; });
+        results.w2 = (pb && pb.label.indexOf('对手人格') >= 0 && pb.label.indexOf('中立') >= 0)
+          ? 'ok' : 'bad';
+        log('w2 persona-picker ' + results.w2 + ' label=' + (pb ? pb.label : 'none'));
+      }
+      if (!results.w5) {
+        var V = w.AG.Audio.VARIANTS;
+        var keys = ['menu', 'play', 'victory', 'defeat', 'desperation'];
+        var faces = typeof w.AG.Audio.MOTIF === 'object' && w.AG.Audio.MOTIF.length >= 5
+          && keys.every(function (k) { return V && !!V[k]; })
+          && typeof w.AG.Audio.battleTension === 'function'
+          && typeof w.AG.Audio.setTension === 'function';
+        var tensionOk = w.AG.Audio.battleTension(0, 1, true) === 1
+          && w.AG.Audio.battleTension(1, 0, false) === 0;
+        results.w5 = faces && tensionOk ? 'ok' : 'bad';
+        log('w5 audio-identity ' + results.w5 + ' motif=' + (w.AG.Audio.MOTIF ? w.AG.Audio.MOTIF.length : 0));
+      }
+      if (!results.w4) {
+        /* 台词横幅公开面：选择人格后开局 → 开局问候横幅在位（headless 无
+         * 手势静音纪律下文本面照常——blip 内部 ready 门禁零触碰） */
+        g.persona = 'frost';
+        w.AG.Game.startGame(false);
+        var r = g.radio;
+        var greet = w.AG.Rivals.PERSONAS.frost.lines.greet;
+        var inGreet = false;
+        if (r && typeof r.text === 'string') {
+          for (var i = 0; i < greet.length; i++) if (greet[i] === r.text) inGreet = true;
+        }
+        results.w4 = (r && inGreet && typeof r.t === 'number' && typeof r.dur === 'number'
+          && r.dur > 0) ? 'ok' : 'bad';
+        log('w4 radio-banner ' + results.w4 + ' text=' + (r ? r.text.slice(0, 12) + '…' : 'none')
+          + ' t=' + (r ? r.t.toFixed(2) : '-') + ' dur=' + (r ? r.dur : '-'));
+      }
+      if (!results.w3) {
+        /* 对局泵帧零异常：radio 在场时两帧真实渲染（世界/界面/横幅全路径） */
+        var err = null;
+        try {
+          w.AG.View.render(g, canvas.getContext('2d'));
+          w.AG.View.render(g, canvas.getContext('2d'));
+        } catch (e) { err = e; }
+        var playOk = g.state === 'play' && g.mode === 'pve'
+          && g.tanks.length === 2 && g.tanks[1].name === '中尉 · 霜刃';
+        results.w3 = (!err && playOk) ? 'ok' : 'bad';
+        log('w3 play-pump-render ' + results.w3 + (err ? ' err=' + err.message : '')
+          + ' rival-name=' + g.tanks[1].name);
+        var all = results.w1 === 'ok' && results.w2 === 'ok' && results.w3 === 'ok'
+          && results.w4 === 'ok' && results.w5 === 'ok';
+        log('summary w1=' + results.w1 + ' w2=' + results.w2 + ' w3=' + results.w3
+          + ' w4=' + results.w4 + ' w5=' + results.w5
+          + ' verdict=' + (all ? 'ALL_OK' : 'HAS_BAD'));
+        return true;
+      }
+    } catch (e) { /* 跨帧就绪前静默 */ }
+    return false;
+  }
+
+  f.addEventListener('load', function () {
+    log('iframe-loaded');
+    var iv = setInterval(function () {
+      if (pump()) clearInterval(iv);
+    }, 250);
+    /* 虚拟时间下 setTimeout 照常虚拟化：总观测窗后兜底输出汇总 */
+    setTimeout(function () {
+      clearInterval(iv);
+      if (!pump()) {
+        log('summary TIMEOUT w1=' + (results.w1 || 'n/a') + ' w2=' + (results.w2 || 'n/a')
+          + ' w3=' + (results.w3 || 'n/a') + ' w4=' + (results.w4 || 'n/a')
+          + ' w5=' + (results.w5 || 'n/a') + ' verdict=HAS_BAD');
+      }
+    }, 20000);
+  });
+})();
+</script>
+</body>
+</html>

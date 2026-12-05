@@ -1,7 +1,8 @@
 /* 设置持久化与设置面板的机械锚（开发工具，node 运行，无 DOM 依赖）：
  * stub canvas/document + 可注入形态的 stub localStorage，加载全部产品模块：
  *   S 组（往返一致性——AC2「修改后重新 load 全部字段往返一致」）：
- *     S1 全字段 save→load 往返一致（volume/muted/difficulty/theme/music）；
+ *     S1 全字段 save→load 往返一致（volume/muted/difficulty/theme/music/
+ *     persona）；
  *     S2 逐字段修改后 load 读回一致且其余字段不受扰动；
  *   E 组（防御降级——AC2「存储不可用/读写抛异常 → 静默降级默认值且零异常」）：
  *     E1 无 localStorage 环境（未定义）：load=默认、save=false、零异常；
@@ -18,8 +19,10 @@
  *     P6 菜单态面板在位按 Esc：先关面板留在菜单（面板优先、不触发 toMenu
  *        重置副作用）——经 Input 层真实 keydown 监听器驱动。
  *   A 组（boot 恢复接线）：预置存储后重新 eval game.js（真实 boot 路径），
- *     断言音量/静音/难度/偏好恢复生效（A1）且坏值不致死（A2：损坏 JSON 下
- *     boot 后全默认值）。
+ *     断言音量/静音/难度/偏好/人格恢复生效（A1——persona 读侧恢复面：
+ *     loadSettingsInto 的 normalize 行被删后所选人格刷新即静默回落中立）、
+ *     坏值不致死（A2：损坏 JSON 下 boot 后全默认值）且坏人格 id 经
+ *     AG.Rivals.normalize 兜底回中立（A3）。
  * 用法: node scripts/diag_settings.js */
 var fs = require('fs');
 var path = require('path');
@@ -78,7 +81,7 @@ function throwingStorage() {
 }
 function setStorage(s) { global.localStorage = s; }
 
-var MODULES = ['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'wild.js', 'ai.js', 'view.js', 'input.js', 'game.js'];
+var MODULES = ['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'wild.js', 'ai.js', 'rivals.js', 'view.js', 'input.js', 'game.js'];
 function loadModules() {
   MODULES.forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 }
@@ -94,20 +97,20 @@ function check(name, cond) {
 
 /* —— S 组：往返一致性 —— */
 (function () {
-  var patch = { volume: 0.75, muted: true, difficulty: 'elite', theme: 'desert', music: false };
+  var patch = { volume: 0.75, muted: true, difficulty: 'elite', theme: 'desert', music: false, persona: 'frost' };
   var saved = AG.Settings.save(patch);
   var out = AG.Settings.load();
   var ok = saved === true
     && out.volume === 0.75 && out.muted === true && out.difficulty === 'elite'
-    && out.theme === 'desert' && out.music === false;
-  check('S1 全字段 save→load 往返一致（volume=0.75 muted=true difficulty=elite theme=desert music=false）', ok);
+    && out.theme === 'desert' && out.music === false && out.persona === 'frost';
+  check('S1 全字段 save→load 往返一致（volume=0.75 muted=true difficulty=elite theme=desert music=false persona=frost）', ok);
 
-  var patch2 = { volume: 0, muted: false, difficulty: 'rookie', theme: 'snow', music: true };
+  var patch2 = { volume: 0, muted: false, difficulty: 'rookie', theme: 'snow', music: true, persona: 'ember' };
   AG.Settings.save(patch2);
   var out2 = AG.Settings.load();
   var ok2 = out2.volume === 0 && out2.muted === false && out2.difficulty === 'rookie'
-    && out2.theme === 'snow' && out2.music === true;
-  check('S2 逐字段改写后读回一致（volume=0 muted=false rookie/snow/music=true）', ok2);
+    && out2.theme === 'snow' && out2.music === true && out2.persona === 'ember';
+  check('S2 逐字段改写后读回一致（volume=0 muted=false rookie/snow/music=true persona=ember）', ok2);
 })();
 
 /* —— E 组：防御降级（每形态换一次 stub storage 重新加载模块） —— */
@@ -168,19 +171,21 @@ function check(name, cond) {
     difficulty: 'nightmare',/* 未知枚举 → 默认 veteran */
     theme: 'lava',          /* 未知枚举 → 默认 random */
     music: 1,               /* 非布尔 → 默认 true */
+    persona: 'junk-id',     /* 未知枚举 → 默认 neutral */
     extra: 'junk'           /* 未知字段 → 丢弃 */
   }));
   setStorage(s);
   var out = AG.Settings.load();
   var ok = out.volume === 0.5 && out.muted === false && out.difficulty === 'veteran'
-    && out.theme === 'random' && out.music === true;
+    && out.theme === 'random' && out.music === true && out.persona === 'neutral';
   var s2 = mapStorage();
-  s2.setItem(AG.Settings.KEY, JSON.stringify({ volume: 0.25, difficulty: 'elite' }));
+  s2.setItem(AG.Settings.KEY, JSON.stringify({ volume: 0.25, difficulty: 'elite', persona: 'tomb' }));
   setStorage(s2);
   var out2 = AG.Settings.load();
   var keepOk = out2.volume === 0.25 && out2.difficulty === 'elite'
-    && out2.muted === false && out2.theme === 'random' && out2.music === true;
-  check('E4 非法字段逐字段降级默认（越界/类型错/未知枚举），合法字段原值保留', ok && keepOk);
+    && out2.muted === false && out2.theme === 'random' && out2.music === true
+    && out2.persona === 'tomb';
+  check('E4 非法字段逐字段降级默认（越界/类型错/未知枚举，含 persona 非法 id → neutral），合法字段原值保留', ok && keepOk);
 })();
 
 /* —— P 组：设置面板（恢复正常存储；重载模块让 boot 以干净状态起跑） —— */
@@ -306,7 +311,7 @@ function storedJson() {
 (function () {
   var s = mapStorage();
   s.setItem(AG.Settings.KEY, JSON.stringify({
-    volume: 0.75, muted: true, difficulty: 'elite', theme: 'snow', music: false
+    volume: 0.75, muted: true, difficulty: 'elite', theme: 'snow', music: false, persona: 'ember'
   }));
   setStorage(s);
   eval(fs.readFileSync(path.join(SRC, 'game.js'), 'utf8')); /* 重新 boot */
@@ -314,8 +319,9 @@ function storedJson() {
   var ok = AG.Audio.volume() === 0.75 && g.muted === true && AG.Audio.isMuted() === true
     && g.difficulty === 'elite'
     && g.settingsView.theme === 'snow'
-    && AG.Audio.musicEnabled() === false;
-  check('A1 预置存储后真实 boot：音量 0.75 / 静音 / 难度 elite / 偏好 snow / 音乐关 全部恢复生效', ok);
+    && AG.Audio.musicEnabled() === false
+    && g.persona === 'ember'; /* persona 读侧恢复面：所选人格经 loadSettingsInto 真实读回 */
+  check('A1 预置存储后真实 boot：音量 0.75 / 静音 / 难度 elite / 偏好 snow / 音乐关 / 人格 ember 全部恢复生效', ok);
 
   var s2 = mapStorage();
   s2.setItem(AG.Settings.KEY, 'BROKEN{{');
@@ -323,8 +329,21 @@ function storedJson() {
   eval(fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'));
   var g2 = AG.Game.game;
   var ok2 = !g2.muted && g2.difficulty === 'veteran' && Math.abs(AG.Audio.volume() - 0.5) < 1e-9
-    && g2.settingsView.theme === 'random' && AG.Audio.musicEnabled() === true;
-  check('A2 损坏存储下真实 boot：全默认值恢复（损坏不致 boot 失败）', ok2);
+    && g2.settingsView.theme === 'random' && AG.Audio.musicEnabled() === true
+    && g2.persona === 'neutral';
+  check('A2 损坏存储下真实 boot：全默认值恢复（损坏不致 boot 失败，人格回落中立）', ok2);
+
+  /* A3：存储 persona 非法 id → 读侧经 AG.Rivals.normalize 兜底回中立
+   * （Settings 层已降级为 neutral——双防线任一在位都兜得住；此处锚
+   * game 侧 normalize 行的真实消费）。 */
+  var s3 = mapStorage();
+  s3.setItem(AG.Settings.KEY, JSON.stringify({ persona: 'retired-general' }));
+  setStorage(s3);
+  eval(fs.readFileSync(path.join(SRC, 'game.js'), 'utf8'));
+  var g3 = AG.Game.game;
+  var ok3 = g3.persona === 'neutral' && AG.Rivals.normalize('retired-general') === 'neutral';
+  check('A3 存储 persona 非法 id（retired-general）真实 boot：读侧经 AG.Rivals.normalize 兜底回中立（'
+    + 'game.persona=' + g3.persona + '）', ok3);
 })();
 
 if (failures.length > 0) {

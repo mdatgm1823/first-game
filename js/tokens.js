@@ -266,7 +266,7 @@ AG.Tokens = (function () {
    * （first-game-artillery-5 → 5.x），同系列每个开发迭代交付 minor +1
    * （本迭代 s1 → 5.1.0；s2 合并时 → 5.2.0）；patch 保留给迭代内修复热调。
    * 唯一修改点=本表。 */
-  var VERSION = { semver: '5.1.0', series: 'artillery-5', iteration: 's1' };
+  var VERSION = { semver: '5.2.0', series: 'artillery-5', iteration: 's2' };
   function versionLabel() {
     return 'v' + VERSION.semver + ' · ' + VERSION.series;
   }

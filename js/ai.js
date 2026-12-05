@@ -1,5 +1,9 @@
 /* 炮火阵地 · 内置 AI：网格搜索弹道解算（复用与玩家一致的物理纯函数）
- *  + 受控射击误差与简单策略（弹种选择、避自伤、近 miss 压制）。 */
+ *  + 受控射击误差与简单策略（弹种选择、避自伤、近 miss 压制）。
+ * 人格选项面（宿敌登场）：plan 第 5 参 persona 为纯函数选项面——
+ *   缺省 / 中立 / AG.Rivals 缺位（离线统计加载面不含 rivals.js）时
+ *   零偏移零道具决策，既有行为逐位一致（windMul/gravity 参数化先例）；
+ *   误差注入参数恒由第 4 参难度决定，人格不触碰精度层（难度×人格正交）。 */
 AG.AI = (function () {
   var util = AG.Util;
 
@@ -58,8 +62,10 @@ AG.AI = (function () {
    * 远中距反弹（弹跳越障）/ 中近距重力异常（干扰敌方后续弹道）/ 任意距工程堆土（造台护体）；
    * 只选有存量的条目，全部耗尽回退标准弹（0）不卡死。选弹带按本作坦克
    * 间距实际分布（740-1060px）覆盖全部条目——任一弹种不因距离带收得过窄
-   * 而成为死内容。 */
-  function pickWeapon(self, enemy, terrain) {
+   * 而成为死内容。
+   * weaponMul：人格行为偏移选项面（弹种触发概率乘数；null = 零偏移 =
+   * 既有概率门槛逐位一致；乘后 clamp ≤ 0.95 防恒真）。 */
+  function pickWeapon(self, enemy, terrain, weaponMul) {
     var dist = util.dist(self.x, self.y, enemy.x, enemy.y);
     var ent = AG.Entities;
     var heavy = AG.Weapons.get(1);
@@ -76,15 +82,23 @@ AG.AI = (function () {
     var bounceLeft = ent.ammoLeft(self, bounce);
     var gravityLeft = ent.ammoLeft(self, gravity);
     var buildLeft = ent.ammoLeft(self, build);
+    /* 人格偏移门槛（零偏移时与既有字面概率逐位一致） */
+    function gate(prob, idx) {
+      var p = prob;
+      if (weaponMul && weaponMul[idx] !== undefined) {
+        p = Math.min(0.95, prob * weaponMul[idx]);
+      }
+      return Math.random() < p;
+    }
 
-    if (dist > 620 && heavyLeft > 0 && Math.random() < 0.32) return 1;
-    if (dist < 940 && clusterLeft > 0 && Math.random() < 0.2) return 2;
-    if (dist > 620 && dist < 1060 && tripleLeft > 0 && Math.random() < 0.26) return 3;
-    if (bunkerLeft > 0 && Math.random() < 0.16) return 4;
-    if (dist > 560 && bounceLeft > 0 && Math.random() < 0.18) return 5;
-    if (dist < 900 && gravityLeft > 0 && Math.random() < 0.14) return 6;
-    if (buildLeft > 0 && Math.random() < 0.10) return 7;
-    if (heavyLeft > 0 && Math.random() < 0.12) return 1;
+    if (dist > 620 && heavyLeft > 0 && gate(0.32, 1)) return 1;
+    if (dist < 940 && clusterLeft > 0 && gate(0.2, 2)) return 2;
+    if (dist > 620 && dist < 1060 && tripleLeft > 0 && gate(0.26, 3)) return 3;
+    if (bunkerLeft > 0 && gate(0.16, 4)) return 4;
+    if (dist > 560 && bounceLeft > 0 && gate(0.18, 5)) return 5;
+    if (dist < 900 && gravityLeft > 0 && gate(0.14, 6)) return 6;
+    if (buildLeft > 0 && gate(0.10, 7)) return 7;
+    if (heavyLeft > 0 && gate(0.12, 1)) return 1;
     return 0;
   }
 
@@ -173,11 +187,17 @@ AG.AI = (function () {
 
   /* 制定一次射击计划（含解算后误差注入与「手感波动」）。
    * difficulty 可省略（缺省 veteran——历史调用面与统计分布不变）。
+   * persona 可省略（人格选项面：缺省 / 中立 / AG.Rivals 缺位 → 零偏移
+   * 零道具决策 = 既有行为逐位一致；误差注入参数恒由 difficulty 决定，
+   * 人格不触碰精度层——难度×人格正交）。
    * 活局局：规则武器可被选中（AG.Wild.aiRuleWeapon——有使用判断，
    * 耗尽回退弹种策略/标准弹不卡死）。 */
-  function plan(game, self, enemy, difficulty) {
+  function plan(game, self, enemy, difficulty, persona) {
     var d = DIFFICULTIES[normalizeDifficulty(difficulty)];
-    var weaponIdx = pickWeapon(self, enemy, game.terrain);
+    /* 人格选项面（中立防线：persona 缺省/中立 → P=null → 零偏移逐位一致） */
+    var P = (AG.Rivals && persona !== undefined && persona !== null)
+      ? AG.Rivals.personaOf(persona) : null;
+    var weaponIdx = pickWeapon(self, enemy, game.terrain, P && P.weaponMul ? P.weaponMul : null);
     if (AG.Wild && AG.Wild.wildOn(game)) {
       var rw = AG.Wild.aiRuleWeapon(game, self, enemy);
       if (rw !== null) weaponIdx = rw;
@@ -208,12 +228,18 @@ AG.AI = (function () {
     angle = util.clamp(angle, 8, 88);
     power = util.clamp(power, 15, 100);
 
+    /* 道具倾向（行为偏移二：纯函数选项面输出，中立恒 null——
+     * 消费在 game.updateAI：执行道具效果并消耗本回合，存量 0 回退发射） */
+    var itemChoice = (P && AG.Rivals.itemChoiceOf)
+      ? AG.Rivals.itemChoiceOf(persona, self, game) : null;
+
     return {
       weaponIdx: weaponIdx,
       angle: angle,
       power: power,
       thinkTime: util.rand(0.5, 1.0),
-      aimTime: util.rand(0.7, 1.1)
+      aimTime: util.rand(0.7, 1.1),
+      itemChoice: itemChoice
     };
   }
 

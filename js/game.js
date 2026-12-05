@@ -13,6 +13,7 @@ AG.Game = (function () {
     phase: 'aim',            // aim | flight | postfx | turnSwitch
     mode: 'pve',             // pve | demo | two（双人热座）| timed（限时决斗：pve 规则 + 回合计时压力）
     difficulty: 'veteran',   // rookie | veteran | elite（仅 pve/timed 局生效）
+    persona: 'neutral',      // neutral | ember | frost | tomb（对手人格，仅 pve/timed/wild 局生效）
     themeName: null,         // 本局地形主题 id（观测面）
     turn: 0,
     round: 1,
@@ -108,7 +109,20 @@ AG.Game = (function () {
       killT: 0, killDur: 0, killFocusX: 0,
       pulseT: 0, pulseDur: 0, pulseAmp: 0,
       panT: 0, panDur: 0, panDir: 0
-    }
+    },
+    /* —— 宿敌登场通道（对手人格 × 台词 × 告急；全部挂固定步长时钟逻辑步，
+     * 渲染只读取；中立 / demo / two 路径全零——零横幅零计数零告急） ——
+     * radio：对手台词横幅（game.banner 同构 { text, t, dur }，驻留计时由
+     *   updateTanksCommon 逻辑步推进，禁 rAF 驱动）；
+     * radioState：台词类目局内计数器（确定性台词选择——同事件序同台词序）；
+     * rivalItemUsed：AI 道具倾向每局一次标志（plan 道具决策的消费面）；
+     * rivalDesperate：AI 残血告急台词一次性标志；
+     * playerLowPlayed：玩家残血告急音一次性标志。 */
+    radio: null,
+    radioState: null,
+    rivalItemUsed: [false, false],
+    rivalDesperate: false,
+    playerLowPlayed: false
   };
 
   /* —— 初始化 —— */
@@ -141,9 +155,17 @@ AG.Game = (function () {
     return 'pve';
   }
 
-  function modeNames(mode) {
+  /* 模式 HUD 名：demo/two 名面逐字不变；pve/timed/wild 缺省名「AI 敌军」
+   * 逐字不变，所选人格非中立时 AI 名 = 军衔 · 代号（身份层：宿敌可被
+   * 称呼与记忆——人格档案命名纪律见 js/rivals.js 头注释）。 */
+  function modeNames(game) {
+    var mode = game.mode;
     if (mode === 'demo') return ['AI · 甲', 'AI · 乙'];
     if (mode === 'two') return ['P1', 'P2'];
+    if (AG.Rivals && AG.Rivals.activePersona(game) !== 'neutral') {
+      var p = AG.Rivals.personaOf(AG.Rivals.activePersona(game));
+      if (p) return ['你', p.rank + ' · ' + p.code];
+    }
     return ['你', 'AI 敌军'];
   }
 
@@ -211,6 +233,12 @@ AG.Game = (function () {
     game.shake = 0;
     game.gravityFields = [];   /* 新局清空重力异常场 */
     resetFieldHud();           /* 新局重置现场 HUD 生命周期（幽灵标签全量在场） */
+    /* 宿敌通道新局重置（radio 横幅/台词计数器/AI 道具标志/告急标志） */
+    game.radio = null;
+    game.radioState = null;
+    game.rivalItemUsed = [false, false];
+    game.rivalDesperate = false;
+    game.playerLowPlayed = false;
     /* 回响炮记录面新局重置（首回合无记录 → 确定性拒绝） */
     game.lastShot = [null, null];
     game.lastShotHit = [false, false];
@@ -234,7 +262,7 @@ AG.Game = (function () {
     game.themeName = (theme || AG.Terrain.THEMES[0]).id;
     game.worldThemeId = game.themeName;
     game.terrain = AG.Terrain.generate(spots, theme);
-    var names = modeNames(mode);
+    var names = modeNames(game);
     var t0 = AG.Entities.makeTank(0, spots[0], 1, names[0]);
     var t1 = AG.Entities.makeTank(1, spots[1], -1, names[1]);
     AG.Entities.resetAmmo(t0);
@@ -259,6 +287,9 @@ AG.Game = (function () {
       : mode === 'two' ? '双人局 · P1 先手操作'
         : mode === 'timed' ? '限时决斗 · 第 1 回合 · 你的回合'
           : '第 1 回合 · 你的回合');
+    /* 开局问候（对手戏入场）：所选人格非中立时对手先开口——radio 横幅与
+     * 回合横幅错位同屏（中立 / demo / two 在 speak 内部零台词） */
+    if (AG.Rivals) AG.Rivals.speak(game, 'greet');
     /* 入局径向擦除转场（揭开新局；boot 直达开局同样带演出，不阻塞逻辑） */
     beginTransition('wipe');
     if (mode === 'two') {
@@ -528,6 +559,19 @@ AG.Game = (function () {
     else if (anyHit) level = 'graze';
     game.juice.lastLevel = level;
 
+    /* —— 对手台词触发器（反应层；事件面唯一接线点） ——
+     * AI 发射面：直击/击杀 → 命中宣言，落空/擦伤 → 失手自嘲；
+     * AI 受击面：玩家直击/击杀 → 被暴击反应。
+     * 确定性选择在 AG.Rivals.speak 内部（类目局内计数器取模，同事件序
+     * 同台词序）；中立 / demo / two 在 speak 内部统一零台词。 */
+    if (ownerIdx === 1 && (level === 'direct' || level === 'kill')) {
+      if (AG.Rivals) AG.Rivals.speak(game, 'hit');
+    } else if (ownerIdx === 1 && (level === 'graze' || level === 'none')) {
+      if (AG.Rivals) AG.Rivals.speak(game, 'miss');
+    } else if (ownerIdx === 0 && (level === 'direct' || level === 'kill')) {
+      if (AG.Rivals) AG.Rivals.speak(game, 'crit');
+    }
+
     /* 伤害飘字：敌方受击按等级分层（样式/字号/颜色可区分），
      * 自伤保持历史样式（不加注等级）。 */
     var tier = JUICE_TIERS[level];
@@ -585,6 +629,9 @@ AG.Game = (function () {
     AG.Entities.burstEffects(game.effects, victim.x, victim.y - 12, AG.Weapons.get(1), game.terrain);
     game.shake = 13;
     AG.Audio.explode(true);
+    /* 击杀高光音（决胜时刻的专属听觉签名：动机碎片上行——p2 归档的
+     * 高光运镜面的听觉承接） */
+    AG.Audio.killHighlight();
   }
 
   /* —— 集束分裂 —— */
@@ -722,12 +769,41 @@ AG.Game = (function () {
     if (ai.stage === 'think') {
       ai.t += dt;
       if (ai.t >= 0.55) {
-        ai.plan = AG.AI.plan(game, self, enemy, AG.AI.activeDifficulty(game));
+        /* 第 5 参 = 当前生效人格（demo/two 恒中立——偏移与台词统一关门） */
+        ai.plan = AG.AI.plan(game, self, enemy, AG.AI.activeDifficulty(game),
+          AG.Rivals ? AG.Rivals.activePersona(game) : undefined);
         /* 弹种同步：解算（solve）按 plan 弹种的弹道参数求角度/力度，
          * 实弹必须发射同一弹种，否则解算与实际弹道不一致。
          * 同步后 HUD 也能如实显示 AI 当前弹种。 */
         self.weaponIdx = ai.plan.weaponIdx;
         game.aiPlan = ai.plan;
+        /* 人格道具倾向消费（行为偏移二）：plan 输出道具决策且存量防线通过
+         * → 执行道具效果并消耗本回合（与玩家 useItem 同语义——修复/护盾
+         * 效果镜像、耗尽本回合行动）；存量 0 时跳过照常发射不卡死。 */
+        if (ai.plan.itemChoice !== null && ai.plan.itemChoice !== undefined
+          && !game.rivalItemUsed[self.idx]) {
+          var item = AG.Items.get(ai.plan.itemChoice);
+          if (AG.Entities.itemsLeft(self, item) > 0) {
+            game.rivalItemUsed[self.idx] = true;
+            AG.Entities.spendItem(self, item);
+            game.ai = null;
+            if (item.id === 'repair') {
+              var healed = Math.max(0, Math.min(self.maxHp - self.hp, item.power));
+              self.hp += healed;
+              game.effects.push(AG.Entities.makeFloatText(
+                self.x, self.y - 76, '+' + healed + ' 修复', '#8fe08a'));
+            } else if (item.id === 'shield') {
+              self.shield += item.power;
+              game.effects.push(AG.Entities.makeFloatText(
+                self.x, self.y - 76, '护盾展开', '#9fd0ff'));
+            }
+            AG.Audio.weaponSwitch();
+            game.preview = null;
+            game.phase = 'postfx';
+            game.postfxTimer = 0.55;
+            return;
+          }
+        }
         ai.stage = 'aim';
         ai.t = 0;
       }
@@ -819,6 +895,29 @@ AG.Game = (function () {
     if (game.moveBeepCooldown > 0) game.moveBeepCooldown -= dt;
     if (game.shake > 0) game.shake = Math.max(0, game.shake - dt * 14);
     if (game.banner) game.banner.t += dt;
+    /* 台词横幅驻留推进（game.banner 同构——固定步长时钟逻辑步，禁 rAF；
+     * 走完自熄；中立 / demo / two 路径 radio 恒 null 零开销） */
+    if (game.radio) {
+      game.radio.t += dt;
+      if (game.radio.t >= game.radio.dur) game.radio = null;
+    }
+    /* —— 残血告急检测（每局一次 × 各自独立；HP 主变化源「爆炸结算」与
+     * 坠崖伤害的公共检测点，固定步长时钟逻辑步内推进） ——
+     * AI 残血 → 绝境告急台词（反应层）；玩家残血 → 绝境告急音（听觉
+     * 签名，pve/timed/wild 与双人局双方共用）。demo 局两侧都不触发。 */
+    if (game.state === 'play' && !game.demo && game.tanks.length === 2) {
+      var low0 = game.tanks[0], low1 = game.tanks[1];
+      if (low1 && !low1.dead && !game.rivalDesperate
+        && low1.hp / low1.maxHp <= 0.25) {
+        game.rivalDesperate = true;
+        if (AG.Rivals) AG.Rivals.speak(game, 'desperate');
+      }
+      if (low0 && !low0.dead && !game.playerLowPlayed
+        && low0.hp / low0.maxHp <= 0.25) {
+        game.playerLowPlayed = true;
+        AG.Audio.desperate();
+      }
+    }
   }
 
   /* —— 玩家 UI 动作（由 Input 调用） ——
@@ -1058,6 +1157,17 @@ AG.Game = (function () {
       persistSettings({ difficulty: game.difficulty });
       return;
     }
+    if (id === 'persona') {
+      /* 对手人格循环（难度选择器同构：中立 ↔ 三可选人格；选择即持久化，
+       * 局内 pve/timed/wild 生效——demo/two 恒中立不随所选变化） */
+      if (!AG.Rivals) return;
+      var pOrder = [AG.Rivals.NEUTRAL_ID].concat(AG.Rivals.PERSONA_ORDER);
+      var pi = pOrder.indexOf(AG.Rivals.normalize(game.persona));
+      if (pi < 0) pi = 0;
+      game.persona = pOrder[(pi + 1) % pOrder.length];
+      persistSettings({ persona: game.persona });
+      return;
+    }
     if (id === 'help' || id === 'helpbtn') { game.help = !game.help; return; }
     if (id === 'again') { startGame(game.mode); return; }
     if (id === 'menu') { toMenu(); return; }
@@ -1255,6 +1365,23 @@ AG.Game = (function () {
     }
   }
 
+  /* —— 战况张力混音（配乐呼吸）：play 态每逻辑步单点写入张力（battleTension
+   * 纯函数：玩家 HP 占比降则张力升、残血加成），驱动 play 变奏紧张层增益、
+   * 风声情绪参数与 desperation 绝境令阈值切换（audio 侧确定性）。
+   * 中立路径恒 0：two / demo 局与菜单 / 胜负面张力归零——demo 观测面与
+   * 双人热座零扰动。 —— */
+  function updateTensionMix() {
+    var t = 0;
+    if (game.state === 'play' && game.mode !== 'two' && !game.demo
+      && game.tanks.length === 2 && game.tanks[0] && game.tanks[1]
+      && !game.tanks[0].dead && !game.tanks[1].dead) {
+      var pr = Math.max(0, game.tanks[0].hp / game.tanks[0].maxHp);
+      var er = Math.max(0, game.tanks[1].hp / game.tanks[1].maxHp);
+      t = AG.Audio.battleTension(pr, er, pr <= 0.25);
+    }
+    AG.Audio.setTension(t);
+  }
+
   /* —— 主更新 —— */
   function update(dt, rawDt) {
     game.time += dt;
@@ -1267,9 +1394,11 @@ AG.Game = (function () {
     updateCamera(r);
     updateEffects(dt);
     updateWindStreaks(dt);
-    /* 音频持续层挂在游戏时钟路径：环境风声随风力调制、BGM 按状态推进
-     * 音序调度（暂停短路时二者自然停走；无手势/静音时内部零操作）。 */
-    AG.Audio.updateWind(game.wind);
+    /* 音频持续层挂在游戏时钟路径：环境风声随风力调制（情绪参数随战况
+     * 张力同向加深）、BGM 按状态推进动机变奏调度（暂停短路时二者自然
+     * 停走；无手势/静音时内部零操作）。 */
+    updateTensionMix();
+    AG.Audio.updateWind(game.wind, AG.Audio.windMood(AG.Audio.tension()));
     AG.Audio.tickMusic(game.state, dt);
     if (game.state === 'menu') return;
 
@@ -1306,6 +1435,9 @@ AG.Game = (function () {
         } else {
           AG.Audio.defeat();
         }
+        /* 胜败台词（反应层收尾）：AI 胜 → 挑衅、AI 败 → 认输
+         * （中立 / demo / two 在 speak 内部统一零台词） */
+        if (AG.Rivals) AG.Rivals.speak(game, game.winner === 1 ? 'taunt' : 'concede');
         if (game.demo) {
           AG.ConsoleDemo.log('局结束 winner=' + (game.winner === 0 ? 'player' : 'ai')
             + ' shots=' + game.stats.shots[0] + '/' + game.stats.shots[1]
@@ -1379,6 +1511,7 @@ AG.Game = (function () {
     }
     AG.Audio.setMusic(st.music);
     if (AG.AI.DIFFICULTIES[st.difficulty]) game.difficulty = st.difficulty;
+    game.persona = AG.Rivals ? AG.Rivals.normalize(st.persona) : 'neutral';
     game.settingsView.theme = st.theme;
     game.settingsView.music = st.music;
     /* 菜单世界主题与地形剪影按偏好同源联动（random 同步随机 / 固定偏好联动） */
