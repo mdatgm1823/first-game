@@ -637,13 +637,13 @@ function safeRender(tag) {
   vm.runInContext(tokensSrc, sbx);
   var live = sbx.AG.Tokens;
   var expectOk = live && live.VERSION
-    && live.VERSION.semver === '9.0.0'
-    && live.VERSION.series === 'artillery-9'
-    && live.VERSION.iteration === 's1';
+    && live.VERSION.semver === '10.0.0'
+    && live.VERSION.series === 'artillery-10'
+    && live.VERSION.iteration === 'da';
   check('R3b 版本多源防回退+期望值钉面：js/tokens.js 内 var VERSION 规范形恰 1 处（=' + canonical
     + '）、变体格式扫描 var\\s+VERSION 恰 1 处（=' + anyForm + '）、node require 活模块生效值='
     + (live.VERSION ? live.VERSION.semver + '/' + live.VERSION.series + '/' + live.VERSION.iteration : 'n/a')
-    + ' == 9.0.0/artillery-9/s1（=' + !!expectOk + '）',
+    + ' == 10.0.0/artillery-10/da（=' + !!expectOk + '）',
     canonical === 1 && anyForm === 1 && !!expectOk);
 })();
 

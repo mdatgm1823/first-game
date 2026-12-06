@@ -424,7 +424,7 @@ AG.Game = (function () {
       snapTanks();
       game.effects.push(AG.Entities.makeFloatText(a.x, a.y - 80, '换位！', '#8fd0ff'));
       game.effects.push(AG.Entities.makeFloatText(b.x, b.y - 80, '换位！', '#8fd0ff'));
-      game.shake = Math.max(game.shake, 4);
+      game.shake = Math.max(game.shake, SHAKE_KICK.light);
       AG.Audio.weaponSwitch();
       game.preview = null;
       game.phase = 'postfx';
@@ -468,7 +468,7 @@ AG.Game = (function () {
     game.stats.shots[tank.idx] += 1;
     game.phase = 'flight';
     game._flightAcc = 0;
-    game.shake = Math.max(game.shake, 2.5);
+    game.shake = Math.max(game.shake, SHAKE_KICK.tiny);
     game.preview = null;
     AG.Audio.shoot();
   }
@@ -482,6 +482,28 @@ AG.Game = (function () {
     direct:{ shake: 11, hitStop: 0.09, slowMo: 0, textSize: 24, color: '#ff9a5a' },
     kill:  { shake: 13, hitStop: 0.22, slowMo: 1.0, textSize: 30, color: '#ff5a4a' }
   };
+
+  /* —— shake 幅度单一聚合面（da r2 C2 处置——J7′c 带判据域外扩的同源上
+   * 界）：game.shake 全部赋值源〔换位轻击 4 / 发射微击 2.5 / 展开软击 3 /
+   * JUICE_TIERS 震档 max 13 / none 爆炸 3+blast/5 / 击杀大爆炸 13〕的机械
+   * 上界，峰值=none 爆炸档 3+56/5=14.2（heavy blast 56——高于 kill 震档，
+   * 「shake 峰值 13px」是漏 none 档的低估）。赋值点全部引用本常量族
+   * （改幅度一处生效）；view.js bandHit 惰性消费（加载序 view 早于 game
+   * ——不可顶层取值）。求解判据（camera 基准域）与真实绘制（含 ±shake
+   * 瞬态位移）之间的瞬态缝隙由此外扩吸收——shake 朝危险方向峰值帧铭牌
+   * 不入带。 */
+  var SHAKE_KICK = { light: 4, tiny: 2.5, soft: 3, killBurst: 13 };
+  function blastShake(blast) { return 3 + blast / 5; }
+  var SHAKE_PEAK = (function () {
+    var peak = 0, k;
+    for (k in SHAKE_KICK) if (SHAKE_KICK[k] > peak) peak = SHAKE_KICK[k];
+    for (k in JUICE_TIERS) if (JUICE_TIERS[k].shake > peak) peak = JUICE_TIERS[k].shake;
+    var pool = AG.Weapons.LIST.concat(AG.Weapons.RULE_LIST);
+    for (var wi = 0; wi < pool.length; wi++) {
+      if (blastShake(pool[wi].blast) > peak) peak = blastShake(pool[wi].blast);
+    }
+    return peak;
+  })();
 
   function resetJuice() {
     game.juice.lastLevel = null;
@@ -510,7 +532,7 @@ AG.Game = (function () {
       game.camera.pulseAmp = weapon.blast;
       game.camera.pulseDur = AG.Tokens.MOTION.camPulse.dur;
       game.camera.pulseT = game.camera.pulseDur;
-      game.shake = Math.max(game.shake, 3);
+      game.shake = Math.max(game.shake, SHAKE_KICK.soft);
       return;
     }
     if (weapon.build) {
@@ -608,7 +630,7 @@ AG.Game = (function () {
         game.juice.hitStopLeft = Math.max(game.juice.hitStopLeft, tier.hitStop);
       }
     } else {
-      game.shake = Math.max(game.shake, 3 + weapon.blast / 5);
+      game.shake = Math.max(game.shake, blastShake(weapon.blast));
     }
 
     /* 命中音高随等级（仅敌方受击时发声，缺省 near=历史基线） */
@@ -639,7 +661,7 @@ AG.Game = (function () {
       { tier: 'kill', textSize: 30, life: 1.3 }));
     /* 死亡大爆炸演出 */
     AG.Entities.burstEffects(game.effects, victim.x, victim.y - 12, AG.Weapons.get(1), game.terrain);
-    game.shake = 13;
+    game.shake = SHAKE_KICK.killBurst;
     AG.Audio.explode(true);
     /* 击杀高光音（决胜时刻的专属听觉签名：动机碎片上行——p2 归档的
      * 高光运镜面的听觉承接） */
@@ -1742,6 +1764,7 @@ AG.Game = (function () {
   /* 暴露只读面（供调试/演示工具使用） */
   return {
     game: game,
-    startGame: startGame
+    startGame: startGame,
+    SHAKE_PEAK: SHAKE_PEAK
   };
 })();
