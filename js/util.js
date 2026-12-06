@@ -152,19 +152,24 @@ AG.Physics = (function () {
    * opts.bounce（反弹弹定义）传入时按与实弹同一 bounceReflect 链路模拟
    * 反弹恰 bounce.count 次；不传则首次触地即命中（历史行为不变）。
    * opts.gravity（gravity 选项面）：不传回落缺省 G（历史行为不变）；
-   * 活局低重力窗事件传入缩放后重力（与实弹同一来源）。 */
+   * 活局低重力窗事件传入缩放后重力（与实弹同一来源）。
+   * res.bouncePts（artillery-9-s1 弹道预览承载）：bounce 传入时收集
+   * 反弹折点（与实弹 p.bouncePts 同源同义——预览折点标记的展示面）；
+   * 不传恒 null（既有消费方零牵动）。 */
   function simulate(opts) {
     var m = muzzleVelocity(opts.angle, opts.power, opts.facing, opts.speedMul);
     var p = { x: opts.x, y: opts.y, vx: m.vx, vy: m.vy };
     var res = {
       hit: null,           // {type, x, y, tank}
       samples: null,       // 可选采样点
+      bouncePts: null,     // 反弹折点（bounce 传入时收集）
       steps: 0
     };
     var sampleEvery = opts.sampleEvery || 0;
     var samples = sampleEvery ? [] : null;
     var simBounces = 0;
     var bounce = opts.bounce || null;
+    if (bounce) res.bouncePts = [];
     for (var i = 0; i < MAX_STEPS; i++) {
       integrate(p, STEP, opts.wind, opts.windMul, opts.gravity);
       res.steps = i + 1;
@@ -176,6 +181,7 @@ AG.Physics = (function () {
         /* 反弹段：与实弹 updateFlight 同一 bounceReflect 实现 */
         bounceReflect(p, ev, bounce);
         simBounces += 1;
+        if (res.bouncePts) res.bouncePts.push({ x: ev.x, y: ev.y });
         continue;
       }
       if (ev.type === 'terrain' || ev.type === 'tank') {

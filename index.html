@@ -27,10 +27,12 @@
     align-items: center;
     justify-content: center;
   }
+  /* artillery-9-s1 原生分辨率交付：canvas style 尺寸由适配器
+   * （AG.View.applyCanvasMetrics——contain 居中 letterbox + DPR 1:1 优先
+   * + 8.4M 面积兜底）设置，与内部分辨率同源（无 CSS 缩放 = 1:1 域宿主
+   * 零插值）；letterbox = body 背景（flex 居中留边）。不再使用
+   * object-fit 缩放（那是 F5 缩放采样糊源——退役）。 */
   #game {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
     display: block;
     background: #101725;
     touch-action: none;

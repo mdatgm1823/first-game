@@ -63,57 +63,9 @@ var ctxStub = new Proxy({}, {
   },
   set: function () { return true; }
 });
-/* 像素层记录面（8b-db T9 结构更新：META_BAR 装备舱体入像素层——
- * quantize 前屏幕坐标段绘制，本 stub 以宽度 320 路由低清像素缓冲
- * （=1280/PIXEL.scale，diag_pixel_front/diag_hud_architecture 同模式），
- * 记录 fillRect/fillText/fillStyle 与变换矩阵——舱体语汇锚与命中=绘制
- * 同坐标系锚（T9.3）的观测面）。 */
-var pixelOplog = [];
-var pixelCtxSeen = null;
-function makePixelRecordingCtx() {
-  pixelOplog = [];
-  var m = [1, 0, 0, 1, 0, 0];
-  var stack = [];
-  function approxIdentity() {
-    return Math.abs(m[0] - 1) < 0.05 && Math.abs(m[3] - 1) < 0.05
-      && Math.abs(m[4]) < 0.5 && Math.abs(m[5]) < 0.5;
-  }
-  var ctx = new Proxy({}, {
-    get: function (t, k) {
-      if (k === '_ops') return pixelOplog;
-      if (k === 'canvas') return { width: 320, height: 200 };
-      /* 渐变工厂返回记录型对象（世界层天空/极光渐变每帧在像素层绘制——
-       * 裸记录函数返回 undefined 会使 drawAurora 的 grad.addColorStop 炸
-       * TypeError〔随机主题面——极光主题局偶发〕） */
-      if (k === 'createLinearGradient' || k === 'createRadialGradient') {
-        return function () {
-          var entry = { op: k, a: [].slice.call(arguments), stops: [], id: approxIdentity() };
-          pixelOplog.push(entry);
-          return { addColorStop: function (off, color) { entry.stops.push([off, String(color)]); } };
-        };
-      }
-      return function () {
-        var a = [].slice.call(arguments);
-        if (k === 'save') stack.push(m.slice());
-        else if (k === 'restore') { if (stack.length) m = stack.pop(); }
-        else if (k === 'setTransform') m = a.slice(0, 6);
-        else if (k === 'translate') {
-          m[4] += m[0] * a[0] + m[2] * a[1];
-          m[5] += m[1] * a[0] + m[3] * a[1];
-        } else if (k === 'scale') {
-          m[0] *= a[0]; m[1] *= a[0]; m[2] *= a[1]; m[3] *= a[1];
-        }
-        pixelOplog.push({ op: k, a: a, id: approxIdentity() });
-      };
-    },
-    set: function (t, k, v) {
-      if (k === 'fillStyle' || k === 'strokeStyle') pixelOplog.push({ op: k, a: [v], id: approxIdentity() });
-      return true;
-    }
-  });
-  ctx._ops = pixelOplog;
-  return ctx;
-}
+/* 〔artillery-9-s1〕像素层（pixelBuf/量化）退役——原 320 宽路由记录面
+ * 随之退役；舱体语汇迁主 ctx 屏幕坐标固定层，T9.1b/T9.3 观测面改为
+ * makeRecordingCtx 的主 ctx oplog（矩阵跟踪照常承载「屏幕坐标层」判别）。 */
 var capturedTick = null;
 var keydownHandlers = [];
 var keyupHandlers = [];
@@ -142,13 +94,9 @@ global.document = {
     };
   },
   createElement: function () {
-    /* 像素缓冲（首个 320 宽）路由记录型；其余（辉光/暗角/天空）哑型 */
-    var c = { width: 0, height: 0, _isPixel: false };
-    c.getContext = function () {
-      if (c._isPixel) return pixelCtxSeen;
-      if (c.width === 320) { c._isPixel = true; pixelCtxSeen = makePixelRecordingCtx(); return pixelCtxSeen; }
-      return ctxStub;
-    };
+    /* 离屏缓存（天空/地形/vignette）哑型 */
+    var c = { width: 0, height: 0 };
+    c.getContext = function () { return ctxStub; };
     var realW = 0;
     Object.defineProperty(c, 'width', {
       get: function () { return realW; },
@@ -1023,19 +971,20 @@ function makeRecordingCtx() {
   var labelOk = META_LABELS.every(function (l) { return labels[l]; });
   check('T9.1 play 态渲染帧 META_BAR 六钮标签 fillText 在案（' + Object.keys(labels).length + '/6，y∈[640,738]）', labelOk);
 
-  /* T9.1b 舱体像素层通道在案（8b-db 结构更新：装备舱体入像素层——
-   * quantize 前屏幕坐标段绘制 J11c。像素记录 ctx 收集 play 帧全部
-   * fillRect；META_BAR 舱体段 = 低清 y 域 [160,185]（画布 640..738 ÷
-   * PIXEL.scale=4）；每件舱体绘制 = 外框 4 笔 + 内里 1 笔（+图标块），
-   * 6 件下限 30 笔——舱体绘制 op 全落像素层通道的防回退锚（回退形态：
-   * 舱体回界面 pass 直绘 → 像素层计数骤降为世界层背景地形 op → 本锚
-   * 红；具体分界=世界层同帧地形 fillRect 计数远小于舱体段下限，INJ
-   * 注入检验在 diag_control_surface 承载）。 */
-  var hullRects = pixelOplog.filter(function (o) {
+  /* T9.1b 舱体主 ctx 屏幕坐标通道在案（artillery-9-s1 结构迁移显式声明：
+   * 像素层退役后舱体语汇迁主 ctx 屏幕坐标固定层〔逻辑坐标〕——块状像素
+   * 形态保持（META_UNIT=4 逻辑px 单位）。主 recording ctx 收集 play 帧全部
+   * fillRect；META_BAR 舱体段 = 本体域 y∈[644,696]（y=640+topInset4 ..
+   * +52）；内里大块 = fillRect(hx+4, hy+4, 56, 44)（=内里 56×44），
+   * 6 件下限 6——舱体绘制 op 全落屏幕坐标固定层〔恒等矩阵〕的防回退锚
+   * （回退形态：舱体进相机变换内世界段 → 非恒等矩阵或消失 → 本锚红；
+   * 具体分界=世界层同帧地形 fillRect 无 56×44 形档，INJ 注入检验在
+   * diag_control_surface 承载）。 */
+  var hullRects = rc._ops.filter(function (o) {
     return o.op === 'fillRect' && o.a.length === 4
-      && o.a[1] >= 160 && o.a[1] <= 185 && o.a[2] >= 10 && o.a[3] >= 10 && o.id;
+      && o.a[1] >= 642 && o.a[1] <= 698 && o.a[2] >= 40 && o.a[3] >= 40 && o.id;
   });
-  check('T9.1b META_BAR 装备舱体像素层通道在案（fillRect@低清y[160,185] 舱体大块〔内里 w≥10,h≥10〕计 '
+  check('T9.1b META_BAR 装备舱体主 ctx 屏幕坐标层通道在案（fillRect@y[644,696] 舱体大块〔内里 w≥40,h≥40〕计 '
     + hullRects.length + ' ≥6=6件各恰一笔）——J11c 语汇面',
     hullRects.length >= 6);
 
@@ -1085,7 +1034,6 @@ function makeRecordingCtx() {
    * 事件本身只置 t=0） */
   G.buttonClick('meta.wheel');
   G.fieldHud.radial.t = 1;
-  pixelOplog.length = 0; /* 像素层 oplog 帧界清零（T9.2 主 ctx 断言帧） */
   var rc2 = makeRecordingCtx();
   VIEW.render(G, rc2);
   var arcs = 0, entriesText = 0, collapse = false;
@@ -1100,13 +1048,12 @@ function makeRecordingCtx() {
     arcs >= 2 && entriesText >= rn && collapse);
 
   /* T9.3 相机动效窗对位：cam.x=14 / cam.zoom=1.16（camPan/camKill 同量级）
-   * 下弧带 arc 与像素层舱体 fillRect（8b-db 起舱体=像素层 quantize 前屏幕
-   * 坐标段——相机 restore 后绘制）记录矩阵仍近似恒等（屏幕坐标层=命中
+   * 下弧带 arc 与主 ctx 舱体 fillRect（artillery-9-s1 起舱体=主 ctx 屏幕
+   * 坐标固定层——相机 restore 后绘制）记录矩阵仍近似恒等（屏幕坐标层=命中
    * 坐标系）。判别力：舱体若回退进相机变换内（世界 pass drawWorld 段），
-   * 像素记录矩阵在 cam 窗下非恒等 → 此处红。 */
+   * 主 ctx 记录矩阵在 cam 窗下非恒等 → 此处红。 */
   G.camera.x = 14;
   G.camera.zoom = 1.16;
-  pixelOplog.length = 0;
   var rc3 = makeRecordingCtx();
   VIEW.render(G, rc3);
   G.camera.x = 0;
@@ -1118,14 +1065,14 @@ function makeRecordingCtx() {
       if (!o.id) arcId = false;
     }
   });
-  pixelOplog.forEach(function (o) {
+  rc3._ops.forEach(function (o) {
     if (o.op === 'fillRect' && o.a.length === 4
-      && o.a[1] >= 160 && o.a[1] <= 185 && o.a[2] >= 10 && o.a[3] >= 10) {
+      && o.a[1] >= 642 && o.a[1] <= 698 && o.a[2] >= 40 && o.a[3] >= 40) {
       hullFound += 1;
       if (!o.id) hullId = false;
     }
   });
-  check('T9.3 相机动效窗（x=14 zoom=1.16）下弧带 arc=' + arcFound + ' 与像素层舱体 fillRect=' + hullFound
+  check('T9.3 相机动效窗（x=14 zoom=1.16）下弧带 arc=' + arcFound + ' 与主 ctx 舱体 fillRect=' + hullFound
     + ' 仍屏幕坐标层（矩阵近似恒等；弧带/舱体在相机变换内的回退形态在此红）',
     arcId && hullId && arcFound >= 2 && hullFound >= 6);
   G.closeRadial();

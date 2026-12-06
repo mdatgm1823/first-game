@@ -30,7 +30,7 @@ AG.Game = (function () {
     muted: false,
     paused: false,           // 暂停态：固定步长时钟路径整体短路（time/相位/计时器全停）
     settingsOpen: false,     // 设置面板（主菜单 / 暂停态共用）
-    settingsView: { theme: 'random', music: true }, // 设置镜像（渲染面读，修改点同步）
+    settingsView: { theme: 'random', music: true, trajectory: false }, // 设置镜像（渲染面读，修改点同步）
     time: 0,
     shake: 0,
     banner: null,
@@ -263,6 +263,9 @@ AG.Game = (function () {
     game.themeName = (theme || AG.Terrain.THEMES[0]).id;
     game.worldThemeId = game.themeName;
     game.terrain = AG.Terrain.generate(spots, theme);
+    /* 新局地形缓存随适配物理分辨率（非 1:1 宿主——resize 缺省幂等零重建） */
+    var mFit = view.canvasMetrics();
+    AG.Terrain.resizeTo(game.terrain, mFit.physW, mFit.physH);
     var names = modeNames(game);
     var t0 = AG.Entities.makeTank(0, spots[0], 1, names[0]);
     var t1 = AG.Entities.makeTank(1, spots[1], -1, names[1]);
@@ -1067,7 +1070,11 @@ AG.Game = (function () {
     /* 现场 HUD：拖拽=同时操作角度与力度（幽灵披露 + 蓄力环由 preview 在位承载） */
     ghostFade('angle', actor);
     ghostFade('power', actor);
-    /* 预览轨迹：前 ~0.55s 弹道（积分参数与实弹/AI 解算同一来源——同源纪律） */
+    /* 预览轨迹（积分参数与实弹/AI 解算同一来源——同源纪律）：
+     * 缺省：前 ~0.55s 截断展示（slice(0,13) 现状不变——T1）；
+     * 弹道预览开启（opt-in 作弊，demo 不适用——保持演示现状）：全程
+     * 采样展示 + 终点标记状态面（sim.hit）+ 反弹折点（T2；数据面零新增
+     * 成本——全程解算每帧已在跑，slice 只是展示策略，probe E5 实证）。 */
     var wpn = activeWeapon(t);
     var m = AG.AI.muzzlePos(t);
     var v = AG.Physics.muzzleVelocity(t.angle, power, t.facing, wpn.speedMul);
@@ -1079,13 +1086,23 @@ AG.Game = (function () {
       windMul: wpn.windMul * AG.Wild.windMulOf(game),
       gravity: AG.Physics.G * AG.Wild.gravityMulOf(game),
       wind: game.wind, terrain: game.terrain,
-      tanks: null, ownerIdx: t.idx,
+      /* tanks 在场（与实弹 classify game.tanks / AI 解算同参数面——直击
+       * 终态可达：对敌坦克瞄准是该游戏的主要瞄准活动，预览虚线必须在
+       * 敌坦克上停住而非穿过〔artillery-9-s1 r2 C1 修正〕；发射者自身
+       * 由 ownerIdx 排除〔classify 逐字〕，双人热座对称）。 */
+      tanks: game.tanks, ownerIdx: t.idx,
       hitRadius: AG.Physics.tankHitRadius(wpn),
+      bounce: wpn.bounce || null, /* 反弹弹与 AI 解算/实弹同一 bounceReflect 链路——预览折点同源 */
       sampleEvery: 14
     });
+    var trajOn = !game.demo && !!(game.settingsView && game.settingsView.trajectory);
     var samples = sim.samples || [];
-    if (samples.length > 13) samples = samples.slice(0, 13);
-    game.preview = { samples: samples };
+    game.preview = {
+      samples: trajOn ? samples : (samples.length > 13 ? samples.slice(0, 13) : samples),
+      full: trajOn,
+      hit: sim.hit || null,
+      bouncePts: sim.bouncePts || []
+    };
   };
 
   game.releaseDrag = function (actorIdx) {
@@ -1123,6 +1140,7 @@ AG.Game = (function () {
     var cur = AG.Settings.load();
     game.settingsView.theme = cur.theme;
     game.settingsView.music = cur.music;
+    game.settingsView.trajectory = cur.trajectory;
   }
 
   game.applyVolume = function (v) {
@@ -1158,6 +1176,14 @@ AG.Game = (function () {
     return next;
   };
 
+  /* 弹道预览作弊开关（artillery-9-s1 档案 §八）：opt-in 循环（关/开），
+   * patch trajectory 持久化 + 镜像同步；缺省 false（T1）。 */
+  game.cycleTrajectory = function () {
+    var next = !(game.settingsView && game.settingsView.trajectory);
+    persistSettings({ trajectory: next });
+    return next;
+  };
+
   game.buttonClick = function (id) {
     /* 转场进行中按钮整体不可点（点击被吞，不产生任何状态变化与反馈） */
     if (game.trans.active) return;
@@ -1174,6 +1200,7 @@ AG.Game = (function () {
     if (id === 'vol') { game.cycleVolume(); return; }
     if (id === 'theme') { game.cycleThemePref(); return; }
     if (id === 'music') { game.cycleMusic(); return; }
+    if (id === 'trajectory') { game.cycleTrajectory(); return; }
     if (id === 'resume') { game.settingsOpen = false; game.togglePause(); return; }
     if (id === 'restart') { startGame(game.mode); return; }
     if (id === 'pausemenu') { toMenu(); return; }
@@ -1645,11 +1672,33 @@ AG.Game = (function () {
   }
   requestAnimationFrame(renderFrame);
 
+  /* —— 画布适配（artillery-9-s1 原生分辨率交付；resize 低频事件承载） ——
+   * fitCanvas：contain 语义计算 cssW/cssH + DPR 策略（设备像素 1:1 优先
+   * + 8.4M 面积兜底——view.computeCanvasMetrics 纯函数），canvas.style
+   * 与内部分辨率同源（无 CSS 缩放 = 1:1 域宿主零插值）；世界/菜单地形
+   * 缓存随物理分辨率重建（view.invalidateCaches 清天空/vignette 缓存）。
+   * stub/只读宿主：innerWidth 缺省 → 缺省 1:1 metrics（既有锚零牵动）。 */
+  function fitCanvas() {
+    var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : W;
+    var vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : H;
+    var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+    var m = view.applyCanvasMetrics(canvas, vw, vh, dpr);
+    if (game.terrain) AG.Terrain.resizeTo(game.terrain, m.physW, m.physH);
+    if (game.menuTerrain) AG.Terrain.resizeTo(game.menuTerrain, m.physW, m.physH);
+    return m;
+  }
+
   function boot() {
     AG.Input.init(game, canvas);
+    /* 原生分辨率适配挂载 + resize 监听（低频事件——S3 帧路径零重建） */
+    fitCanvas();
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', fitCanvas);
+    }
     /* 恢复持久化设置（存储不可用/损坏时 Settings 内部静默降级默认值）：
      * 音量/静音/音乐直接套用到音频面（无手势绝不触碰 AudioContext——
-     * setVolume/setMuted 只记录与翻状态，不创建节点），难度/地形偏好入镜像。 */
+     * setVolume/setMuted 只记录与翻状态，不创建节点），难度/地形偏好/
+     * 弹道预览开关入镜像。 */
     var st = AG.Settings.load();
     AG.Audio.setVolume(st.volume);
     if (st.muted) {
@@ -1661,8 +1710,10 @@ AG.Game = (function () {
     game.persona = AG.Rivals ? AG.Rivals.normalize(st.persona) : 'neutral';
     game.settingsView.theme = st.theme;
     game.settingsView.music = st.music;
+    game.settingsView.trajectory = st.trajectory;
     /* 菜单世界主题与地形剪影按偏好同源联动（random 同步随机 / 固定偏好联动） */
     setupMenuWorld();
+    fitCanvas(); /* menuTerrain 重建后按适配分辨率重绘缓存 */
     var params = new URLSearchParams(window.location.search);
     if (params.get('demo') === '1') {
       /* 活局 demo 循环（?demo=1&wild=1）：事件层 + 规则武器入池的 AI 对战

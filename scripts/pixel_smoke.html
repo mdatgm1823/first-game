@@ -2,19 +2,26 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>像素世界层冒烟 harness（测试脚手架，非产品页面）</title>
+<title>原生分辨率渲染冒烟 harness（测试脚手架，非产品页面）</title>
 </head>
 <body>
 <!-- 冒烟 harness：iframe 加载产品入口 index.html，
-     校验像素世界层 + 拟真现场 HUD「加载即挂载」：
+     校验原生分辨率管线「加载即挂载」（artillery-9-s1 演进——原像素世界层
+     冒烟的 quantizePass 真实执行断言随管线退役，文件名保留防 suite glob
+     断链，注释声明演进）：
        u1 canvas 在 DOM 且尺寸非零（视觉载体挂载）；
-       u2 PIXEL 令牌组在位（scale 整数 ≥2、三主题色板尺寸==paletteSize 且两两互异）；
-       u3 像素公开面在位（AG.View.paletteOf/quantizePass/quantizeRgb/pixelSize/
-          fieldHudState/hudLifecycle/GHOST_KEYS）；
+       u2 画布适配面在位：AG.View.computeCanvasMetrics 纯函数（1:1 域
+          DPR3 移动档 + 例外域 iMac 5K 档逐档断言）；
+       u3 原生分辨率公开面在位（AG.View.computeCanvasMetrics/
+          applyCanvasMetrics/canvasMetrics/glowAlpha/fieldHudState/
+          hudLifecycle/GHOST_KEYS——量化面 paletteOf/quantizePass/
+          quantizeRgb/pixelSize 随管线退役不在公开面）；
        u4 现场公开面在位：pve 局徽标可见 + 幽灵标签五项在场（首回合可达性）；
-       u5 两帧真实渲染零异常（菜单帧 + 对局帧各两帧——像素管线 headless 安全）；
-       u6 quantizePass 真实执行：真 canvas 2d 数据面下 4×4 小面量化输出 ∈ 色板
-          （世界层绘制色经色板量化的真实执行证明）。
+       u5 两帧真实渲染零异常（菜单帧 + 对局帧各两帧——原生管线 headless 安全）；
+       u6 原生分辨率真实执行：真 canvas 2d 数据面下渲染路径 getImageData/
+          putImageData 计数 == 0（量化退役的运行时差分）+ canvas 内部分辨率
+          ==1280 且 style.width=="1280px"（harness iframe 视口 1280×800@DPR1
+          ——1:1 域 style 与内部分辨率同源、无 CSS 缩放）。
      汇总以 [pixel-smoke] verdict 输出到控制台（shell 侧 grep 裁决）。 -->
 <iframe id="f" src="../index.html" width="1280" height="800"></iframe>
 <script>
@@ -37,32 +44,33 @@
         log('u1 canvas-mounted ' + results.u1 + ' size=' + (canvas ? canvas.width + 'x' + canvas.height : 'none'));
       }
       if (!results.u2) {
-        var PX = w.AG.Tokens.PIXEL;
-        var ok = PX && PX.scale >= 2 && PX.scale === Math.floor(PX.scale);
-        var palOk = ok, diffOk = true;
-        var pals = [];
+        var CCM = w.AG.View.computeCanvasMetrics;
+        var ok = typeof CCM === 'function';
+        var oneToOne = false, exception = false;
         if (ok) {
-          for (var i = 0; i < w.AG.Tokens.WORLD_THEMES.length; i++) {
-            var th = w.AG.Tokens.WORLD_THEMES[i];
-            var pal = w.AG.Tokens.paletteOf(th);
-            if (pal.length !== PX.paletteSize) palOk = false;
-            pals.push(JSON.stringify(pal));
-          }
-          for (var a = 0; a < pals.length; a++) {
-            for (var b = a + 1; b < pals.length; b++) {
-              if (pals[a] === pals[b]) diffOk = false;
-            }
-          }
+          /* 1:1 域：iPhone 横屏 DPR3（移动主诉域——宿主零插值） */
+          var m1 = CCM(844, 390, 3);
+          oneToOne = m1.oneToOne === true && m1.dprEff === 3
+            && m1.physW === Math.round(m1.cssW * 3);
+          /* 例外域：iMac 5K 视口 DPR2（面积超 8.4M 上限——sqrt 兜底） */
+          var m2 = CCM(2560, 1440, 2);
+          var expect = Math.sqrt(8.4e6 / (m2.cssW * m2.cssH));
+          exception = m2.oneToOne === false && Math.abs(m2.dprEff - expect) < 1e-9;
         }
-        results.u2 = (ok && palOk && diffOk) ? 'ok' : 'bad';
-        log('u2 pixel-tokens ' + results.u2 + ' scale=' + (PX && PX.scale) + ' paletteSize=' + (PX && PX.paletteSize));
+        results.u2 = (ok && oneToOne && exception) ? 'ok' : 'bad';
+        log('u2 canvas-metrics ' + results.u2 + ' oneToOne=' + oneToOne + ' exception=' + exception);
       }
       if (!results.u3) {
-        var faces = [w.AG.View.paletteOf, w.AG.View.quantizePass, w.AG.View.quantizeRgb,
-          w.AG.View.pixelSize, w.AG.View.fieldHudState, w.AG.View.hudLifecycle, w.AG.View.GHOST_KEYS];
-        var allFn = faces.slice(0, 6).every(function (x) { return typeof x === 'function'; });
-        results.u3 = (allFn && Array.isArray(w.AG.View.GHOST_KEYS) && w.AG.View.GHOST_KEYS.length === 5) ? 'ok' : 'bad';
-        log('u3 pixel-faces ' + results.u3);
+        var faces = [w.AG.View.computeCanvasMetrics, w.AG.View.applyCanvasMetrics,
+          w.AG.View.canvasMetrics, w.AG.View.glowAlpha,
+          w.AG.View.fieldHudState, w.AG.View.hudLifecycle];
+        var allFn = faces.every(function (x) { return typeof x === 'function'; });
+        var retired = [w.AG.View.quantizePass, w.AG.View.paletteOf, w.AG.View.pixelSize];
+        var retiredGone = retired.every(function (x) { return x === undefined; })
+          && w.AG.Tokens.quantizeRgb === undefined && w.AG.Tokens.PIXEL === undefined;
+        results.u3 = (allFn && Array.isArray(w.AG.View.GHOST_KEYS) && w.AG.View.GHOST_KEYS.length === 5
+          && retiredGone) ? 'ok' : 'bad';
+        log('u3 native-faces ' + results.u3 + ' retiredGone=' + retiredGone);
       }
       if (!results.u4) {
         w.AG.Game.startGame(false);
@@ -86,38 +94,24 @@
         log('u5 render-two-frames ' + results.u5 + (err ? ' err=' + err.message : ''));
       }
       if (!results.u6) {
-        /* quantizePass 真实执行：真 canvas 2d 数据面（4×4 小面铺非色板色） */
+        /* 原生分辨率真实执行：真 canvas 2d 数据面下渲染路径零读回 +
+         * 1:1 域 style 与内部分辨率同源（harness 视口 1280×800@DPR1） */
         var ok6 = false, detail = '';
         try {
-          var th = w.AG.View.themeOf(w.AG.Game.game);
-          var pal = w.AG.View.paletteOf(th);
-          var small = doc.createElement('canvas');
-          small.width = 4;
-          small.height = 4;
-          var sg = small.getContext('2d');
-          sg.fillStyle = 'rgb(250, 123, 7)';
-          sg.fillRect(0, 0, 4, 4);
-          var img = sg.getImageData(0, 0, 4, 4);
-          for (var pi = 0; pi < img.data.length; pi += 4) {
-            img.data[pi] = 250; img.data[pi + 1] = 123; img.data[pi + 2] = 7; img.data[pi + 3] = 255;
-          }
-          sg.putImageData(img, 0, 0);
-          w.AG.View.quantizePass(sg, 4, 4, pal);
-          var after = sg.getImageData(0, 0, 4, 4);
-          ok6 = true;
-          for (var qi = 0; qi < after.data.length && ok6; qi += 4) {
-            if (after.data[qi + 3] === 0) continue;
-            var found = false;
-            for (var pj = 0; pj < pal.length; pj++) {
-              if (pal[pj][0] === after.data[qi] && pal[pj][1] === after.data[qi + 1]
-                && pal[pj][2] === after.data[qi + 2]) { found = true; break; }
-            }
-            if (!found) ok6 = false;
-          }
-          detail = 'quantized=' + ok6;
+          var c2d2 = canvas.getContext('2d');
+          var gid = 0, pid = 0;
+          var og = c2d2.getImageData, op = c2d2.putImageData;
+          c2d2.getImageData = function () { gid++; return og.apply(c2d2, arguments); };
+          c2d2.putImageData = function () { pid++; return op.apply(c2d2, arguments); };
+          w.AG.View.render(w.AG.Game.game, c2d2);
+          var styleW = canvas.style && canvas.style.width;
+          ok6 = gid === 0 && pid === 0 && canvas.width === 1280
+            && styleW === '1280px';
+          detail = 'readback=' + (gid + pid) + ' phys=' + canvas.width + 'x' + canvas.height
+            + ' styleW=' + styleW;
         } catch (e2) { detail = 'err=' + e2.message; }
         results.u6 = ok6 ? 'ok' : 'bad';
-        log('u6 quantize-real ' + results.u6 + ' ' + detail);
+        log('u6 native-real ' + results.u6 + ' ' + detail);
         var all = results.u1 === 'ok' && results.u2 === 'ok' && results.u3 === 'ok'
           && results.u4 === 'ok' && results.u5 === 'ok' && results.u6 === 'ok';
         log('summary u1=' + results.u1 + ' u2=' + results.u2 + ' u3=' + results.u3

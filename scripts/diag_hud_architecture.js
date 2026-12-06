@@ -57,18 +57,26 @@ var SRC = path.join(__dirname, '..', 'js');
 
 /* —— 记录型 stub：主画布记录 font 赋值、文本绘制操作（含坐标/对齐/
  * 基线/文字色/全局 α —— HA2 真实位置域的收集面）与 text 操作；
- * 像素层记录 fillText/ellipse（世界层纪律面） ——
- * 注：stub 的 save/restore 为 noop（无栈语义）——view.js 全部文本绘制点
- * 均为「先赋状态后绘制」的紧邻序列（save 块内先设 fillStyle/textAlign/
- * textBaseline 再 fillText），记录值即真实绘制值。 */
+ * 〔artillery-9-s1 修订〕save/restore 改真实栈语义：旧管线世界 pass 独占
+ * pixelBuf 缓冲（stub 无栈语义的前提=世界 pass 不在主 ctx 画 globalAlpha
+ * ——drawSpotlight/白闪等 α 状态不污染主 ctx）；原生分辨率管线世界 pass
+ * 直接画主 ctx，无栈 stub 会把世界段 α 残留污染进界面 pass 文本记录
+ * （假红：真实浏览器 restore 有栈、文本 α 恒真实）。栈语义 = 记录值
+ * 恒为真实绘制值的更强承载（文本绘制点「先赋状态后绘制」紧邻序列前提
+ * 保留为次级防线）。 */
 var mainFonts = [];   /* {font: str} 每次 font 赋值 */
 var mainTexts = [];
 var mainTextOps = []; /* HA2 收集面：{kind,text,x,y,id,font,fillStyle,align,baseline,alpha} */
-var curState = { font: '', fillStyle: '', textAlign: 'start', textBaseline: 'alphabetic', globalAlpha: 1 };
 var pixelFillTexts = 0;
 var pixelEllipses = 0;
 var curChannel = 'main';
 var STATE_KEYS = ['fillStyle', 'textAlign', 'textBaseline', 'globalAlpha'];
+
+function freshState() {
+  return { font: '', fillStyle: '', textAlign: 'start', textBaseline: 'alphabetic', globalAlpha: 1 };
+}
+var curState = freshState();
+var stateStack = [];
 
 function makeMainCtx() {
   return new Proxy({}, {
@@ -79,6 +87,22 @@ function makeMainCtx() {
       if (k === 'canvas') return { width: 1280, height: 800 };
       if (STATE_KEYS.indexOf(k) >= 0) return curState[k];
       return function () {
+        if (k === 'ellipse' && curChannel === 'main') pixelEllipses++;
+        if (k === 'save') {
+          stateStack.push({ font: curState.font, fillStyle: curState.fillStyle,
+            textAlign: curState.textAlign, textBaseline: curState.textBaseline,
+            globalAlpha: curState.globalAlpha });
+          return;
+        }
+        if (k === 'restore') {
+          if (stateStack.length) {
+            var s = stateStack.pop();
+            curState.font = s.font; curState.fillStyle = s.fillStyle;
+            curState.textAlign = s.textAlign; curState.textBaseline = s.textBaseline;
+            curState.globalAlpha = s.globalAlpha;
+          }
+          return;
+        }
         if ((k === 'fillText' || k === 'strokeText') && curChannel === 'main') {
           var op = {
             kind: k, text: String(arguments[0]), x: arguments[1], y: arguments[2],
@@ -221,11 +245,15 @@ var g = AG.Game.game;
   /* 8b-db 结构更新（显式声明）：17→18——新增 'meta.label'（META_BAR 装备
    * 舱标签：舱体入像素层后文字标签保持全分辨率 J1 关键档 26px+描边衬底，
    * 注册进 HUD_SPECS 使 HA2c 描边链/HA3c 消费面覆盖）；plate.name/plate.hp
-   * 两条随铭牌合并单排形态原样保留（信息不删减）。 */
+   * 两条随铭牌合并单排形态原样保留（信息不删减）。
+   * artillery-9-s1 结构更新（显式声明）：18→19——新增 'brief.traj'（弹道
+   * 预览作弊标识〔opt-in 开启时 play 态常驻小字签，档案 §八〕：secondary
+   * 18px + accent 文字 + α0.82 衬底——HA2d 纪律同钉、HA2c 描边链不适用
+   * 〔衬底块直托 spec 链〕、HA3c 消费面覆盖）。 */
   check('HA1 HUD 注册面 J1 档位盘点：' + ids.length + ' 条注册全部过档（secondary≥'
     + TIERS.secondary + '/reading≥' + TIERS.reading + '/critical≥' + TIERS.critical
     + ' 画布px，0.45 系数律）' + (bad.length ? '【违约：' + bad.join('、') + '】' : ''),
-    bad.length === 0 && ids.length === 18);
+    bad.length === 0 && ids.length === 19);
 })();
 
 /* —— HA2：J2 有效衬底对比度（真实渲染域：真实绘制坐标收集 + 渲染链建模）
@@ -288,13 +316,14 @@ var g = AG.Game.game;
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
 
-  /* —— 渲染链模型（与 view.js 同式） —— */
+  /* —— 渲染链模型（与 view.js 同式；artillery-9-s1 修订：常驻 bloom
+   * 提亮分量随管线退役移除——渲染链不再有全画面 additive 提亮，底色
+   * 档为原生令牌色；顶栏层/区块底/vignette/fog 三分量保留） —— */
   var V_R0 = Math.min(W, H) * 0.42, V_R1 = Math.sqrt(W * W + H * H) * 0.62;
   var VIG = parseRgba2(POSTFX.vignetteOuter);
   var FOG_Y0 = H * POSTFX.fogTopFrac;
   var TOPBAR = parseRgba2('rgba(8, 12, 20, 0.62)');           /* drawBriefingBar 首笔 */
   var BLOCK_INACT = parseRgba2('rgba(8, 12, 20, 0.45)');      /* drawBriefBlock 非行动方/阵亡 */
-  var BLOOM = POSTFX.glowBase;                                 /* 常驻 bloom α */
   function vigOver(c, x, y) { /* rgb 随 t 插值 */
     var r = Math.sqrt((x - W / 2) * (x - W / 2) + (y - H / 2) * (y - H / 2));
     var t = Math.max(0, Math.min(1, (r - V_R0) / (V_R1 - V_R0)));
@@ -313,39 +342,32 @@ var g = AG.Game.game;
       b: f.b * f.a * t * t + c.b * (1 - f.a * t)
     };
   }
-  function bloomLift(c) { /* 均匀区域 additive：×(1+glowBase) 钳 255 */
-    return {
-      r: Math.min(255, c.r * (1 + BLOOM)),
-      g: Math.min(255, c.g * (1 + BLOOM)),
-      b: Math.min(255, c.b * (1 + BLOOM))
-    };
-  }
   function themeById(id) { for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i]; return THEMES[0]; }
   function terrainById(id) { for (var i = 0; i < TTHEMES.length; i++) if (TTHEMES[i].id === id) return TTHEMES[i]; return TTHEMES[0]; }
 
-  /* —— 世界底色档全集：sky.stops ∪ ridges ∪ terrain 分层量化档 ∪
-   * topLight 表层合成档（bloom 提亮后）；底色档取全集（条目可能横跨
+  /* —— 世界底色档全集：sky.stops ∪ ridges ∪ terrain 分层色原档 ∪
+   * topLight 表层合成档（artillery-9-s1：量化退役后为原生令牌档——
+   * 不再经 paletteOf/quantizeRgb 量化映射）；底色档取全集（条目可能横跨
    * 天空/地形边界——wheel 轮缘、顶栏下 wild 带——全集扫描不漏真域） —— */
   function bgSets(th) {
     var out = [];
     th.sky.stops.forEach(function (s) { out.push({ tag: 'sky:' + s[0], rgb: hexToRgbArr(s[0]) }); });
     th.ridges.forEach(function (r) { out.push({ tag: 'ridge:' + r.color, rgb: hexToRgbArr(r.color) }); });
-    var tt = terrainById(th.id), pal = AG.Tokens.paletteOf(th);
+    var tt = terrainById(th.id);
     tt.colors.layers.forEach(function (hx) {
-      var c = hexToRgbArr(hx);
-      out.push({ tag: 'layer:' + hx, rgb: AG.Tokens.quantizeRgb(c[0], c[1], c[2], pal) });
+      out.push({ tag: 'layer:' + hx, rgb: hexToRgbArr(hx) });
     });
     var tl = parseRgba2(tt.colors.topLight);
     var b0 = hexToRgbArr(tt.colors.layers[0]);
-    var base = AG.Tokens.quantizeRgb(b0[0], b0[1], b0[2], pal);
     out.push({
       tag: 'topLight',
-      rgb: AG.Tokens.quantizeRgb(
-        Math.round(tl.r * tl.a + base[0] * (1 - tl.a)),
-        Math.round(tl.g * tl.a + base[1] * (1 - tl.a)),
-        Math.round(tl.b * tl.a + base[2] * (1 - tl.a)), pal)
+      rgb: [
+        Math.round(tl.r * tl.a + b0[0] * (1 - tl.a)),
+        Math.round(tl.g * tl.a + b0[1] * (1 - tl.a)),
+        Math.round(tl.b * tl.a + b0[2] * (1 - tl.a))
+      ]
     });
-    out.forEach(function (o) { o.post = bloomLift({ r: o.rgb[0], g: o.rgb[1], b: o.rgb[2] }); });
+    out.forEach(function (o) { o.post = { r: o.rgb[0], g: o.rgb[1], b: o.rgb[2] }; });
     return out;
   }
 
@@ -355,6 +377,7 @@ var g = AG.Game.game;
     'meta.label': 'stroke', /* 8b-db：META_BAR 装备舱标签暗描边=有效衬底 */
     'wheel.ammo': 'strokeSeg',
     'brief.hp': 'spec', 'brief.wind': 'spec', 'brief.wild': 'spec', 'brief.timed': 'spec',
+    'brief.traj': 'spec', /* artillery-9-s1：弹道预览标识衬底块直托 */
     'plate.name': 'spec', 'plate.hp': 'spec',
     'badge.name': 'spec', 'badge.ammo': 'spec',
     'ghost.key': 'spec', 'gauge.angle': 'spec', 'gauge.power': 'spec',
@@ -455,13 +478,19 @@ var g = AG.Game.game;
 
     AG.Game.startGame('two'); pump(2);
     colLog.push(th.id + '/two-r=' + frame('two-r', function () { g.turn = 1; pump(1); }));
+    /* artillery-9-s1 场景（显式声明）：弹道预览开启态——brief.traj 作弊
+     * 标识常驻小字签的收集场景（demo 不显示〔演示保持现状〕——锚侧
+     * pve 局构造） */
+    AG.Game.startGame(false); pump(2);
+    colLog.push(th.id + '/traj=' + frame('traj', function () { g.settingsView.trajectory = true; }));
+    g.settingsView.trajectory = false;
     t0 = null;
   });
 
   /* —— 覆盖断言（收集面漏场景即红——fail-closed） —— */
   var MIN_COUNTS = {
     'brief.name': 3, 'brief.hp': 3, 'brief.wind': 1, 'brief.wild': 1,
-    'brief.banner': 1, 'brief.radio': 1, 'brief.timed': 2,
+    'brief.banner': 1, 'brief.radio': 1, 'brief.timed': 2, 'brief.traj': 1,
     'plate.name': 4, 'plate.hp': 2, 'badge.name': 2, 'badge.ammo': 2,
     'ghost.key': 5, 'gauge.angle': 3, 'gauge.power': 3,
     'charge.num': 3, 'wheel.entry': 1, 'wheel.ammo': 8, 'meta.label': 6
@@ -709,20 +738,23 @@ var g = AG.Game.game;
     noConsume.length === 0);
 })();
 
-/* —— HA4：世界层 P4 分层纪律 + 聚光在案 —— */
+/* —— HA4：世界段 P4 分层纪律 + 聚光在案（artillery-9-s1 载体迁移显式
+ * 声明：像素层退役后世界拟真编码绘于主 ctx 世界段——原「320 宽像素层
+ * 路由判据」迁移为「世界段零文本 + 聚光椭圆在案」：世界段判据由
+ * diag_render_native S6 承载（首个相机变换窗〔drawWorld 段〕零 fillText
+ * ——矩阵跟踪 stub），本锚保留聚光在案与主 ctx 零异常面。 —— */
 (function () {
-  pixelFillTexts = 0;
   pixelEllipses = 0;
-  curChannel = 'pixel';
+  curChannel = 'main';
   AG.Game.startGame(false);
   pump(2);
   g.effects.length = 0;
   AG.View.render(g, mainCtx);
   curChannel = 'main';
-  check('HA4 世界层 P4 分层纪律：play 帧像素层 fillText=' + pixelFillTexts
-    + '（=0——世界层拟真编码〔损伤烟/车体姿态/风旗/装填形态/聚光〕纯形态零文字）'
-    + '、行动方聚光椭圆在案（ellipse=' + pixelEllipses + ' ≥2）',
-    pixelFillTexts === 0 && pixelEllipses >= 2);
+  check('HA4 世界段拟真编码聚光在案：play 帧行动方聚光椭圆在案（ellipse=' + pixelEllipses
+    + ' ≥2——世界段纯形态零文字的分面由 diag_render_native S6 世界段零文本判据承载'
+    + '〔显式声明：像素层路由判据随管线退役〕）',
+    pixelEllipses >= 2);
 })();
 
 /* —— HA5：简报条状态面 —— */

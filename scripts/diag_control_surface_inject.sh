@@ -4,11 +4,12 @@
 # 还原基线必须绿（exit=0）——判别面的「红」预期在此固化，防锚面空转回退：
 #   INJ-a META_HULL.h 52→64（footprint 超上界——J11b 每件 ≤64×52 回退）
 #         → CS-b 红
-#   INJ-b 删 render 中 drawMetaBarHulls 调用（舱体像素层通道回退——
-#         视觉体消失/迁回界面 pass 的载体面回退）
+#   INJ-b 删 render 中 drawMetaBarHulls 调用（舱体屏幕坐标通道回退——
+#         视觉体消失的载体面回退；artillery-9-s1 载体串随主 ctx 迁移更新）
 #         → CS-e 红（dim 帧舱体 op=0）
-#   INJ-c 舱体图标色漂移 '#ff2255'（色板外语汇——J11c 舱面色板成员回退）
-#         → CS-c 红（quantizeRgb 闭包违约）
+#   INJ-c 舱体图标色漂移 '#ff2255'（令牌派生集合外语汇——J11c 舱面色
+#         回退；artillery-9-s1 判据从「量化闭包」迁移为「令牌派生集合」）
+#         → CS-c 红（舱面色违约）
 #   INJ-d dim 态整体淡出（drawMetaBarHulls 无交互帧直接 return——d2-C1
 #         可发现性回退：渲染面不在场）
 #         → CS-e 红
@@ -56,7 +57,7 @@ cp js/*.js "$SB/js/"
 python3 - "$SB" <<'PYEOF'
 import sys
 s = open(sys.argv[1] + '/js/view.js').read()
-old = "    drawMetaBarHulls(pctx, game, th);"
+old = "    drawMetaBarHulls(ctx, game, th);"
 assert old in s, "INJ-b 注入未命中"
 open(sys.argv[1] + '/js/view.js', 'w').write(s.replace(old, ""))
 PYEOF
@@ -67,7 +68,7 @@ cp js/*.js "$SB/js/"
 python3 - "$SB" <<'PYEOF'
 import sys
 s = open(sys.argv[1] + '/js/view.js').read()
-old = "      var iconC = on ? palStyle(accentBase, pal) : palStyle(scaled(dimBase, 0.85), pal);"
+old = "      var iconC = on ? rgbStyle(accentBase) : scaledStyle(dimBase, 0.85);"
 new = "      var iconC = on ? '#ff2255' : '#00ff88';"
 assert old in s, "INJ-c 注入未命中"
 open(sys.argv[1] + '/js/view.js', 'w').write(s.replace(old, new))

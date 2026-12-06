@@ -2,9 +2,12 @@
  * AG.Tokens：三套世界主题表（与地形主题 id 一一联动：草地→暮色草原 /
  * 荒漠→熔金峡谷 / 雪原→极光冻原），每套含天空渐变 stops、主题天体、
  * ≥3 层视差远山层色与速度因子、主题氛围粒子、UI 强调色与文字三级亮度；
- * 另承载动效节奏（MOTION）与辉光后期（POSTFX）参数令牌、像素世界层
- * （PIXEL：低清缓冲倍率/色板派生/量化纯函数）、HUD 现场节奏（HUD）与
- * 界面可见版本标识（VERSION）。
+ * 另承载动效节奏（MOTION）与辉光强调（POSTFX）参数令牌、HUD 现场节奏
+ * （HUD）与界面可见版本标识（VERSION）。
+ * 〔artillery-9-s1 渲染管线重定标〕像素世界层令牌组（PIXEL：低清缓冲
+ * 倍率/色板派生/量化纯函数 paletteOf/quantizeRgb）随 pixelBuf/
+ * quantizePass 退役同轮删除（原生分辨率直绘下无消费方——保留即误导
+ * 后续调查；档案 docs/design/artillery-7-hi-def.md §五方向丙/§九）。
  * —— 设计语义表（令牌的语法，玩家不用读字就知道什么可以碰、什么在响）——
  * 色彩语义：ui.accent=行动/agency（可交互、正在行动的元素——按钮描边/
  *   行动方标识/量角器弧/蓄力环）；ui.accentGlow=冲击/impact（命中、告急、
@@ -174,13 +177,16 @@ AG.Tokens = (function () {
     camPan: { dur: 0.5, amp: 14 }                            // 回合切换微运镜
   };
 
-  /* —— 辉光后期令牌（diag_postfx 机械锚面） ——
-   * tierGlow：命中等级 → bloom 叠加强度（严格递增：kill > direct > near > graze）；
-   * weaponGlow：弹种 → bloom 强度下限（两两互异，heavy 弹飞行中溢出最强；
-   *   i2 三新弹种 append 同表——新弹种尾迹/弹体同进辉光管线）。 */
+  /* —— 辉光强调令牌（diag_postfx / diag_render_native 机械锚面） ——
+   * tierGlow：命中等级 → 光晕盘强度分层（严格递增：kill > direct > near > graze）；
+   * weaponGlow：弹种 → 光晕盘强度下限（两两互异，heavy 弹飞行中溢出最强；
+   *   i2 三新弹种 append 同表——新弹种尾迹/弹体同进光晕盘强调）。
+   * 〔artillery-9-s1〕常驻 bloom 链退役后本表保留、语义迁移为光晕盘
+   * （radial-gradient 圆盘 + lighter 合成）参数：glowAlpha 纯函数消费
+   * glowBase/tierGlow/weaponGlow，分层语义不变；glowScale（辉光链缓冲
+   * 降采样倍率）随链退役删除（无消费方死代码）。 */
   var POSTFX = {
-    glowScale: 4,        // glow 缓冲降采样倍率（W/4 × H/4）
-    glowBase: 0.34,      // 静态基础 bloom 叠加 alpha
+    glowBase: 0.34,      // 静态基础光晕强度（glowAlpha 基线）
     tierGlow: { none: 0.34, graze: 0.38, near: 0.50, direct: 0.66, kill: 0.85 },
     weaponGlow: {
       standard: 0.50, heavy: 0.90, cluster: 0.70, triple: 0.55, bunker: 0.80,
@@ -198,58 +204,6 @@ AG.Tokens = (function () {
     warnFrac: 0.25
   };
 
-  /* —— 像素世界层令牌组（diag_pixel_front 机械锚面） ——
-   * scale：低清世界缓冲整数倍降采样（缓冲=W/scale × H/scale，主画布
-   *   imageSmoothingEnabled=false 整数倍放大 blit——整数保证无半像素错位）；
-   * paletteSize：每主题像素色板尺寸（paletteOf 派生全集大小）；
-   * worldLayer / uiLayer：世界/界面两 pass 分层规则——世界元素（地形/单位/
-   *   弹丸/粒子/氛围/远山）入低清像素层；文字/面板/菜单/帮助保持全分辨率
-   *   暮光精绘（「世界是模型，界面是仪器」，可读性自保：文字不进低清层）；
-   * outline：像素描边策略——量化使同色块邻接自然成块缘，块缘暗部由色板
-   *   暗变体段（paletteOf 扩展段）承担，不引入色板外描边色。
-   * paletteOf(theme)：暮光调色板派生确定性纯函数——色板 = 该主题令牌色
-   *   （sky.stops 序 / ridges 层色序 / particles 色序 / ui 五色）按固定
-   *   顺序的种子段 + 种子暗变体扩展段至 paletteSize（无随机、同主题同色板）；
-   * quantizeRgb(r,g,b,palette)：世界层色彩量化纯函数——欧氏最近色板色，
-   *   同距取索引小者（确定性 tie-break）。 */
-  function hexToRgb(hex) {
-    var p = parseInt(hex.slice(1), 16);
-    return [(p >> 16) & 255, (p >> 8) & 255, p & 255];
-  }
-  var PIXEL = {
-    scale: 4,
-    paletteSize: 24,
-    worldLayer: 'pixel',
-    uiLayer: 'screen',
-    outline: 'palette-dark-segment'
-  };
-  function paletteOf(theme) {
-    var seeds = [];
-    var i;
-    for (i = 0; i < theme.sky.stops.length; i++) seeds.push(theme.sky.stops[i][0]);
-    for (i = 0; i < theme.ridges.length; i++) seeds.push(theme.ridges[i].color);
-    for (i = 0; i < theme.particles.colors.length; i++) seeds.push(theme.particles.colors[i]);
-    seeds.push(theme.ui.accent, theme.ui.accentGlow, theme.ui.textHi, theme.ui.textMid, theme.ui.textLo);
-    var pal = [];
-    for (i = 0; i < seeds.length; i++) pal.push(hexToRgb(seeds[i]));
-    var k = 0;
-    while (pal.length < PIXEL.paletteSize) {
-      var s = hexToRgb(seeds[k % seeds.length]);
-      pal.push([Math.round(s[0] * 0.45), Math.round(s[1] * 0.45), Math.round(s[2] * 0.45)]);
-      k++;
-    }
-    return pal;
-  }
-  function quantizeRgb(r, g, b, palette) {
-    var best = 0, bd = Infinity;
-    for (var i = 0; i < palette.length; i++) {
-      var dr = r - palette[i][0], dg = g - palette[i][1], db = b - palette[i][2];
-      var d = dr * dr + dg * dg + db * db;
-      if (d < bd) { bd = d; best = i; }
-    }
-    return palette[best];
-  }
-
   /* —— HUD 现场节奏令牌（拟真现场 HUD 生命周期；MOTION 同表纪律：数值面
    * 机械锚定、推进挂固定步长时钟逻辑步、渲染只读取） ——
    * hudFadeIn：现场元素淡入时长；hudHold：驻留窗时长（径向轮 1.2s 驻留
@@ -261,14 +215,14 @@ AG.Tokens = (function () {
     hudFadeOut: 0.4
   };
 
-  /* —— 界面可见版本标识（单一事实源；diag_pixel_front 版本盘点面） ——
+  /* —— 界面可见版本标识（单一事实源；diag_render_native 版本盘点面） ——
    * semver：界面可见版本号（主菜单页脚与游戏内帮助底部经 versionLabel()
    * 消费——渲染面禁字面量重复，双源漂移防线=本表唯一修改点）。
-   * bump 纪律：major 对齐编排代际（first-game-artillery-7 → 7.x），同系列
-   * 每个开发迭代交付 minor +1（d1 → 7.1.0；d2 交付时 → 7.2.0）；patch
-   * 保留给迭代内修复热调。〔d1 按 bump 纪律对齐代际：旧值 5.2.0/
-   * artillery-5 停留在 artillery-5 代际，随本迭代改齐。〕 */
-  var VERSION = { semver: '7.4.0', series: 'artillery-7', iteration: 'db' };
+   * bump 纪律：major 对齐编排代际（first-game-artillery-9 → 9.x），同系列
+   * 每个开发迭代交付 minor +1；patch 保留给迭代内修复热调。〔artillery-9-s1
+   * 按 bump 纪律对齐代际：旧值 7.4.0/artillery-7 停留在 artillery-7 代际，
+   * 随本迭代改齐。〕 */
+  var VERSION = { semver: '9.0.0', series: 'artillery-9', iteration: 's1' };
   function versionLabel() {
     return 'v' + VERSION.semver + ' · ' + VERSION.series;
   }
@@ -278,12 +232,9 @@ AG.Tokens = (function () {
     MOTION: MOTION,
     POSTFX: POSTFX,
     TIMED: TIMED,
-    PIXEL: PIXEL,
     HUD: HUD,
     VERSION: VERSION,
     versionLabel: versionLabel,
-    paletteOf: paletteOf,
-    quantizeRgb: quantizeRgb,
     byId: byId,
     forTheme: forTheme,
     randomId: randomId,

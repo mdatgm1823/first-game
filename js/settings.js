@@ -1,7 +1,9 @@
 /* 炮火阵地 · 设置持久化（localStorage，全防御式读写）
  * 字段：volume（音量 0..1）/ muted（静音）/ difficulty（AI 难度档）/
  * theme（地形偏好：random 或主题 id）/ music（合成 BGM 开关）/
- * persona（对手人格：neutral 缺省中立或可选人格 id）。
+ * persona（对手人格：neutral 缺省中立或可选人格 id）/
+ * trajectory（弹道预览作弊开关〔artillery-9-s1〕：缺省 false——opt-in
+ * 教学工具，档案 §八张力裁决）。
  * 存储不可用（隐私模式/被禁用/抛异常/JSON 损坏/字段非法）一律静默降级
  * 默认值，绝不把异常抛出到游戏逻辑；load() 每次实际读存储（无缓存层），
  * save() 写入失败时仅放弃持久化（本会话内设置仍然生效）。 */
@@ -14,7 +16,8 @@ AG.Settings = (function () {
     difficulty: 'veteran',
     theme: 'random',
     music: true,
-    persona: 'neutral'
+    persona: 'neutral',
+    trajectory: false
   };
 
   /* 音量离散档（设置面板循环按钮与机械锚共用同一序列） */
@@ -47,6 +50,7 @@ AG.Settings = (function () {
     out.theme = (THEME_IDS.indexOf(v.theme) >= 0) ? v.theme : DEFAULTS.theme;
     out.music = (typeof v.music === 'boolean') ? v.music : DEFAULTS.music;
     out.persona = (PERSONA_IDS.indexOf(v.persona) >= 0) ? v.persona : DEFAULTS.persona;
+    out.trajectory = (typeof v.trajectory === 'boolean') ? v.trajectory : DEFAULTS.trajectory;
     return out;
   }
 

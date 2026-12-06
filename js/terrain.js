@@ -135,14 +135,20 @@ AG.Terrain = (function () {
     return terrain;
   }
 
-  /* —— 离屏绘制（只画屏内 0..W；配色取自地形主题，缺省草地） —— */
+  /* —— 离屏绘制（只画屏内 0..W；配色取自地形主题，缺省草地） ——
+   * 列宽 W_PAD = 1 + 0.6/k 逻辑px（ctx 经 resizeTo setTransform 缩放时
+   * k>1——0.6 物理px 重叠封住亚物理px 浮点缝隙；k=1 时 W_PAD=1.6——
+   * 同列渐变重叠无色差，邻列混合 ≤0.6px 不可辨）。 */
   function paintColumn(terrain, ctx, xWorld) {
     var th = themeOf(terrain);
     var h = terrain.heights;
     var x = Math.round(xWorld);
     if (x < 0 || x > W) return;
     var top = h[colAt(xWorld)];
-    ctx.clearRect(x, 0, 1, 800);
+    var ct = ctx.getTransform ? ctx.getTransform() : null;
+    var k = (ct && ct.a && ct.a > 0) ? ct.a : 1;
+    var pad = k > 1.01 ? 1 + 0.6 / k : 1;
+    ctx.clearRect(x, 0, pad, 800);
     if (top >= 800) return;
     /* 土层：按深度三段着色 */
     var grad = ctx.createLinearGradient(0, top, 0, 800);
@@ -152,19 +158,19 @@ AG.Terrain = (function () {
       grad.addColorStop(stops[s], layers[s]);
     }
     ctx.fillStyle = grad;
-    ctx.fillRect(x, top, 1, 800 - top);
+    ctx.fillRect(x, top, pad, 800 - top);
     /* 表层高光 */
     ctx.fillStyle = th.colors.topLight;
-    ctx.fillRect(x, top, 1, 2);
+    ctx.fillRect(x, top, pad, 2);
     /* 深度噪点（伪随机，稳定） */
     var n = ((x * 73856093) >>> 0) % 97;
     if (n < 26 && top + 40 < 800) {
       ctx.fillStyle = th.colors.dark;
-      ctx.fillRect(x, top + 34 + (n % 18) * 4, 1, 3);
+      ctx.fillRect(x, top + 34 + (n % 18) * 4, pad, 3);
     }
     if (n % 13 === 0 && top + 90 < 800) {
       ctx.fillStyle = th.colors.light;
-      ctx.fillRect(x, top + 80 + (n % 11) * 6, 1, 2);
+      ctx.fillRect(x, top + 80 + (n % 11) * 6, pad, 2);
     }
   }
 
@@ -228,6 +234,30 @@ AG.Terrain = (function () {
       }
     }
     return changed;
+  }
+
+  /* —— 缓存随适配物理分辨率重建（artillery-9-s1 原生分辨率交付；
+   * resize 低频事件承载）：cache 位图重建为 physW×physH、ctx.setTransform
+   * 缩放（后续 paintColumn/dig/build 的 repaintRange 全部按逻辑坐标绘制，
+   * 位图内部映射物理像素——世界变换内 drawImage(cache,0,0,W,H) 5 参形式
+   * 占满逻辑面、物理像素 1:1 无缩放采样）。同尺寸零重建（幂等——缺省
+   * 1:1 stub 环境与重复 resize 零开销）。列宽随缩放亚物理px 化时的
+   * 0.5 物理px 重叠在 paintColumn 内承载（邻列混色 ≤半物理px，可接受）。 */
+  function resizeTo(terrain, physW, physH) {
+    if (!terrain || !terrain.heights) return false;
+    var c = terrain.cache;
+    if (!c || typeof c.getContext !== 'function') return false;
+    var w = Math.max(1, Math.round(physW));
+    var h = Math.max(1, Math.round(physH));
+    if (c.width === w && c.height === h) return false;
+    c.width = w;
+    c.height = h;
+    var ctx = c.getContext('2d');
+    if (ctx && typeof ctx.setTransform === 'function') {
+      ctx.setTransform(w / terrain.width, 0, 0, h / 800, 0, 0);
+    }
+    paintAll(terrain);
+    return true;
   }
 
   /* —— 区段重绘（dig/build 缓存失效纪律的公开面：活局地质事件同款使用） —— */
@@ -298,6 +328,7 @@ AG.Terrain = (function () {
     lift: lift,
     repaintRange: repaintRange,
     paintAll: paintAll,
+    resizeTo: resizeTo,
     colAt: colAt
   };
 })();

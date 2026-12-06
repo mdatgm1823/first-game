@@ -1,9 +1,13 @@
 #!/bin/sh
-# 像素世界层冒烟（拟真现场 HUD 同批新增面）：本地回环随机端口 + headless-shell
-# 经 pixel_smoke.html harness（iframe 加载产品入口）校验：
-#   canvas 非空挂载 + PIXEL 令牌组（色板派生尺寸/三主题互异）+ 像素/现场 HUD
-#   公开面在位 + pve 局徽标可见与幽灵标签五项在场 + 菜单/对局两帧真实渲染
-#   零异常 + quantizePass 真实执行（真 2d 数据面量化 ∈ 色板）+ 控制台无 Uncaught。
+# 原生分辨率渲染冒烟（artillery-9-s1 演进——原「像素世界层冒烟」的
+# quantizePass 真实执行断言随管线退役；文件名保留防 suite glob 断链，
+# 注释声明演进）：本地回环随机端口 + headless-shell 经 pixel_smoke.html
+# harness（iframe 加载产品入口）校验：
+#   canvas 非空挂载 + 画布适配面（computeCanvasMetrics 1:1 域/例外域逐档）
+#   + 原生分辨率公开面在位（量化面退役不在公开面）+ pve 局徽标可见与
+#   幽灵标签五项在场 + 菜单/对局两帧真实渲染零异常 + 渲染路径零读回
+#   （getImageData/putImageData 运行时差分）+ 1:1 域 style 与内部分辨率
+#   同源 + 控制台无 Uncaught。
 set -u
 cd "$(dirname "$0")/.." || exit 1
 BIN="$HOME/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell"
