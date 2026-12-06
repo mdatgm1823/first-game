@@ -1,0 +1,176 @@
+{
+  "objective": "本轮让三条验收缺陷以玩家耳/眼实测为验收真正消失（意图：验收实测 > 机械锚——锚面随修复重导）。统一设计轮收敛方案（设计档案 docs/design/artillery-8b-acceptance-defects.md §六乙×丙合流）：da=白噪音真根因修复（三候选实验门控：W1 事件驱动跳变残留〔探针实测单步 |Δgain| 0.0452=包络上限 64.5%〕/W2 恒在噪声地板/W3 材料白噪；修复=材料粉化+阵风烘焙、amb 全参数 setTargetAtTime 连续调度、决策门控包络+床位 duck；DA1-DA5 感知对齐锚面重导）；db=HUD 铭牌防遮挡（探针实证精灵交叠 120/120、炮管段交叠 120/120——三件套合并单排+遮挡求解器 J7-J10+回退分级）与触控控制面装备舱语汇（命中注册面不动、视觉体入像素层、footprint ≤45%、显著性双态；J11）；三缺陷统一根=「锚观测面 vs 耳/眼因果面」错位，两切片各携带感知对齐锚的重导。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准，继续有效）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则（docs/backlog/game-evolution.md 规划方法论节）：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链（设计档案 §二/§六/§七在案）。切片每轮 goal 以意图句开头。",
+    "运营者实测为最高 oracle（2026-12-06 验收裁决）：机械锚与人耳/人眼实测冲突时实测赢——da/db 各携带真机验收协议（耳测清单/目测清单），机械锚是必要非充分。",
+    "白噪音第二次修复纪律：禁直接沿用 #7 d1 结论——三候选（W1/W2/W3）实验面先行、修复量由实验门控；W4 宿主路径留档备查（真机矩阵协议判别）。",
+    "验收缺陷边界：触控手势交互抽象（动作一等抽象、径向弧带展开语义）为运营者认可面不重开——db 只触控制面形态/存在感/语汇，命中注册面几何不动（J3/J4/J5 锚原样绿）；禁「挪个位置/移远一点」交差——铭牌防遮挡以求解器判据承载（J7-J10），控制面以 footprint/语汇/显著性判据承载（J11）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD/触控手势/移动横屏）不得降级或移除；结构性锚随修复合法更新须在切片中显式声明。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。",
+    "版本纪律：da 交付 bump 7.3.0、db 交付 bump 7.4.0（series=artillery-7、iteration=da/db）；唯一修改点=js/tokens.js VERSION 表，菜单/帮助/页脚消费 versionLabel() 不另设显示面；版本断言含多源形态防回退（var VERSION 行唯一性）。"
+  ],
+  "budget": {
+    "totalWallClockMs": 43200000,
+    "stopStartThresholdMs": 2700000
+  },
+  "planVersion": 1,
+  "rounds": [
+    {
+      "id": "first-game-artillery-8b-da",
+      "seriesName": "first-game-artillery-8b-da",
+      "branch": "first-game-artillery-8b-da",
+      "kind": "development",
+      "goal": "本轮让人耳在真实设备上不再把环境声听成骚扰白噪音——环境声服务决策、感知轴是变化量与材料而非参数数值（意图：在场不被破坏 × 风声服务修正循环）。按设计档案 docs/design/artillery-8b-acceptance-defects.md §五/§八/§九 落地白噪音第二次修复（#7 d1 响度纪律修复未命中——diag_audio_hygiene 全绿但实机缺陷在，oracle 缺口=锚观测面与耳感知因果面错位，档案 §四）：①实验门控的根因确认先行（第二次修复纪律，禁第三次单候选落空）：三候选判别面先落——W1 事件驱动跳变残留（scripts/probe_wn_jump.js 已入库观测面：实测单步 |Δgain| 0.0452=响度纪律包络上限 64.5%、|Δfreq| 704.8Hz——#7 d1 只移除张力分量，风分量在增益/音色两轴仍单步步进）、W2 恒在噪声地板（gain 0.015 全相位恒在、与 BGM 音符 0.04 同量级、H4 把恒在可闻钉成资产判据）、W3 材料白噪（均匀白噪材料、stub 全零 buffer 使材料对锚结构性不可见）；修复按实验结果落地、修复量由实验门控；②材料重合成（W3/PA3）：均匀白噪→单极积分粉化（谱斜率向 pink 靠拢）+阵风慢速幅度起伏烘焙进 buffer（周期整除 buffer 长、环回连续无缝；buffer ≥8s；起伏深度固定与强度解耦——强度走增益目标面）；③连续调度纪律（W1/PA2）：amb 全参数面（gain/frequency）禁直接 .value 步进写，全部 setTargetAtTime τ≥0.5s——风力演化成为缓慢漂移（自然风势）而非单步跳变入侵；频率目标公式 320+strength×780+mood×140 保留（跳变修复在调度面不在目标面；diag_tension_timbre T1 写入模式断言随迁移更新为 setTargetAtTime 调用恰一条+公式行断言随迁——受牵动显式声明，T2/T3/T4 公式语义面不变）；④决策门控包络（W2/PA1）：服务窗（play∧aim∧行动方在场∧非暂停）内 gain=0.015+strength×0.05（#7 d1 公式退役为窗内子面）、窗外 duck 至床位 ≤0.006（降不为例静音——BGM 连续承载悬念叙事；H4「静置恒>0」语义迁移为「loop 源在场∧服务窗内 gain>0」）；⑤锚面重导（oracle 缺口修复）：diag_audio_hygiene 结构更新显式声明——DA1 连续性锚（真实局逐写入步 |Δgain|≤0.004、|Δfreq|≤40Hz、amb 步进写 op=0；bound 推导=τ≥0.5s@60Hz 单步收敛因子 (1−e^(−1/30))≈3.28%×增益跨度 0.059→0.00194、频率跨度 1060→34.8Hz，stub 参数面补 setTargetAtTime 逐泵步语义建模）、DA2 服务窗包络锚（窗内现行公式+窗外床位+固定风 mood 扫描逐位恒定——H1a 张力不进响度面语义保留）、DA4 层存活语义迁移（无 stop 非 loop 源=0 原样+服务窗内 gain>0 替换静置恒>0）+新锚 scripts/diag_audio_spectre.js（DA3 材料行为面：stub createBuffer 真实 Float32Array 通道捕获 amb 实际样本、谱平直度比较式断言 ≤ 同长白噪对照×0.6〔自校准免绝对阈值〕、阵风包络分窗 RMS 周期起伏深度 ≥0.1 且周期整除 buffer 长；现状树先红、修复后绿、注入检验〔删积分/删阵风/平直化〕必红）；diag_audio_identity B5/B7 公式面随包络更新+stub 参数面 setTargetAtTime 逐泵步收敛语义建模、直读 .value 的逐位断言按收敛推进语义复核（显式声明——公式面不变，变的是观测语义；与 diag_audio_layers 同族）；diag_audio_layers stub 参数面补 setTargetAtTime 逐泵步收敛语义建模、C1/C2 面按迁移语义复核（显式声明——其 stub makeParam 仅建模 setValueAtTime/exponentialRampToValueAtTime，迁移后 updateWind TypeError 被静默 catch 致 C1 全零红，注入实测）；⑥DA5 真机对齐协议交付：demo 模式音频探针日志（ctx.state/sampleRate/baseLatency 入 [demo] 输出）+运营者耳测清单（①首发→AI 回合窗 ×3 局骚扰感 ②满格风回合=渐变还是突变 ③残血张力窗叙事在音色面 ④床位盲听三构建 A/B ⑤材料标签盲听静电流 vs 风声）——机械锚必要非充分、真机耳测为终验收 oracle；⑦版本 bump 7.3.0/artillery-7/da（唯一修改点 js/tokens.js VERSION 表；断言含多源形态防回退——var VERSION 行唯一性）；⑧既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/触控手势/拟真 HUD 逐项保持，既有 diag_*/smoke_* 全家复跑全部 exit 0，README 与游戏内帮助同步。",
+      "scope": [
+        "范围内：三候选判别探针与实验门控、噪声材料重合成（粉化+阵风烘焙）、amb 连续调度纪律、决策门控包络与床位 duck、diag_audio_hygiene 结构更新（DA1/DA2/DA4）与 diag_audio_spectre 新锚（DA3）、diag_audio_identity B5/B7 观测语义随迁移更新（stub 建模+收敛推进复核，显式声明）、diag_tension_timbre T1 写入模式断言随调度面迁移更新（显式声明）、diag_audio_layers stub 参数面 setTargetAtTime 语义建模+C1/C2 复核（显式声明）、DA5 真机协议（探针日志+耳测清单）、VERSION bump。",
+        "范围外：HUD 铭牌与控制面（归 db）、宿主特异性修复（W4 留档备查、无证据不预设计）、BGM/TGM 张力混音面（vol+tension×0.03 不动——白噪音缺陷面只在 amb 环境层）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；「锚错/根因错/修复量不足」三轴判别的实验记录、duck 床位档位（真机盲听门控）为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——推导链见设计档案 §二/§五/§六。",
+        "第二次修复纪律：禁直接沿用 #7 d1 根因结论——三候选实验面先落、修复量由实验门控，交付说明须携带三轴判别记录（锚错/根因错/修复量不足各归何因）。",
+        "频率目标公式 320+strength×780+mood×140 不动；跳变修复只在调度面；mood 恒不进增益面；diag_tension_timbre T1 写入模式断言随调度面迁移显式更新（setTargetAtTime 调用恰一条+公式行断言随迁+旧 .value 直接写模式全文件零命中〔防旧模式藏尾注释使锚退化钉注释文本——C1 指出的唯一不更新锚存活路径堵死〕，T2/T3/T4 公式语义面不变）——更新后该锚复绿为门禁（注入实测：公式不动仅迁写法时原 T1/T2/T3 红 exit 1，故「原样绿」声明不成立、须按受牵动锚合法更新）。",
+        "窗外 duck 转场判据：≤2.0s 达床位（120 泵步计数断言——τ=0.5s 时 90 泵步残差 0.00294 超 0.002 带、120 泵步残差 0.00108 达标 margin 0.00092；p1-r2 按质疑 C3 择定）；窗外稳态带宽 0.006+0.002 不放宽。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD/触控手势）不得降级或移除；受牵动锚（diag_audio_hygiene 结构更新、diag_audio_identity B5/B7 观测语义随迁移〔stub 建模+收敛推进复核〕、diag_tension_timbre T1 模式迁移、diag_audio_layers stub 建模+C1/C2 复核）显式列名——读 amb 参数面/写入模式的 diag 恰此四锚（grep 亲测），diag_rival_personas/diag_touch_reach 不读 amb 无牵动（计数 0/0 亲测）。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 三候选实验面 WHEN 复跑 THEN W1/W2/W3 判别探针在案且现状树 W1/W3 面红（连续性 bound/材料 flatness 对照）、修复后全绿；交付说明携带「锚错/根因错/修复量不足」三轴判别记录",
+        "GIVEN DA1 连续性锚 WHEN 真实局泵步 THEN 相邻写入步 |Δgain|≤0.004、|Δfreq|≤40Hz 且 amb 步进写 op=0（全部 setTargetAtTime τ≥0.5s）",
+        "GIVEN DA2 服务窗包络锚 WHEN 服务窗/窗外分别断言 THEN 窗内 ≤0.015+strength×0.05+0.005、窗外 ≤床位 0.006+0.002、duck 转场 ≤2.0s 达床位（120 泵步计数断言——C3 收敛口径）、固定风 mood 扫描增益逐位恒定（张力不进响度面）",
+        "GIVEN DA3 材料行为锚 WHEN 捕获 amb buffer 实际样本 THEN 谱平直度 ≤ 同长白噪对照×0.6、阵风包络周期起伏深度 ≥0.1 且周期整除 buffer 长（环回连续）；注入检验（删积分/删阵风/平直化）必红",
+        "GIVEN DA5 真机协议 WHEN 审读交付 THEN 探针日志面与耳测清单（五场景）在案；终验收=运营者实机耳测（机械锚必要非充分）",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（diag_tension_timbre 按 T1 迁移面更新后复绿——公式语义面不变；diag_audio_identity stub 建模+收敛推进复核后 B5/B7 复绿；diag_audio_layers stub 建模后 C1/C2 复绿；全模式/全弹种/活局/宿敌/限时/双人热座/触控手势/拟真 HUD 不降级）；受牵动锚显式列名",
+        "GIVEN 交付 WHEN 核对 THEN VERSION=7.3.0/artillery-7/da 且 var VERSION 行唯一（多源防回退）、全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "node scripts/diag_audio_hygiene.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_audio_spectre.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_tension_timbre.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_audio_layers.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"7.3.0\"||m[2]!==\"artillery-7\"||m[3]!==\"da\"){console.log(\"VERSION!=7.3.0/artillery-7/da:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-8b-db",
+      "seriesName": "first-game-artillery-8b-db",
+      "branch": "first-game-artillery-8b-db",
+      "kind": "development",
+      "goal": "本轮让坦克头顶现场铭牌在任何战况构图下都不再压在坦克与地形上、控制按钮不再以异物形态贴在像素世界层上——信息不压载体、一件一语汇（意图：态势可读 × 操作即演出 × 暮光语汇统一）。按设计档案 §三/§六/§八/§九 落地：①现场铭牌重形态（探针实证 scripts/probe_plate_occlusion.js：三件套与坦克车体/炮塔精灵交叠 120/120、炮管段交叠 120/120〔缺省 45° 即穿过 HP 数字铭牌区〕、行动方箭头/装填标识/首回合幽灵各 60/60、地形剪影 42~65/120〔随地形种子〕、徽标与跨坦 0/120——固定偏移堆叠建在炮塔正上方争议空域，任何固定偏移都落在某遮挡物域内）：三件套（名字 88×24 + HP 条 + HP 数字 64×26，y−78..y−10 三段堆叠）合并为单排铭牌（名字 18px 次要档+HP 色带+数字 22px 读数档一排——信息不删减、J1 档位逐项保持、HA2 真实坐标收集面自动跟随）；②防遮挡求解器（禁「移远一点」交差）：择位=状态纯函数，遮挡集合（车体/炮塔/炮管段 bbox〔当前 barrel.angle〕/装填标识/行动方箭头/徽标/可见幽灵 α>0.3/对方铭牌/地形剪影逐 px groundY 采样）逐帧交空（J7 外扩 6px）、双坦铭牌互斥（J8）、同状态同槽位确定性（J9——箭头 ±4 浮动等瞬态振荡不入集合防求解抖动、逐项豁免在锚注释声明）、回退分级（J10：候选槽全阻塞→微芯片〔名字+数字紧凑体〕→仍阻塞→铭牌抑制由顶栏简报条冗余承载——信息不丢失）；新锚 scripts/diag_field_plate.js（场景矩阵：瞄准角档×地形种子×幽灵两态×行动方两态×双人/wild×记录型 ctx 真实坐标收集——设计轮探针的源码几何模型升级为真实收集面，D1-C1R 机制）；③控制面装备舱语汇（运营者裁定「底部全分辨率大色块直绘与像素世界层脱节」；禁「挪个位置」交差——位置经推导保留下半中央带：坦克落位带 x∈[110,270]∪[1010,1170] 占据左右边缘带、轨迹走廊在上中域，下半中央带=拇指弧带（J4 y≥440）∩无坦克带的最优解——重设计的是形态/存在感/语汇而非挪位）：META_BAR 命中注册面几何不动（98×98/gap27/y=640——J3/J4/J5 锚原样绿、触控手势认可面不重开），视觉体重构为像素层舱体（quantize 前屏幕坐标段绘制〔相机 restore 后——drawRadialBand 迁移先例〕、量化色板内配色、块状像素形态、零 fillText——文字不进低清层纪律保持；标签全分辨率 26px J1 关键档+描边衬底 J2 链）；footprint 判据（每件视觉体 ≤64×52、常态总 visual ≤ legacy 57,624px² 的 45%——「墙」的成因是连续高对比大面）；显著性双态（驻留 dim/交互 accent 点亮——既有 buttonFx pressT/hoverT 面扩展；不整体淡出——d2-C1 可发现性裁决不回退）；AI 回合 4 件形态（暂停/重开/帮助/声音）语义保持；新锚 scripts/diag_control_surface.js（命中不动/footprint/语汇〔像素层通道+零 fillText+色板成员〕/双态/不淡出逐项）；④结构性锚更新显式声明：diag_touch_reach T9（渲染面随舱体重构；T1-T8 命中/行为面不动原样绿）、diag_hud_architecture HA1（注册条目随铭牌合并重排；HA2 真实收集自动跟随；HA3c 消费面随条目更新）；diag_pixel_front（像素层零 fillText 纪律）/diag_field_hud（徽标/幽灵/量角器语义不动）复跑必绿门禁；⑤真机目测清单交付（铭牌不压主体×地形起伏两态×交战密集×双人；按钮不违和×横屏安全区×AI 回合 4 件形态）——终验收=运营者实机目测；⑥版本 bump 7.4.0/artillery-7/db（唯一修改点 js/tokens.js VERSION 表；断言含多源形态防回退）；⑦既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/触控手势（动作一等抽象+径向弧带展开语义=运营者认可面）/拟真 HUD 逐项保持，既有 diag_*/smoke_* 全家复跑全部 exit 0，README 与游戏内帮助同步。",
+      "scope": [
+        "范围内：铭牌合并单排形态、防遮挡求解器（J7-J10）+diag_field_plate 新锚、META_BAR 舱体语汇重构（J11）+diag_control_surface 新锚、diag_touch_reach T9/diag_hud_architecture HA1 显式声明式更新、真机目测清单、VERSION bump。",
+        "范围外：触控手势交互抽象与径向弧带展开语义（运营者认可面，命中注册面几何不动）、白噪音修复（归 da）、模态面板（暂停/设置/菜单/胜负=面板语汇分立不触）、高清视觉 d3 消费、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；遮挡集合的瞬态豁免清单（弹丸/箭头浮动）、footprint 上界（45%）、显著性 dim 档（真机目测门控）为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——推导链见设计档案 §二/§六/§七。",
+        "命中注册面不动：META_BAR 98×98/gap27/y=640 几何与 metaBarButtons 实例化语义不回退（J3/J4/J5 锚原样绿）；触控手势交互抽象（动作一等抽象、径向弧带）为运营者认可面不重开。",
+        "像素层纪律：舱体零 fillText（文字不进低清层）；标签全分辨率主画布直绘；舱面色板内（quantizePass 后色板成员）。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD/触控手势）不得降级或移除；受牵动锚（diag_touch_reach T9、diag_hud_architecture HA1）显式列名，diag_pixel_front/diag_field_hud 复跑必绿。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN J7 零遮挡锚 WHEN 场景矩阵复跑（瞄准角档×地形种子×幽灵两态×行动方两态×双人/wild）THEN 每帧每铭牌与遮挡集合交空（外扩 6px）、J8 双坦互斥、J9 同状态同槽位（确定性）",
+        "GIVEN J10 回退分级 WHEN 构造候选槽全阻塞场景 THEN 微芯片→铭牌抑制分级触发且顶栏简报条冗余承载（信息不丢失）",
+        "GIVEN J11 控制面锚 WHEN 断言 THEN 命中注册面不动（T4/T5/T6 原样绿）、视觉体 ≤64×52 且常态总 visual ≤ legacy 45%、舱体像素层通道+零 fillText+色板成员、标签 26px J1 关键档+描边衬底、驻留 dim/交互点亮双态、不整体淡出",
+        "GIVEN 结构性锚更新 WHEN 审计 THEN diag_touch_reach T9、diag_hud_architecture HA1 逐项显式列名；diag_pixel_front/diag_field_hud 原样绿、diag_tension_timbre 复绿（da 轮已按调度面迁移更新 T1——db 不再牵动音频面，相对 db 起点树原样绿）",
+        "GIVEN 真机目测 WHEN 审读交付 THEN 目测清单（铭牌×地形两态×交战密集×双人、按钮×横屏安全区×AI 回合 4 件形态）在案；终验收=运营者实机目测（机械锚必要非充分）",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（触控手势/径向弧带/全模式/全弹种/活局/宿敌/限时/双人热座不降级）",
+        "GIVEN 交付 WHEN 核对 THEN VERSION=7.4.0/artillery-7/db 且 var VERSION 行唯一（多源防回退）、全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "node scripts/diag_field_plate.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_control_surface.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_touch_reach.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_hud_architecture.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"7.4.0\"||m[2]!==\"artillery-7\"||m[3]!==\"db\"){console.log(\"VERSION!=7.4.0/artillery-7/db:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    }
+  ]
+}
