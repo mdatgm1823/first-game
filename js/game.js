@@ -422,6 +422,14 @@ AG.Game = (function () {
       var a = game.tanks[0], b = game.tanks[1];
       var tx = a.x; a.x = b.x; b.x = tx;
       snapTanks();
+      /* 朝向结算补全（artillery-11 换位朝向修复）：炮管服从战场真实位置——
+       * 双方条件重赋值面向对手。仅 x 不等时进入赋值（x 严格相等的极构造
+       * 保持原值不崩）；x 是运行期唯一变更源（F9 审计），本结算点覆盖全部
+       * 位置变更——绘制面全部消费 tank.facing 自动生效。 */
+      if (a.x !== b.x) {
+        a.facing = b.x > a.x ? 1 : -1;
+        b.facing = a.x > b.x ? 1 : -1;
+      }
       game.effects.push(AG.Entities.makeFloatText(a.x, a.y - 80, '换位！', '#8fd0ff'));
       game.effects.push(AG.Entities.makeFloatText(b.x, b.y - 80, '换位！', '#8fd0ff'));
       game.shake = Math.max(game.shake, SHAKE_KICK.light);
