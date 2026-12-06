@@ -1,0 +1,160 @@
+{
+  "planVersion": 1,
+  "objective": "p1 设计轮收敛产物（设计档案 docs/design/artillery-10-readability-fairness.md §五/§八）：双硬命题双切片链式实现——da=现场铭牌方案对抗重开（域完备求解器+真实观测面锚面重导，实测赢纪律第四次适用）；db=站位公平机制（站位重锚定+底线厚度双锚+生成器种子化，公平度量 diag 承载）。候选池排位盘点已入档案 §七（炮术竞技场第 1 位/老兵手账第 2 位/开放池第 3 位池化待判据）。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准，继续有效）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比。大胆面是诚实推导的推论而非原则。切片每轮 goal 以意图句开头。",
+    "实测赢纪律（第四次适用，2026-12-06 运营者实机截图）：机械锚与人眼实测冲突时实测赢——铭牌重开的锚面必须重导（遮挡集合补全：键位幽灵域/控制面域/模态面板全入集），新锚场景矩阵必须含实机坐实场景（键位幽灵可见×按钮带×地形角落），锚面重导前不接受任何「锚绿」。",
+    "公平性一等约束（运营者 2026-12-06 点名）：对战开局公平是竞技正当性根基——站位公平切片的方案须带公平度量的机械锚（不可只凭「应该公平」交差）；与炮术竞技场大方向互锁（竞技模式对公平要求更硬）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率渲染管线 9.0.0 交付面）不得降级或移除；结构性锚随重设计合法更新须在切片中显式声明。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。",
+    "版本纪律：da 交付 bump 10.0.0、db 交付 bump 10.1.0（series=artillery-10、iteration=da/db；9.0.0 起按 minor+1 沿编排系列推进）；唯一修改点 js/tokens.js VERSION 表，菜单/帮助/页脚消费 versionLabel() 不另设显示面。"
+  ],
+  "budget": {
+    "totalWallClockMs": 43200000,
+    "stopStartThresholdMs": 2700000
+  },
+  "rounds": [
+    {
+      "id": "first-game-artillery-10-da",
+      "seriesName": "first-game-artillery-10-da",
+      "branch": "first-game-artillery-10-da",
+      "kind": "development",
+      "goal": "本轮让现场铭牌在任何相机运镜与任何战况构图下归属零搜索、零跨层互压——看得清（铭牌归属）是竞技正当性的第一面（意图：可读×归属可读×竞技正当性）。按设计档案 docs/design/artillery-10-readability-fairness.md §三.1乙/§六.1 落地域完备求解器与锚面重导（实测赢纪律第四次适用——锚面重导前不接受任何「锚绿」）：①锚面重导先行（真实观测面）：diag_field_plate 结构性重导（受牵动锚显式声明）——真实绘制矩形收集面从 plate.* 文本点位扩展到幽灵衬底/META_BAR 舱体/模态面板的 fill 族真实 bbox（8b-r3 只收文本点位、锚域与绘制域脱钩的盲区封堵——F4 实证：锚侧 i.ghost ±76/±13 是求解器域 ±77/±14 的镜像、两份实现共享同一漏域假设，锚绿缺陷在的机制本体）；场景矩阵增档：实机坐实三联档（键位幽灵可见×按钮带×地形角落/薄土站位——live-fire 命名显式档）+幽灵连续谱档（α∈{1.0,0.5,0.15,0.0}——8b 两态〔全开/退场置零〕漏渐出窗（0,0.3] 致求解器视为不存在而画面仍在显形——F3 不连续缺陷实证）+pan 运镜域档（8b 只补 kill zoom、cam.y≡0 无 pan 域——F5/F6）；修复前构造复现红、修复后绿、注入检验扩展（删控制面域条目/删屏幕约束/幽灵阈回退各型必红）；②遮挡集合补全（J7′a，一等质询面 a）：8b 八类之外增控制面域（META_BAR 命中域+视觉体域——铭牌世界矩形经 applyCameraTransform 正变换入屏幕域比较、换算与绘制同源——F1 跨坐标系遮挡从未建模的根治）、模态面板域（paused/help/settingsOpen/gameover 四态面板矩形）、顶栏域（简报条+顶部小钮带）；幽灵入集判据 α>0 连续化（渐变窗包络域——含振荡全域固定矩形先例，α 是状态面非随机项、J9 确定性保持）；③候选槽屏幕域约束（J7′c，一等质询面 b）：铭牌屏幕投影矩形 ∩（META_BAR 带∪顶栏带）=∅（禁落按钮带上方——「铭牌压暂停按钮」实机硬伤的判据承载）；候选槽清单按新约束重排、近体优先序保持（「铭牌漂至底部中央远离坦克」实机硬伤的近体根面）；④归属锚定（J12，一等质询面 c）：铭牌中心距坦克锚>阈值（侧翼/远翼槽）时引导线显形（铭牌→坦克锚点短线，绘制与求解同源域）、近体槽零引导线——归属映射零搜索；⑤HP 常驻铭牌存废裁决落地（J13，一等质询面 d）：常驻保留+满血降权（hp=maxHp 时名字/数字 dim 一档、受击/非满血全亮——定量读数服务修正循环恒在场、满血零信息量故降权；信息不删减）；⑥J8′互斥/J9′确定性/J10′回退分级链保持（微芯片→铭牌抑制+顶栏简报条冗余承载）；⑦真机目测清单交付（三实机硬伤场景逐一：键位幽灵可见×按钮带×地形角落/薄土站位×运镜中帧×双人热座——终验收=运营者实机目测，机械锚必要非充分）；⑧既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率渲染管线 9.0.0 交付面逐项保持，既有 diag_*/smoke_* 全家复跑全部 exit 0；META_BAR 命中注册面 98×98/gap27/y=640 几何不动（J3/J4/J5 原样绿——屏幕域约束以命中域为固定参考面，控制面不重开）；⑨版本 bump 10.0.0/artillery-10/da（唯一修改点 js/tokens.js VERSION 表；断言含多源形态防回退——var VERSION 行唯一）。",
+      "scope": [
+        "范围内：diag_field_plate 结构性重导（真实绘制矩形收集面扩展+场景矩阵实机坐实三联档/幽灵连续谱档/pan 运镜档+注入检验扩展）、遮挡集合补全（控制面正变换域/模态面板域/顶栏域/幽灵 α>0 连续判据）、候选槽屏幕域约束与清单重排、J12 引导线、J13 满血降权、J8′/J9′/J10′ 保持复核、diag_hud_architecture 受牵动复核、真机目测清单、VERSION bump。",
+        "范围外：META_BAR 命中注册面几何与舱体语汇（8b 交付面不重开）、触控手势抽象与径向弧带展开语义（运营者认可面）、站位公平（归 db）、模态面板自身形态重设计（面板矩形作为遮挡域入集、面板语汇不动）、高清视觉管线（#9 刚交付——回归底线保护）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；幽灵可见阈 ε 的连续化形态（固定包络域 vs 逐帧 α 阈）、引导线触发阈值、满血 dim 档位（真机目测门控）为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——推导链见设计档案 §三.1/§四.1/§六.1。",
+        "实测赢纪律：锚面重导前不接受任何「锚绿」——真实观测面（真实绘制矩形收集）先行、修复量由观测面实证门控；交付说明须携带「锚错在哪一层」（域清单缺失/阈值不连续/坐标系错配/收集面盲区四轴）的判别记录。",
+        "META_BAR 命中注册面不动：98×98/gap27/y=640 几何与 metaBarButtons 实例化语义不回退（J3/J4/J5 锚原样绿）；屏幕域约束以命中域为固定参考面。",
+        "跨坐标系统源：铭牌↔控制面比较的相机正变换必须与 applyCameraTransform 同源（绘制与锚共用同一实现——D1-C1R 防线纪律），禁手写第二份换算表。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率渲染管线 9.0.0 交付面）不得降级或移除；受牵动锚（diag_field_plate 结构性重导、diag_hud_architecture）显式列名；diag_touch_reach T1-T8 命中/行为面不动原样绿、diag_field_hud 量角器/蓄力环语义不动复绿、diag_pixel_front 复跑必绿。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 实测赢纪律 WHEN 锚面重导 THEN diag_field_plate 结构性重导在案：真实绘制矩形收集面（幽灵衬底/META_BAR 舱体/模态面板 fill 族真实 bbox）+场景矩阵实机坐实三联档（键位幽灵可见×按钮带×地形角落/薄土站位——live-fire 显式命名档）+幽灵连续谱档（α∈{1.0,0.5,0.15,0.0}）+pan 运镜域档；修复前构造复现红、修复后绿；注入检验（删控制面域/删屏幕约束/幽灵阈回退）必红",
+        "GIVEN J7′a 域完备 WHEN 场景矩阵复跑 THEN 每帧每活铭牌矩形（外扩 6px）∩遮挡集合=∅ 且集合含控制面域（META_BAR 命中+视觉体域，正变换与 applyCameraTransform 同源）/模态面板域（paused/help/settingsOpen/gameover 四态）/顶栏域/幽灵 α>0 连续判据；J8′ 双坦互斥、J9′ 同状态同槽位、J10′ plate→chip→hidden 分级链+顶栏简报条冗余承载保持",
+        "GIVEN J7′c 屏幕域约束 WHEN 断言 THEN 铭牌屏幕投影矩形 ∩（META_BAR 带∪顶栏带）=∅（禁落按钮带上方）且候选槽清单近体优先序保持",
+        "GIVEN J12/J13 WHEN 断言 THEN 偏离槽位（中心距坦克锚>阈值）引导线显形且近体槽零引导线、hp=maxHp 时名字/数字 dim 档且非满血全亮（信息不删减）；真机目测清单（三实机硬伤场景×双人×运镜中帧）在案——终验收=运营者实机目测（机械锚必要非充分）",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率渲染管线不降级）；受牵动锚显式列名（diag_field_plate 结构性重导、diag_hud_architecture）；META_BAR 命中面 J3/J4/J5 原样绿、diag_touch_reach T1-T8 原样绿",
+        "GIVEN 交付 WHEN 核对 THEN VERSION=10.0.0/artillery-10/da 且 var VERSION 行唯一（多源防回退）、全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "node scripts/diag_field_plate.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_hud_architecture.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"10.0.0\"||m[2]!==\"artillery-10\"||m[3]!==\"da\"){console.log(\"VERSION!=10.0.0/artillery-10/da:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-10-db",
+      "seriesName": "first-game-artillery-10-db",
+      "branch": "first-game-artillery-10-db",
+      "kind": "development",
+      "goal": "本轮让每一局的随机地形对双方是同一道题——打得公（开局公平）是竞技正当性的第二面（意图：公平×竞技正当性）。按设计档案 docs/design/artillery-10-readability-fairness.md §三.2B/§六.2 落地站位重锚定+底线厚度双锚与生成器种子化：①生成器种子化（前置结构改动，mulberry32 复用 wild.js 先例——F12）：terrain.generate 增种子参数（缺省 Math.random 派生——缺省路径行为语义不变），内部随机全部走种子流——同种子可复现，公平度量可机械复跑（结构性锚更新显式声明：diag_terrain_themes 复核随迁）；②站位重锚定（公平候选 B——A 镜像/C 拒绝采样/D 支撑柱落选归因档案 §四.2/§九）：生成后度量双站台 surface y，目标 yT=min((y0+y1)/2, 底线)，双站台（±过渡带 lerp，带宽≤2×r0 压平带先例域——F8 同位升级：现压平目标=落点自身随机高度、双站台高度差可达主题起伏全幅）向 yT 锚定——非站台区地形自由度全额保留（炸穿坠落乐趣留在非站位区——质询面②承载）；③公平度量双锚（机械判据，不可只凭「应该公平」交差）：F-A 站位对称 |y0′−y1′|≤4px（lerp 插值收敛残差量级）；F-B 底线厚度 max(y0′,y1′) ≤ 770−⌈1.5×max(单发坑心下沉)⌉——机械式表驱动（单发坑心下沉逐弹按其实际作用机制复算、与 dig 圆几何同构：非下钻弹=blast〔触地引爆、圆心恰在表面〕，下钻弹=max(blast×0.3, 6+60×fuse+blast)〔入口坑与嵌入引爆坑是两个圆、坑心列下沉=两圆底最大值——非线性相加〕；当前 weapons 表逐弹实测复算→bunker 86 为 max〔重锤 56 落选〕→底线 641——第 2 轮 Challenger C1 实测推翻首版写死值 686 后的逐弹复算背书：stub 复算域 8 列×3 主题钻地单发坑心下沉全 86.0；快照值非验收 oracle——验收 oracle 是机械式自算本身，weapons 表演化时快照随动失效、以自算为准），「修正机会保留」推导（任何开局站位至少承受两次有效坑击才可达坠渊线——一发炸穿剥夺修正机会的形态被排除；坠渊成为累积博弈结果而非一发事故）在锚注释可审计且经实测背书（641 边界站台一发钻地后坑心列 727<770 一发不穿、两发后 813≥770 可达；对照写死 686 时一发后 772≥770 一发即穿——锚在而锚值失真比无锚更危险）；④新锚 scripts/diag_spawn_fairness.js：生成器直接调用面（非 DOM），N 局跨主题×多种子逐局断言 F-A/F-B + F-C 可复现（同种子 heights 逐位一致、缺省无种子路径语义不变）+ F-E 非站位区自由度（重锚定前后 heights 差带域断言——只动双站台±过渡带）；⑤惩罚形态保守裁决落地（F-D 语义保持面）：坠渊持续掉血 26/s 与 y>770 阈值不改（重推导已裁决——「时限可爬出」解空间为空〔坦克无移动机制〕、「一次性」在无移动机制下产生悬渊僵尸局〔局不可收敛〕、「即死」损失坠落演出窗、持续掉血博弈面与即死等价而多出 3.85s 可读过程——保守即正确）；⑥既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率渲染管线 9.0.0 交付面逐项保持，既有 diag_*/smoke_* 全家复跑全部 exit 0（diag_balance/diag_wild_events/diag_wild_mode/smoke_wild 地形形态牵动面随重锚定复核）；第 2 轮 Challenger C2 pending 移交处置（既有锚确定性顺带面，第 3 轮 C3 归因修正）：diag_trajectory_preview T2g 场景（p1 发射轮转→p1 坦克瞬移落点→同参数再拖拽 hit.type==tank）对 Math.random 随机流敏感（真因=场景构造未种子化的随机消费面：Terrain.generate 地形随机→坦克站位 y/弹落点/p2 候选命中逐局变化；「局始风随机」归因被运行证据推翻——场景 p1 发射前与 p2 扫描前已两度把 g.wind 钉 0〔diag_trajectory_preview.js:519/:532〕，风全程恒定下假红依旧实测复现：未种子化 200 连跑红 3 次=1.5%；种子化裁决——同 seed 结果完全恒定：seed 1074/1080 三连重跑恒红、失败项恒 T2g hit.type=n/a==tank=false）——顺带把该场景构造种子化（wild.js mulberry32 先例同构复用；「或固定风」备选分支撤除——风已钉 0 假红依旧、固定风是空操作无风可固；db 本就是种子化主题轮，档案 §4.2 B 回归面「依赖随机的既有锚逐一审计」审计面内），种子化覆盖场景路径全部随机消费面（地形生成+局始派生），使 T2g 对随机流免疫、门禁确定性（修复后 diag_trajectory_preview 单跑断言入门禁）；wild 事件调度种子流与 firstRound=2 开局稳定面不动；⑦版本 bump 10.1.0/artillery-10/db（唯一修改点 js/tokens.js VERSION 表；断言含多源形态防回退）；与炮术竞技场大方向互锁：F-A/F-B 判据形状即竞技场对阵生成复用的公平契约（档案 §七）。",
+      "scope": [
+        "范围内：terrain.generate 种子化（mulberry32、缺省路径语义不变）、站位重锚定+底线厚度双锚（压平步骤同位升级）、新锚 scripts/diag_spawn_fairness.js（F-A/F-B/F-C/F-E）、diag_terrain_themes 受牵动复核、惩罚形态保守裁决声明（F-D 语义保持）、diag_trajectory_preview T2g 场景构造种子化——覆盖场景路径全部随机消费面（既有锚随机流敏感修复——第 2 轮 C2 移交、第 3 轮 C3 归因修正：「或固定风」备选撤除）、VERSION bump。",
+        "范围外：坠渊惩罚数值与形态（26/s 与 y>770 语义保持——重推导已裁决保守即正确）、wild 事件调度（EVENTS/SCHED/firstRound=2 不动）、坦克移动机制新增（惩罚形态重推导已排除「可爬出」形态——无移动是事实前提非缺陷）、站位区支撑柱（落选归因档案 §九）、铭牌（归 da）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；底线阈值的表驱动机械式（1.5×max 单发坑心下沉）、对称阈值 4px、重锚定过渡带形态（陡坡地形悬浮平台违和——真机目测门控）为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——推导链见设计档案 §三.2/§四.2/§六.2。",
+        "公平度量机械锚一等约束：F-A/F-B 双锚缺一不可（不可只凭「应该公平」交差）；F-B 阈值必须是表驱动机械式（weapons 表演化锚随动），禁硬编码拍定数。",
+        "惩罚形态保守面：坠渊持续掉血 26/s 与 y>770 阈值语义不改（F-D）；坦克无移动机制是事实前提（重推导已排除「可爬出」形态），不因本切片新增移动机制。",
+        "wild 事件调度不动：EVENTS/SCHED/firstRound=2 与 ?wildSeed= 接线语义保持；重锚定在 generate 内部、事件几何核（settle/lift/dig/build）接口不变。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率渲染管线 9.0.0 交付面）不得降级或移除；受牵动锚显式列名（terrain.generate 种子化→diag_terrain_themes 复核随迁；diag_balance/diag_wild_events/diag_wild_mode/smoke_wild 地形形态牵动面复跑复核）。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN F-A 站位对称锚 WHEN 种子化生成 N 局（跨主题×多种子）THEN 双方站台 surface 高度差 |y0′−y1′| ≤ 4px 全部成立",
+        "GIVEN F-B 底线厚度锚 WHEN 同 N 局 THEN max(y0′,y1′) ≤ 770−⌈1.5×max(单发坑心下沉)⌉（表驱动机械式自算——单发坑心下沉逐弹按实际作用机制复算且与 dig 圆几何同构：非下钻弹=blast、下钻弹=max(blast×0.3, 6+60×fuse+blast)；设计快照=当前 weapons 表逐弹实测复算→86〔bunker〕→641，快照值非验收 oracle、以 db 轮机械自算为准）；「修正机会保留」推导在锚注释可审计且经实测背书（641 边界站台一发钻地后坑心 727<770、两发后 813≥770 可达坠渊线——第 2 轮 C1 处置后口径）",
+        "GIVEN F-C 可复现 WHEN 同种子两次生成 THEN heights 逐位一致；缺省无种子路径行为语义不变（Math.random 派生）",
+        "GIVEN F-E 非站位区自由度 WHEN 断言 THEN 重锚定只动双站台±过渡带（带宽≤2×r0 先例域）、全域其余形态保持生成器分布",
+        "GIVEN F-D 惩罚形态 WHEN 复跑 THEN 坠渊持续掉血 26/s 与 y>770 阈值语义不变（diag_behavior_anchors/diag_wild_mode 复跑门禁——保守裁决的语义保持面）",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率渲染管线不降级）；受牵动锚显式列名（terrain.generate 种子化→diag_terrain_themes 复核随迁）；wild 事件调度语义逐字保持",
+        "GIVEN 交付 WHEN 核对 THEN VERSION=10.1.0/artillery-10/db 且 var VERSION 行唯一（多源防回退）、全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "node scripts/diag_spawn_fairness.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_terrain_themes.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_trajectory_preview.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"10.1.0\"||m[2]!==\"artillery-10\"||m[3]!==\"db\"){console.log(\"VERSION!=10.1.0/artillery-10/db:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    }
+  ]
+}
