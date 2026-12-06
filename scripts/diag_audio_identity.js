@@ -59,15 +59,45 @@ global.document = {
   }
 };
 
+/* 记录型 stub AudioContext ——
+ * 【da 调度面迁移更新（结构性锚合法更新显式声明，档案 §八 DA1 受牵动锚
+ * ③——与 diag_audio_layers/diag_audio_hygiene 同族）】amb 全参数面迁到
+ * setTargetAtTime 连续调度后，makeParam 补逐泵步收敛语义建模（target/τ
+ * 事件 + advance 指数推进）；B5/B7 的逐位断言对象从「直读 .value」迁到
+ * 「setTargetAtTime 目标值」（公式面不变，变的是观测语义）——直读即时值
+ * 在收敛语义下是路径点（依赖历史），逐位公式判据的本体在写入目标面；
+ * 推进复核（120 泵步收敛到位 ≤0.002 带）承载收敛语义建模的存活面。 */
 var CTX_CREATED = 0;
 var NODES = [];
 function makeParam() {
-  return {
-    value: 0,
+  var val = 0;
+  var p = {
     events: [],
-    setValueAtTime: function (v, t) { this.events.push({ op: 'set', v: v, t: t }); this.value = v; },
-    exponentialRampToValueAtTime: function (v, t) { this.events.push({ op: 'ramp', v: v, t: t }); }
+    target: null,
+    tau: 0,
+    setValueAtTime: function (v, t) { p.events.push({ op: 'set', v: v, t: t }); val = v; p.target = null; },
+    exponentialRampToValueAtTime: function (v, t) { p.events.push({ op: 'ramp', v: v, t: t }); val = v; p.target = null; },
+    setTargetAtTime: function (v, t, tau) { p.events.push({ op: 'target', v: v, t: t, tau: tau }); p.target = v; p.tau = tau; },
+    advance: function (dt) {
+      if (p.target === null || !(p.tau > 0)) return;
+      val += (p.target - val) * (1 - Math.exp(-dt / p.tau));
+    },
+    targetValue: function () { return p.target; }
   };
+  Object.defineProperty(p, 'value', { get: function () { return val; }, set: function (v) { val = v; } });
+  return p;
+}
+/* 直调后收敛推进（120 泵步 = 2.0s：残差 = 跨度×e^(−4)≤0.002 带——与 DA2
+ * duck 转场判据同口径）。 */
+function settleWindIdentity(pumps) {
+  for (var i = 0; i < (pumps || 120); i++) {
+    for (var j = 0; j < NODES.length; j++) {
+      var n = NODES[j];
+      if (n.gain && n.gain.advance) n.gain.advance(1 / 60);
+      if (n.frequency && n.frequency.advance) n.frequency.advance(1 / 60);
+      if (n.Q && n.Q.advance) n.Q.advance(1 / 60);
+    }
+  }
 }
 function RecordingCtx() {
   CTX_CREATED++;
@@ -319,25 +349,31 @@ AG.Audio.ensure(); /* 模拟手势：记录面需要 ctx */
    * 单调性语义从增益面迁到频率面（freq = 320 + strength×780 + mood×140
    * 不动）。本锚随响度纪律合法更新：基线公式逐位改新纪律；mood 0.5→1
    * 断言从「gain 单调加深」改为「gain 逐位恒定（mood 不进响度面）+
-   * freq 单调加深（叙事存活在音色面）」。〕 */
+   * freq 单调加深（叙事存活在音色面）」。〕
+   * 〔da 调度面迁移更新：逐位断言对象 = setTargetAtTime 目标值（公式面
+   * 不变）+ 120 泵步收敛推进复核（stub 建模存活面——收敛到位 ≤0.002
+   * 带，与 DA2 转场判据同口径）。〕 */
   AG.Audio.updateWind(5);
-  var gainBase = NODES[NODES.length - 1].gain.value;
+  var gainBaseT = NODES[NODES.length - 1].gain.targetValue();
   var freqNode = null;
   for (var fi = NODES.length - 1; fi >= 0; fi--) {
     if (NODES[fi].kind === 'filter' && NODES[fi].type === 'bandpass') { freqNode = NODES[fi]; break; }
   }
-  var freqBase = freqNode.frequency.value;
-  var baseExact = Math.abs(gainBase - (0.015 + 0.5 * 0.05)) < 1e-9
-    && Math.abs(freqBase - (320 + 0.5 * 780)) < 1e-9;
+  var freqBaseT = freqNode.frequency.targetValue();
+  var baseExact = Math.abs(gainBaseT - (0.015 + 0.5 * 0.05)) < 1e-9
+    && Math.abs(freqBaseT - (320 + 0.5 * 780)) < 1e-9;
+  settleWindIdentity();
+  var gainSettled = Math.abs(NODES[NODES.length - 1].gain.value - gainBaseT) <= 0.002;
   AG.Audio.updateWind(5, 0.5);
-  var g05 = NODES[NODES.length - 1].gain.value, f05 = freqNode.frequency.value;
+  var g05 = NODES[NODES.length - 1].gain.targetValue(), f05 = freqNode.frequency.targetValue();
   AG.Audio.updateWind(5, 1);
-  var g1 = NODES[NODES.length - 1].gain.value, f1 = freqNode.frequency.value;
+  var g1 = NODES[NODES.length - 1].gain.targetValue(), f1 = freqNode.frequency.targetValue();
   AG.Audio.updateWind(5); /* 还原缺省 */
-  check('B5 风声情绪参数（响度纪律）：缺省不传 mood 与基线逐位（gain ' + gainBase + ' / freq ' + freqBase
-    + '）；mood 0.5→1 增益逐位恒定（张力不进响度面：' + g05.toFixed(4) + '==' + g1.toFixed(4)
-    + '==' + gainBase + '）、freq 单调加深（叙事存活在音色面：' + f05.toFixed(1) + '<' + f1.toFixed(1) + '）',
-    baseExact && g05 === g1 && Math.abs(g05 - gainBase) < 1e-9 && f05 < f1);
+  check('B5 风声情绪参数（响度纪律·目标面）：缺省不传 mood 与基线逐位（gain ' + gainBaseT + ' / freq ' + freqBaseT
+    + '）；收敛推进复核（120 泵步后即时值进 0.002 带=' + gainSettled + '）；mood 0.5→1 目标增益逐位恒定'
+    + '（张力不进响度面：' + g05.toFixed(4) + '==' + g1.toFixed(4) + '==' + gainBaseT + '）、目标 freq 单调加深'
+    + '（叙事存活在音色面：' + f05.toFixed(1) + '<' + f1.toFixed(1) + '）',
+    baseExact && gainSettled && g05 === g1 && Math.abs(g05 - gainBaseT) < 1e-9 && f05 < f1);
 
   /* B6 告急音 / 高光音分层 */
   var mark = NODES.length;
@@ -374,6 +410,10 @@ AG.Audio.ensure(); /* 模拟手势：记录面需要 ctx */
    * =0.92），gain 与满血局逐位同值；满血对称局（tension 0.4）freq 分量
    * 较小。两局差分钉住「张力升高 → 频率加深、增益不动」的真实传导
    * （amb 节点是跨局共享单例——数值在泵步后立即快照）。〕
+   * 〔da 调度面迁移更新：断言对象 = setTargetAtTime 目标值（写入面公式
+   * 逐位——4 泵步的即时值尚在收敛路径 ~12.5% 处，逐位判据本体在目标
+   * 面）+ 收敛启动面（泵步后即时值 >0 且 < 目标——写入生效且沿 τ 路径
+   * 推进的存活面）。〕
    * amb 定位：updateWind 创建的 bandpass 滤波节点全 NODES 唯一，其后一位
    * 即 amb 增益节点（创建序 src→filter→gain）。 */
   function ambNodes() {
@@ -393,13 +433,15 @@ AG.Audio.ensure(); /* 模拟手势：记录面需要 ctx */
   var ambLow = ambNodes();
   var tLow = AG.Audio.tension();
   var mLow = AG.Audio.windMood(tLow);
-  var gainLowSnap = ambLow ? ambLow.gain.gain.value : -1;
-  var freqLowSnap = ambLow ? ambLow.filter.frequency.value : -1;
+  var gainLowSnap = ambLow ? ambLow.gain.gain.targetValue() : -1;
+  var freqLowSnap = ambLow ? ambLow.filter.frequency.targetValue() : -1;
+  var gainLowPath = ambLow ? ambLow.gain.gain.value : -1;
   var gainLowExp = 0.015 + strength * 0.05;
   var freqLowExp = 320 + strength * 780 + mLow * 140;
   var lowOk7 = !!ambLow && tLow > 0.9 /* battleTension(0.2,1,残血)=0.92 */
     && Math.abs(gainLowSnap - gainLowExp) < 1e-9
-    && Math.abs(freqLowSnap - freqLowExp) < 1e-9;
+    && Math.abs(freqLowSnap - freqLowExp) < 1e-9
+    && gainLowPath > 0 && gainLowPath < gainLowExp; /* 收敛启动面 */
   AG.Game.startGame(false);
   var gb2 = AG.Game.game;
   gb2.wind = 5; /* 满血对称局：tension=battleTension(1,1)=0.4 → 较小频率分量 */
@@ -407,15 +449,16 @@ AG.Audio.ensure(); /* 模拟手势：记录面需要 ctx */
   var ambBase = ambNodes();
   var tBase = AG.Audio.tension();
   var mBase = AG.Audio.windMood(tBase);
-  var gainBaseSnap = ambBase ? ambBase.gain.gain.value : -1;
-  var freqBaseSnap = ambBase ? ambBase.filter.frequency.value : -1;
+  var gainBaseSnap = ambBase ? ambBase.gain.gain.targetValue() : -1;
+  var freqBaseSnap = ambBase ? ambBase.filter.frequency.targetValue() : -1;
   var gainBaseExp = 0.015 + strength * 0.05;
   var freqBaseExp = 320 + strength * 780 + mBase * 140;
   var baseOk7 = !!ambBase && tBase > 0 && tBase < 0.5
     && Math.abs(gainBaseSnap - gainBaseExp) < 1e-9
     && Math.abs(freqBaseSnap - freqBaseExp) < 1e-9;
-  check('B7 风声情绪参数 game 侧接线（真实局差分·响度纪律）：残血局泵步后 amb 参数 = 同风增益基线（'
-    + gainLowSnap.toFixed(4) + '≈' + gainLowExp.toFixed(4) + '，与张力无关）+ windMood('
+  check('B7 风声情绪参数 game 侧接线（真实局差分·响度纪律·目标面）：残血局泵步后 amb 写入目标 = 同风增益基线（'
+    + gainLowSnap.toFixed(4) + '≈' + gainLowExp.toFixed(4) + '，与张力无关；即时值 ' + gainLowPath.toFixed(4)
+    + ' 在收敛路径 0<值<目标）+ windMood('
     + tLow.toFixed(2) + ')×140 频率分量（freq ' + freqLowSnap.toFixed(1) + '≈' + freqLowExp.toFixed(1)
     + '）=' + lowOk7 + '；满血对称局（张力 ' + tBase.toFixed(2) + '）= 较小频率分量（gain '
     + gainBaseSnap.toFixed(4) + ' 同值 / freq ' + freqBaseSnap.toFixed(1) + '≈' + freqBaseExp.toFixed(1)

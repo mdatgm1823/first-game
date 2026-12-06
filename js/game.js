@@ -299,6 +299,14 @@ AG.Game = (function () {
     }
     if (mode === 'demo') {
       AG.ConsoleDemo.log('局开始 wind=' + game.wind.toFixed(1));
+      /* DA5 真机对齐探针（档案 §八 DA5）：宿主音频路径差异面（ctx 状态
+       * 转移/sampleRate/baseLatency）只存在于真机——demo 逐局一行 [demo]
+       * 输出，运营者真机矩阵协议机械可收（无手势未初始化时 present=absent
+       * ——首手势后下一局起携带实值）。 */
+      var ap = (typeof AG.Audio.probe === 'function') ? AG.Audio.probe() : null;
+      AG.ConsoleDemo.log('audio ctx.state=' + (ap ? ap.state : 'n/a')
+        + ' sampleRate=' + (ap && ap.sampleRate ? ap.sampleRate : '-')
+        + ' baseLatency=' + (ap && ap.baseLatency !== null ? ap.baseLatency : '-'));
     }
   }
 
@@ -1510,6 +1518,17 @@ AG.Game = (function () {
     AG.Audio.setTension(t);
   }
 
+  /* —— 环境声服务窗（da 白噪音第二次修复·PA1 决策门控包络，档案 §八
+   * DA2）：play ∧ aim ∧ 行动方在场 ∧ 非暂停 = 玩家瞄准修正窗（风声的
+   * 决策服务对象 I3）；窗外（AI 回合/飞行相位/菜单/终局）环境声 duck 至
+   * 床位——降不为例静音（BGM 连续承载悬念叙事），环境声不再在玩家无决策
+   * 可服务的窗口冒头。经 update 逐逻辑步传导给 AG.Audio.updateWind 第三
+   * 参（传导断开即 diag_audio_hygiene DA2 窗外锚红）。 —— */
+  function serviceWindow() {
+    return game.state === 'play' && !game.paused && game.phase === 'aim'
+      && typeof game.activeActor === 'function' && game.activeActor() !== null;
+  }
+
   /* —— 主更新 —— */
   function update(dt, rawDt) {
     game.time += dt;
@@ -1526,7 +1545,7 @@ AG.Game = (function () {
      * 张力同向加深）、BGM 按状态推进动机变奏调度（暂停短路时二者自然
      * 停走；无手势/静音时内部零操作）。 */
     updateTensionMix();
-    AG.Audio.updateWind(game.wind, AG.Audio.windMood(AG.Audio.tension()));
+    AG.Audio.updateWind(game.wind, AG.Audio.windMood(AG.Audio.tension()), serviceWindow());
     AG.Audio.tickMusic(game.state, dt);
     if (game.state === 'menu') return;
 

@@ -9,6 +9,16 @@
  * （开局→玩家发射→跨回合→AI 回合），记录 amb 增益/滤波频率相邻写入差，
  * 打印风值-增益-频率轨迹与最大单步跳变。观测性探针：恒 exit 0（不判定
  * 通过/失败——判定面归 da 轮落库的 DA1 连续性锚）。
+ * da-r2 pending C3 处置：调度面迁移（updateWind 全参数 setTargetAtTime）
+ * 后本探针 stub makeParam 曾只有 setValueAtTime/exponentialRampToValue
+ * AtTime——setTargetAtTime 抛 TypeError 被 audio.js try 块静默 catch、
+ * 参数停初始化值，探针输出退化为恒零（step=-1 无信息，「跳变 0%」会被
+ * 误读为 W1 已绝）。修复：makeParam 补 setTargetAtTime（target/τ 事件
+ * 记录）+ advance(dt) 指数收敛推进，泵步循环 capturedTick 后 advanceAll
+ * ——与 diag_audio_hygiene/diag_audio_spectre stub 同族；直读 .value
+ * 轨迹恢复「相邻收敛步差」观测语义。修复后健康形态：|Δgain| ≤ 0.004、
+ * |Δfreq| ≤ 40Hz（DA1 bound，输出对照行承载）；step=-1 或恒零=失明形态
+ * （stub 与实现调度面失配），不得据此判 W1 已绝。
  * 用法: node scripts/probe_wn_jump.js */
 var fs = require('fs');
 var path = require('path');
@@ -46,8 +56,15 @@ var NODES = [];
 function makeParam() {
   return {
     value: 0,
-    setValueAtTime: function (v) { this.value = v; },
-    exponentialRampToValueAtTime: function (v) { this.value = v; }
+    _target: null,
+    _tau: 0,
+    setValueAtTime: function (v) { this.value = v; this._target = null; },
+    exponentialRampToValueAtTime: function (v) { this.value = v; this._target = null; },
+    setTargetAtTime: function (v, t, tau) { this._target = v; this._tau = tau; },
+    advance: function (dt) {
+      if (this._target === null || !(this._tau > 0)) return;
+      this.value += (this._target - this.value) * (1 - Math.exp(-dt / this._tau));
+    }
   };
 }
 function RecordingCtx() {
@@ -92,6 +109,17 @@ function ambNodes() {
 
 var RUNS = 2, STEPS = 900;
 var summary = [];
+/* 泵步收敛推进（diag_audio_hygiene advanceAll 同族）：capturedTick 写入
+ * setTargetAtTime 目标，advance 沿 τ 指数逼近——直读 .value 即真实宿主
+ * 逐泵步离散化轨迹。 */
+function advanceAll(dt) {
+  for (var i = 0; i < NODES.length; i++) {
+    var n = NODES[i];
+    if (n.gain && n.gain.advance) n.gain.advance(dt);
+    if (n.frequency && n.frequency.advance) n.frequency.advance(dt);
+    if (n.Q && n.Q.advance) n.Q.advance(dt);
+  }
+}
 for (var run = 0; run < RUNS; run++) {
   AG.Audio.ensure();
   AG.Game.startGame(false);
@@ -103,6 +131,7 @@ for (var run = 0; run < RUNS; run++) {
   var turns = 0, lastTurn = g.turn;
   for (var i = 0; i < STEPS; i++) {
     capturedTick(1 / 60);
+    advanceAll(1 / 60);
     if (g.turn !== lastTurn) { turns++; lastTurn = g.turn; }
     if (!amb) amb = ambNodes();
     var gv = amb.gain.gain.value, fv = amb.filter.frequency.value;
@@ -124,6 +153,7 @@ for (var s = 0; s < summary.length; s++) {
   console.log('局' + (r.run + 1) + '：跨回合 ' + r.turns + ' 次；最大单步 |Δgain|=' + r.maxDg.toFixed(4)
     + '（step=' + r.dgAt + '）、|Δfreq|=' + r.maxDf.toFixed(1) + 'Hz（step=' + r.dfAt + '）'
     + '；对照响度纪律包络上限 ' + r.envMax.toFixed(3) + ' → 跳变占包络上限 '
-    + (r.maxDg / r.envMax * 100).toFixed(1) + '%');
+    + (r.maxDg / r.envMax * 100).toFixed(1) + '%；DA1 bound 参照 |Δgain|≤0.004、|Δfreq|≤40Hz');
 }
-console.log('PROBE_DONE（观测性探针，恒 exit 0——判定面归 diag_audio_hygiene 的 DA1 连续性锚）');
+console.log('PROBE_DONE（观测性探针，恒 exit 0——判定面归 diag_audio_hygiene 的 DA1 连续性锚；'
+  + 'step=-1 或恒零=stub/实现调度面失配的失明形态，不得据此判 W1 已绝）');

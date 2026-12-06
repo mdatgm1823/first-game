@@ -54,16 +54,46 @@ global.document = {
   }
 };
 
-/* —— 记录型 stub AudioContext —— */
+/* —— 记录型 stub AudioContext ——
+ * 【da 调度面迁移更新（结构性锚合法更新显式声明，档案 §八 DA1 受牵动锚
+ * ②）】amb 全参数面迁到 setTargetAtTime 连续调度后，makeParam 补逐泵步
+ * 收敛语义建模（target/τ 事件 + advance 指数推进=真实宿主逐采样指数逼
+ * 近在 60Hz 泵步轴的离散化）——否则迁移后 updateWind try 块 TypeError
+ * 被 audio.js 静默 catch、写面整体跳过、C1 全零红（p1-r2 质疑 C2 注入
+ * 实测）。C1/C2 读 .value = 逐泵步收敛推进后的即时值（锚在直调后推进
+ * 60 泵步=1s 虚拟时间再断言）。 */
 var CTX_CREATED = 0;
 var NODES = [];           /* 全部节点（kind 标记） */
 function makeParam() {
-  return {
-    value: 0,
+  var val = 0;
+  var p = {
     events: [],
-    setValueAtTime: function (v, t) { this.events.push({ op: 'set', v: v, t: t }); this.value = v; },
-    exponentialRampToValueAtTime: function (v, t) { this.events.push({ op: 'ramp', v: v, t: t }); }
+    target: null,
+    tau: 0,
+    setValueAtTime: function (v, t) { p.events.push({ op: 'set', v: v, t: t }); val = v; p.target = null; },
+    exponentialRampToValueAtTime: function (v, t) { p.events.push({ op: 'ramp', v: v, t: t }); val = v; p.target = null; },
+    setTargetAtTime: function (v, t, tau) { p.events.push({ op: 'target', v: v, t: t, tau: tau }); p.target = v; p.tau = tau; },
+    advance: function (dt) {
+      if (p.target === null || !(p.tau > 0)) return;
+      val += (p.target - val) * (1 - Math.exp(-dt / p.tau));
+    },
+    targetValue: function () { return p.target; }
   };
+  Object.defineProperty(p, 'value', { get: function () { return val; }, set: function (v) { val = v; } });
+  return p;
+}
+/* 直调后收敛推进（60 泵步 = 1s 虚拟时间，收敛因子 1−e^(−2)≈86%——单调
+ * 与对称判据在收敛路径上逐位成立）。 */
+function advanceAllLayers(dt) {
+  for (var i = 0; i < NODES.length; i++) {
+    var n = NODES[i];
+    if (n.gain && n.gain.advance) n.gain.advance(dt);
+    if (n.frequency && n.frequency.advance) n.frequency.advance(dt);
+    if (n.Q && n.Q.advance) n.Q.advance(dt);
+  }
+}
+function settleWind(pumps) {
+  for (var i = 0; i < (pumps || 60); i++) advanceAllLayers(1 / 60);
 }
 function RecordingCtx() {
   CTX_CREATED++;
@@ -187,7 +217,8 @@ function check(name, cond) {
   check('B3+ 大威力档附回声尾（延迟调度节点在场）', echoTail);
 })();
 
-/* —— C 组：环境风声单调调制 —— */
+/* —— C 组：环境风声单调调制（da 迁移语义：直调后逐泵步收敛推进再断言
+ * .value——写入面是 setTargetAtTime 目标，即时值为收敛路径点） —— */
 (function () {
   var g = AG.Game.game;
   AG.Audio.updateWind(0);
@@ -201,20 +232,24 @@ function check(name, cond) {
     }
     return null;
   }
+  settleWind();
   var g0 = ambGain().gain.value, f0 = amb.frequency.value;
   AG.Audio.updateWind(5);
+  settleWind();
   var g1 = ambGain().gain.value, f1 = amb.frequency.value;
   AG.Audio.updateWind(10);
+  settleWind();
   var g2 = ambGain().gain.value, f2 = amb.frequency.value;
   var mono = g0 < g1 && g1 < g2 && f0 < f1 && f1 < f2;
-  check('C1 风声调制单调：gain ' + g0.toFixed(3) + '<' + g1.toFixed(3) + '<' + g2.toFixed(3)
-    + '，bandpass ' + f0 + '<' + f1 + '<' + f2 + '（wind 0→5→10）', okExists && mono);
+  check('C1 风声调制单调：gain ' + g0.toFixed(4) + '<' + g1.toFixed(4) + '<' + g2.toFixed(4)
+    + '，bandpass ' + f0.toFixed(1) + '<' + f1.toFixed(1) + '<' + f2.toFixed(1)
+    + '（wind 0→5→10；da 迁移语义——直调后逐泵步收敛推进 1s 再断言）', okExists && mono);
   AG.Audio.updateWind(-6);
-  var gn = ambGain().gain.value, fn = amb.frequency.value;
+  var gn = ambGain().gain.targetValue(), fn = amb.frequency.targetValue();
   AG.Audio.updateWind(6);
-  var gp = ambGain().gain.value, fp = amb.frequency.value;
-  check('C2 强度按幅值：wind=-6 与 +6 调制相同（gain ' + gn.toFixed(3) + '=' + gp.toFixed(3)
-    + '，freq ' + fn + '=' + fp + '）', gn === gp && fn === fp);
+  var gp = ambGain().gain.targetValue(), fp = amb.frequency.targetValue();
+  check('C2 强度按幅值：wind=-6 与 +6 调制相同（gain ' + gn.toFixed(4) + '=' + gp.toFixed(4)
+    + '，freq ' + fn.toFixed(1) + '=' + fp.toFixed(1) + '）', gn === gp && fn === fp);
 })();
 
 /* —— D 组：合成 BGM —— */

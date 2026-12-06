@@ -477,6 +477,38 @@ function themeSeeds(th) {
     + '（=' + consumed + '）、渲染经 versionLabel() 消费计数=' + vlCalls + '>0（单一事实源接线面——'
     + '字面量硬编码无法通过）',
     semverOk && consumed && vlCalls > 0);
+
+  /* R3b 多源防回退+期望值钉面（da 版本纪律承载，结构性锚合法更新显式声
+   * 明——原 R3 为格式/自指断言不钉期望值与唯一性，台账 r0-C1 多源形态
+   * 断言全绿沉默判例 + p1-r2 C1 格式敏感逃逸判例的双重防线）：
+   *   ① 源面唯一性：js/tokens.js 内 /var VERSION = \{/ 恰 1 处（多源
+   *      形态——旧值行并存/合并事故——防回退；规范源码形态计数，变体
+   *      格式 `var VERSION={` 不计入本计数但被 ③ 生效值读取拦截）；};
+   *   ② 生效值读取：node 直接 require 活模块读 VERSION 期望值逐位
+   *      （7.3.0/artillery-7/da——var 重声明后者覆盖的 JS 语义下活模块
+   *      生效值即最终值；格式变体重声明被 ② 拦截而无论源码形态）；
+   *   ③ 变体格式扫描：/var\s+VERSION\s*[={]/ 全文件恰 1 处（含无空格
+   *      变体——p1-r2 C1 逃逸向量形态）。 */
+  var tokensSrc = fs.readFileSync(path.join(SRC, 'tokens.js'), 'utf8');
+  var canonical = (tokensSrc.match(/var VERSION = \{/g) || []).length;
+  var anyForm = (tokensSrc.match(/var\s+VERSION\s*[={]/g) || []).length;
+  /* 生效值读取：vm 干净沙箱真实执行 tokens.js（var 重声明后者覆盖的 JS
+   * 语义下沙箱生效值即最终值——格式变体重声明被真实执行拦截，无论源码
+   * 形态；tokens.js 依赖全局 AG 垫片，vm context 提供）。 */
+  var vm = require('vm');
+  var sbx = { AG: {} };
+  vm.createContext(sbx);
+  vm.runInContext(tokensSrc, sbx);
+  var live = sbx.AG.Tokens;
+  var expectOk = live && live.VERSION
+    && live.VERSION.semver === '7.3.0'
+    && live.VERSION.series === 'artillery-7'
+    && live.VERSION.iteration === 'da';
+  check('R3b 版本多源防回退+期望值钉面：js/tokens.js 内 var VERSION 规范形恰 1 处（=' + canonical
+    + '）、变体格式扫描 var\\s+VERSION 恰 1 处（=' + anyForm + '）、node require 活模块生效值='
+    + (live.VERSION ? live.VERSION.semver + '/' + live.VERSION.series + '/' + live.VERSION.iteration : 'n/a')
+    + ' == 7.3.0/artillery-7/da（=' + !!expectOk + '）',
+    canonical === 1 && anyForm === 1 && !!expectOk);
 })();
 
 if (failures.length > 0) {
