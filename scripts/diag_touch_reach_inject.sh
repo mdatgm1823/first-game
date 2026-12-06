@@ -10,9 +10,10 @@
 #   INJ-d buttonAt 命中返回字面新建对象（C3 零新建回退，上轮 Challenger
 #         同款向量——修复前 T7.6 全绿误判）→ T7.6 红
 # 第 3 轮新增判别面的注入型：
-#   INJ-e META_BAR 标签字号漂移 { fontPx: 26 }→{ fontPx: 18 }（第 3 轮
-#         C3 同款向量——修复前 T9 全绿误判：makeRecordingCtx 吞 font 写、
-#         26px 判读档零锚承载）→ T9.1c 红
+#   INJ-e META_BAR 标签字号漂移（第 3 轮 C3 向量；8b-db 载体面迁移：
+#         原 drawButton opt.fontPx 直绘退役——标签经 hudFont('meta.label')
+#         注册面消费，注入目标随迁为 HUD_SPECS 'meta.label' fontPx 26→18）
+#         → T9.1c 红
 #   INJ-f btnCache 签名删 radial 三位（第 3 轮 C2 同款向量——修复前
 #         展开态缓存命中返回 label 停旧值实例）→ T7.7 红
 #   INJ-g pointerdown 删展开态同款钮拦截（第 3 轮 C1 修复回退——还原
@@ -122,8 +123,17 @@ EOF
 [ $? = 0 ] || { echo "INJ-d 构造失败"; exit 1; }
 run_inject inj-d red
 
-echo "—— INJ-e META_BAR 标签字号漂移 26→18（第 3 轮 C3 向量）——"
-sed 's/{ fontPx: 26 }/{ fontPx: 18 }/' "$SB/js/view.js" > "$SB/js/view.js.new" && mv "$SB/js/view.js.new" "$SB/js/view.js"
+echo "—— INJ-e META_BAR 标签字号漂移 26→18（第 3 轮 C3 向量；8b-db 载体面随 hudFont('meta.label') 注册面迁移）——"
+python3 - "$SB" <<'PYEOF'
+import sys
+sb = sys.argv[1]
+p = sb + '/js/view.js'
+s = open(p, encoding='utf-8').read()
+old = "'meta.label':   { layer: 'panel', tier: 'critical',  fontPx: 26, text: 'textMid', bg: 'rgba(8, 12, 20, 0.82)' }"
+new = "'meta.label':   { layer: 'panel', tier: 'critical',  fontPx: 18, text: 'textMid', bg: 'rgba(8, 12, 20, 0.82)' }"
+assert s.count(old) == 1, "INJ-e 注入未命中"
+open(p, 'w', encoding='utf-8').write(s.replace(old, new))
+PYEOF
 run_inject inj-e red
 
 echo "—— INJ-f btnCache 签名删 radial 三位（第 3 轮 C2 向量）——"

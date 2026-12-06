@@ -100,6 +100,35 @@ AG.View = (function () {
     if (id !== 'meta.wheel' && id !== 'meta.item') return true;
     return typeof game.activeActor === 'function' && game.activeActor() !== null;
   }
+  /* —— META_BAR 装备舱体语汇（8b-db J11：像素层舱体）——
+   * 运营者裁定：底部全分辨率大色块直绘（平滑渐变+圆角+描边）与像素世界
+   * 层脱节——控制件以异物形态贴在像素世界层上。重构：视觉体重构为像素层
+   * 舱体（quantize 前屏幕坐标段绘制〔相机 restore 后——drawRadialBand
+   * 迁移先例：命中=绘制同坐标系〕、量化色板内配色、块状像素形态、零
+   * fillText——文字不进低清层纪律保持），文字标签保持全分辨率 26px J1
+   * 关键档 + 暗描边衬底（J2 链）。命中注册面几何不动（98×98/gap27/y=640
+   * ——J3/J4/J5 锚原样绿）。
+   * footprint 判据（「墙」的成因是连续高对比大面）：每件视觉体 ≤64×52
+   * 画布px（=16×13 低清单位）、常态总 visual ≤ legacy 6×98×98=57,624px²
+   * 的 45%（=25,930.8；6×64×52=19,968=34.6%——判据是上界不是目标值）。
+   * 显著性双态：驻留 dim（暗框+暗里+暗图标——可发现性保留：渲染面在场
+   * 不整体淡出）/ 交互 accent 点亮（buttonFx hoverT/pressT 面扩展）。 */
+  var META_HULL = {
+    w: 64, h: 52,   /* 视觉体尺寸（画布px；J11 footprint 上界） */
+    topInset: 4,    /* 舱体顶距命中域顶（y=644） */
+    labelDy: 78     /* 标签中心距命中域顶（y=718——26px 文字域 ⊂ [640,738]） */
+  };
+  /* 块状像素图标表（低清单位坐标，舱体 16×13 内；纯 fillRect 零文字——
+   * P4 分层纪律；形态 glance 可辨：暂停=双竖块 / 弹种=轮四象块 / 道具=
+   * 十字 / 重开=回转 C 环+箭头块 / 帮助=问号块 / 声音=喇叭+声波块） */
+  var META_ICONS = {
+    'meta.pause': [[5, 4, 2, 5], [9, 4, 2, 5]],
+    'meta.wheel': [[4, 3, 3, 3], [9, 3, 3, 3], [4, 7, 3, 3], [9, 7, 3, 3]],
+    'meta.item': [[7, 3, 2, 7], [5, 5, 6, 3]],
+    'meta.restart': [[4, 3, 8, 2], [4, 3, 2, 5], [4, 8, 6, 2], [10, 6, 2, 4]],
+    'meta.help': [[5, 2, 6, 2], [9, 4, 2, 3], [8, 7, 2, 2], [7, 10, 2, 2]],
+    'meta.mute': [[4, 5, 2, 3], [6, 4, 2, 5], [9, 3, 2, 7]]
+  };
   /* 展开态 label 状态面（可发现性：同钮 toggle 语义可见——对应弧带展开中
    * 该钮显示「收起」；命中几何与注册面常量不变，label 是实例化换算面） */
   function metaBarLabel(game, id, base) {
@@ -780,45 +809,265 @@ AG.View = (function () {
     ctx.restore();
   }
 
-  /* —— 坦克头顶信息铭牌（界面 pass：世界锚定的仪器层现场铭牌——名字
-   * 18px + HP 条 + HP 数字铭牌 22px，全部深衬底过 J2；文字不进低清
-   * 像素层——可读性自保。信息跟随注意力：HP 精确读数锚定在信息主体
-   * （坦克）旁，与顶栏简报条构成双层冗余） —— */
-  function drawTankLabels(ctx, game, th) {
+  /* —— 现场铭牌防遮挡求解（8b-db：J7-J10 判据的机械承载面）——
+   * 意图门（P7 信息不压载体）：#7 d1「锚定在信息主体旁」的三件套堆叠
+   * （名字 y-78 / HP 条 y-50 / HP 数字 y-36）建在炮塔正上方争议空域，
+   * 探针实证（scripts/probe_plate_occlusion.js）车体/炮塔 120/120、炮管
+   * 段 120/120、行动方箭头/装填标识/首回合幽灵各 60/60 交叠——任何固定
+   * 偏移都落在某遮挡物域内。本轮交付：①三件套合并单排铭牌（名字 18px
+   * 次要档 + HP 色带 + 数字 22px 读数档一排——信息不删减、J1 档位逐项
+   * 保持）；②遮挡求解器（择位=状态纯函数 J9：候选槽依序搜索、与遮挡
+   * 集合交空即定槽）；③回退分级（J10：候选槽全阻塞→微芯片〔名字+数字
+   * 紧凑体〕→仍阻塞→铭牌抑制，HP 经顶栏简报条冗余承载——信息不丢失）。
+   * 判据（设计档案 §八 8.2）：J7 每帧每活铭牌矩形（外扩 6px）∩ 遮挡
+   * 集合 = ∅；J8 双方铭牌两两不交；J9 同状态同槽位。 */
+  var FIELD_PLATE = {
+    w: 196, h: 30,        /* 单排铭牌（名字域 96 + 色带 30 + 数字域 38 + 内边距） */
+    chipW: 152, chipH: 22, /* J10 一级回退：名字+数字紧凑体（色带省略） */
+    nameW: 96,            /* 名字段固定域（最长名「上尉 · 烬桥」≈90px） */
+    bandW: 30,            /* HP 色带宽（形态承载） */
+    expand: 6,            /* J7 外扩（锚判据同值） */
+    /* 候选槽（相对坦克锚点 (x, gy) 的铭牌中心偏移；确定性优先序：
+     * 近坦克优先——信息跟随注意力；dy 负=上方。覆盖域推导：
+     * 正上三带（低带 -68 越过 45°/85° 炮管尖端域、高带 -112、顶带 -160
+     * 越过徽标上沿）× 上侧两翼 ±148（键位幽灵列 ±76 @ x∓88 外侧；dy=-58
+     * ——徽标本体下缘 gy-90 与 -68 档本体上缘 gy-83 间隙恰 6px=外扩
+     * 裕量贴边误封（INJ/锚场景矩阵实证 hidden 5/48），-58 档留 10px
+     * 净隙）× 远翼 ±216。地面剪影使脚下域（dy>0）恒不可达——不设下槽。
+     * r2 按 C1 处置：原 slots[6] 与 slots[4] 逐位重复（死槽位——同坦
+     * 求解循环内遮挡/互斥/地形在两次检查间不变，同矩形必同判：slots[4]
+     * 成功则 break、slots[6] 永不可达，失败则必然同败——9 枚声明实际
+     * 仅 8 个不同位置，第四翼带缺失使可构造态产生不必要铭牌抑制）；
+     * 修正为右翼高带 {148,-112}（与 slots[5] 左翼高带对称）——9 枚
+     * 两两不同（锚 J7-pre 断言唯一性防死槽位复发）。 */
+    slots: [
+      { dx: 0, dy: -68 },
+      { dx: 0, dy: -112 },
+      { dx: 0, dy: -160 },
+      { dx: -148, dy: -68 },
+      { dx: 148, dy: -58 },
+      { dx: -148, dy: -112 },
+      { dx: 148, dy: -112 },
+      { dx: -216, dy: -68 },
+      { dx: 216, dy: -68 }
+    ]
+  };
+  /* 遮挡集合（状态纯函数；绘制与 diag_field_plate 锚共用同一实现——
+   * D1-C1R 教训防线：锚侧不手写几何表，消费本函数+真实绘制 op 双面复核）。
+   * 瞬态豁免清单（锚注释声明面）：弹丸/特效（移动高亮）、蓄力环/径向轮
+   * （隐没层操作件——调整窗短，入集合致求解抖动）、行动方箭头 ±4 上下
+   * 浮动（瞬态振荡——集合取含浮动全域的固定矩形 [gy-87,gy-59]，择位不随
+   * time 抖动）。r2 按 C4 处置：量角器度数文本衬底从「整件豁免」改为
+   * 「固定包络入集合」——不透明衬底（α=0.82，绘制序在 drawTankLabels
+   * 之后=覆盖铭牌）在瞄准调整窗（每次瞄准的高频窗）内与槽 0 铭牌真实
+   * 交叠（45° 档 56×14.6px、85° 档 56×27.2px——「信息不压载体」在窗内
+   * 不成立）；原豁免理由（度数文本随 barrel.angle 连续变化、逐帧矩形入
+   * 集合致求解抖动）成立，但存在不抖动的替代承载：bg 中心绕量角器锚
+   * (gauge.x, gauge.y-14) 以半径 56 转动、角域 = barrel.angle clamp
+   * [5°,88°]，全角度×全朝向包络 = [cx-84, cx+84] × [cy-70, cy+10]
+   * （推导：中心轨迹 dx ∈ cx±[2.0,55.8]、dy ∈ cy-[4.9,56.0]，bg 半宽
+   * 28 / 半高 14，取整外一点收域）——「含振荡全域的固定矩形」先例同款
+   * （箭头 ±4 bob），入集合零抖动、J9 保持。力度读数 bg 固定于脚下域
+   * （y ∈ [gy, gy+24]），地面剪影恒封脚下、无铭牌槽域冲突——不入集合
+   * （判别贡献为零）。 */
+  function plateOcclusion(game, ti, sArg, gyArg) {
+    var tank = game.tanks[ti];
+    var gy = (gyArg !== undefined && gyArg !== null) ? gyArg : tankGroundY(tank, game.terrain);
+    var x = tank.x;
+    var rects = [
+      { tag: 'hull', x1: x - 26, x2: x + 26, y1: gy - 24, y2: gy },          /* 车体（含姿态倾斜余量） */
+      { tag: 'turret', x1: x - 10, x2: x + 10, y1: gy - 28, y2: gy - 17 }    /* 炮塔圆顶 */
+    ];
+    /* 炮管段 bbox（当前瞄准角——真实 barrel.angle；线宽 6 半径 3 + 1 裕量） */
+    var f = tank.facing, a = tank.barrel.angle * Math.PI / 180;
+    var bx = x + f * Math.cos(a) * 34, by = gy - 12 - Math.sin(a) * 34;
+    rects.push({ tag: 'barrel', x1: Math.min(x, bx) - 4, x2: Math.max(x, bx) + 4,
+      y1: Math.min(gy - 14, by) - 4, y2: Math.max(gy - 14, by) + 4 });
+    var s = sArg || fieldHudState(game);
+    var isActive = game.turn === ti && game.state === 'play'; /* 与 drawTank 绘制条件同源 */
+    if (isActive && !tank.dead) {
+      rects.push({ tag: 'glyph', x1: x - 8, x2: x + 8, y1: gy - 41, y2: gy - 25 });  /* 装填形态标识 */
+      rects.push({ tag: 'arrow', x1: x - 9, x2: x + 9, y1: gy - 87, y2: gy - 59 });  /* 行动方箭头（含 bob 全域） */
+      if (s.badge && s.badge.visible && s.badge.x === tank.x) {
+        rects.push({ tag: 'badge', x1: s.badge.x - 110, x2: s.badge.x + 110,
+          y1: s.badge.y - 127, y2: s.badge.y - 89 });                                 /* 常驻弹种徽标 */
+      }
+    }
+    /* 量角器度数文本衬底固定包络（r2 C4 处置：绘制条件 s.gauge.visible &&
+     * alpha>0.01 与 drawFieldHud 同源；包络锚 (s.gauge.x, s.gauge.y) 与
+     * 绘制同源〔tankAnchor 换算〕——kick 后收尾窗跨相位展示在非行动方
+     * 坦克上也逐位正确） */
+    if (s.gauge && s.gauge.visible && s.gauge.alpha > 0.01) {
+      var gcx = s.gauge.x, gcy = s.gauge.y - 14;
+      rects.push({ tag: 'gauge', x1: gcx - 84, x2: gcx + 84, y1: gcy - 70, y2: gcy + 10 });
+    }
+    /* 键位幽灵（隐没层可见条 α>0.3）：fieldHudState.ghosts 的 x 是坦克
+     * 锚点、绘制时做 -facing·88 偏移（drawFieldHud gx 同式）——集合域
+     * 必须随 facing 偏移到实际绘制域（缺偏移=与绘制域错位 88px 的漏判
+     * 面，锚注入检验 INJ-c 实证后修复） */
+    for (var gi = 0; gi < s.ghosts.length; gi++) {
+      var gh = s.ghosts[gi];
+      if (!gh.visible || gh.alpha <= 0.3) continue;
+      /* ghost 条目状态面锚坦克点；绘制域 = drawFieldHud 同式：x 偏
+       * -facing·88、y 偏 -132+索引×26（行序=数组序，跳过不可见条不改行位） */
+      var gx = gh.x - (gh.facing || 1) * 88;
+      var gy2 = gh.y - 132 + gi * 26;
+      rects.push({ tag: 'ghost', x1: gx - 77, x2: gx + 77, y1: gy2 - 14, y2: gy2 + 14 });
+    }
+    return rects;
+  }
+  function rectsOverlap(a, b) {
+    return !(a.x2 < b.x1 || b.x2 < a.x1 || a.y2 < b.y1 || b.y2 < a.y1);
+  }
+  function rectHitsAny(r, rects) {
+    for (var i = 0; i < rects.length; i++) if (rectsOverlap(r, rects[i])) return true;
+    return false;
+  }
+  function expandRect(r, m) {
+    return { x1: r.x1 - m, x2: r.x2 + m, y1: r.y1 - m, y2: r.y2 + m };
+  }
+  /* 地形剪影：矩形 x 域逐 px 消费真实 groundY（heights 为 1px 列）——
+   * 表面最高点升入矩形域（或矩形整体埋入地表下）即交叠 */
+  function terrainHits(rect, terrain) {
+    var minY = Infinity;
+    for (var px = Math.ceil(rect.x1); px <= Math.floor(rect.x2); px++) {
+      var hy = terrain.groundY(px);
+      if (hy !== null && hy < minY) minY = hy;
+    }
+    return minY <= rect.y2;
+  }
+  function slotRect(anchorX, anchorY, slot, w, h) {
+    var cx = anchorX + slot.dx, cy = anchorY + slot.dy;
+    return { x1: cx - w / 2, x2: cx + w / 2, y1: cy - h / 2, y2: cy + h / 2, cx: cx, cy: cy };
+  }
+  /* 可视世界域（r2 按 C2 处置：求解器的视口约束面——原实现隐含「候选槽
+   * 恒在可视窗内」未声明假设，出生域右缘坦（x≳1082）使右翼/远右槽部分/
+   * 完全出屏时 mode='plate' 而画面零呈现（J10 冗余分级不触发、现场铭牌
+   * 语汇零在场而系统报告在场）。换算与 applyCameraTransform 同源：相机
+   * 锚点 (W/2, H*0.58) 映射屏幕同点——可视世界域 x = [cx ∓ (W/2)/zoom]
+   * （cx=W/2+tx）、y = [cy − (H·0.58)/zoom, cy + (H·0.42)/zoom]（相机锚
+   * 非画布中心：上距 464、下距 336——zoom=1 时 [tx,tx+W]×[ty,ty+H]）。
+   * camera 缺省（menu 态/无 camera 字段）= 全画布窗。shake 随机项不入域
+   * （瞬态振荡——入窗判定取 camera 基准域，同弹丸/箭头浮动豁免纪律，
+   * J9 防抖动）。 */
+  function plateViewport(game) {
+    var cam = (game && game.camera) ? game.camera : null;
+    var zoom = (cam && cam.zoom > 0) ? cam.zoom : 1;
+    var tx = (cam && cam.x) ? cam.x : 0;
+    var ty = (cam && cam.y) ? cam.y : 0;
+    var cx = W / 2 + tx, cy = H * 0.58 + ty;
+    return {
+      x1: cx - (W / 2) / zoom, x2: cx + (W / 2) / zoom,
+      y1: cy - (H * 0.58) / zoom, y2: cy + (H * 0.42) / zoom
+    };
+  }
+  function inViewport(r, vp) {
+    return r.x1 >= vp.x1 && r.x2 <= vp.x2 && r.y1 >= vp.y1 && r.y2 <= vp.y2;
+  }
+  /* 求解器（状态纯函数 J9：输入全部来自 game 状态面，无 time/随机项；
+   * 输出分级 J10：plate → chip → hidden）。求解序 ti=0→1、槽序=slots
+   * 声明序——同状态两次调用逐位同解。r2 C2：候选槽加视口入窗判据
+   * （本体矩形 ⊆ plateViewport——出屏槽位弃选，全阻塞照常走分级链，
+   * 禁「mode=plate 而画面零呈现」的报告在场/画面缺在场错位）。
+   * r3 按 C1 处置（判据粒度修正）：入窗判定用铭牌本体矩形、非外扩
+   * 扩展矩形——外扩 6px 的语义是遮挡判据的防贴边裕量，不复用为视口
+   * 域：扩展域入窗曾使「本体完全入窗（完全可视）仅扩展域出窗 1.2px」
+   * 的槽位被过严弃选（seed=20261206 run15 实证——出生域右缘坦
+   * t1.x=1167 槽 1 本体 [1069,523..1265,553] 完全入窗〔窗右界 1269.8〕
+   * 而扩展域 [1063,517..1271,559] 出窗，被迫改道远翼槽）。本体判据
+   * 与渲染面同域（drawTankLabels 绘制本体矩形——本体入窗=画面完全
+   * 呈现，判据与所见严格一致）。 */
+  function plateLayout(game) {
+    var out = [];
+    if (!game || !game.tanks) return out;
+    var taken = [];
+    var vp = plateViewport(game);
     for (var ti = 0; ti < game.tanks.length; ti++) {
       var tank = game.tanks[ti];
       var gy = tankGroundY(tank, game.terrain);
-      var x = tank.x, y = gy;
-      var hw = 64, hp = Math.max(0, tank.hp) / tank.maxHp;
-      ctx.save();
-      /* 名字铭牌（次要档 18px + 衬底） */
-      ctx.font = hudFont('plate.name');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = hudSpec('plate.name').bg;
-      roundRect(ctx, x - 44, y - 78, 88, 24, 6);
-      ctx.fill();
-      /* 阵亡压暗（textHi→textMid 一档降权：压暗语义保留且过 J2——d1 第 3
-       * 轮按 C1 忠实化处置：textLo 对 0.82 衬底在 desert 档最坏 2.45 广谱
-       * 违约，判读面仍须可读；死亡的世界层编码另有烟柱/车体姿态承载） */
-      ctx.fillStyle = tank.dead ? th.ui.textMid : th.ui.textHi;
-      ctx.fillText(tank.name, x, y - 66);
-      /* HP 条（形态承载：色带） */
-      ctx.fillStyle = 'rgba(10, 14, 22, 0.72)';
-      roundRect(ctx, x - hw / 2 - 2, y - 50, hw + 4, 10, 3);
-      ctx.fill();
-      ctx.fillStyle = hp > 0.5 ? '#67d474' : (hp > 0.25 ? '#e8c35a' : '#e06a5a');
-      if (hw * hp > 0) {
-        roundRect(ctx, x - hw / 2, y - 48, hw * hp, 6, 2);
-        ctx.fill();
+      var occ = plateOcclusion(game, ti, null, gy);
+      var sol = null, i, r;
+      for (i = 0; i < FIELD_PLATE.slots.length; i++) {
+        r = slotRect(tank.x, gy, FIELD_PLATE.slots[i], FIELD_PLATE.w, FIELD_PLATE.h);
+        var re = expandRect(r, FIELD_PLATE.expand);
+        if (inViewport(r, vp) && !rectHitsAny(re, occ) && !terrainHits(re, game.terrain)
+          && !rectHitsAny(re, taken)) {
+          sol = { mode: 'plate', rect: r, w: FIELD_PLATE.w, h: FIELD_PLATE.h, tankIdx: ti };
+          break;
+        }
       }
-      /* HP 数字铭牌（一般读数 22px + 衬底——信息主体旁的精确读数） */
-      ctx.fillStyle = hudSpec('plate.hp').bg;
-      roundRect(ctx, x - 32, y - 36, 64, 26, 6);
-      ctx.fill();
-      ctx.font = hudFont('plate.hp');
-      ctx.fillStyle = th.ui.textHi;
-      ctx.fillText(Math.max(0, Math.ceil(tank.hp)) + '', x, y - 23);
+      if (!sol) { /* J10 一级回退：微芯片（名字+数字紧凑体——小矩形重搜同槽清单） */
+        for (i = 0; i < FIELD_PLATE.slots.length; i++) {
+          r = slotRect(tank.x, gy, FIELD_PLATE.slots[i], FIELD_PLATE.chipW, FIELD_PLATE.chipH);
+          var rc = expandRect(r, FIELD_PLATE.expand);
+          if (inViewport(r, vp) && !rectHitsAny(rc, occ) && !terrainHits(rc, game.terrain)
+            && !rectHitsAny(rc, taken)) {
+            sol = { mode: 'chip', rect: r, w: FIELD_PLATE.chipW, h: FIELD_PLATE.chipH, tankIdx: ti };
+            break;
+          }
+        }
+      }
+      if (!sol) sol = { mode: 'hidden', rect: null, w: 0, h: 0, tankIdx: ti }; /* J10 末级：顶栏简报条冗余承载 */
+      if (sol.rect) taken.push(sol.rect); /* J8：已定铭牌入互斥集（外扩域判定） */
+      out.push(sol);
+    }
+    return out;
+  }
+
+  /* —— 坦克头顶信息铭牌（界面 pass：世界锚定的仪器层现场铭牌——
+   * 单排形态：名字 18px 次要档 + HP 色带 + 数字 22px 读数档一排，
+   * 深衬底过 J2；文字不进低清像素层——可读性自保。槽位经 plateLayout
+   * 求解（J7-J10）——信息不压载体；HP 精确读数仍锚定信息主体旁，
+   * 与顶栏简报条构成双层冗余） —— */
+  function drawTankLabels(ctx, game, th) {
+    var lay = plateLayout(game);
+    for (var ti = 0; ti < game.tanks.length; ti++) {
+      var tank = game.tanks[ti];
+      var L = lay[ti];
+      if (!L || L.mode === 'hidden' || !L.rect) continue;
+      var r = L.rect, cy = r.y1 + L.h / 2;
+      var hp = Math.max(0, tank.hp) / tank.maxHp;
+      ctx.save();
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      if (L.mode === 'chip') {
+        /* 微芯片（J10 一级回退）：名字+数字紧凑单行（色带省略——HP 读数
+         * 由数字承载；衬底同注册面） */
+        ctx.fillStyle = hudSpec('plate.name').bg;
+        roundRect(ctx, r.x1, r.y1, L.w, L.h, 5);
+        ctx.fill();
+        ctx.font = hudFont('plate.name');
+        ctx.fillStyle = tank.dead ? th.ui.textMid : th.ui.textHi;
+        ctx.fillText(tank.name, r.x1 + 8, cy);
+        ctx.font = hudFont('plate.hp');
+        ctx.textAlign = 'right';
+        ctx.fillText(Math.max(0, Math.ceil(tank.hp)) + '', r.x2 - 8, cy);
+      } else {
+        /* 单排铭牌：衬底 + 名字段 + HP 色带 + 数字段 */
+        ctx.fillStyle = hudSpec('plate.name').bg;
+        roundRect(ctx, r.x1, r.y1, L.w, L.h, 6);
+        ctx.fill();
+        /* 名字（次要档 18px；阵亡压暗 textHi→textMid 一档降权且过 J2——
+         * d1 第 3 轮按 C1 处置语义保留） */
+        ctx.font = hudFont('plate.name');
+        ctx.fillStyle = tank.dead ? th.ui.textMid : th.ui.textHi;
+        ctx.fillText(tank.name, r.x1 + 10, cy);
+        /* HP 色带（形态承载：三档色与 #7 前一致；hp≤0 只画底槽不画填充） */
+        var bandX = r.x1 + 10 + FIELD_PLATE.nameW + 6;
+        ctx.fillStyle = 'rgba(10, 14, 22, 0.72)';
+        roundRect(ctx, bandX, cy - 6, FIELD_PLATE.bandW, 12, 3);
+        ctx.fill();
+        ctx.fillStyle = hp > 0.5 ? '#67d474' : (hp > 0.25 ? '#e8c35a' : '#e06a5a');
+        if (hp > 0) {
+          roundRect(ctx, bandX + 2, cy - 4, (FIELD_PLATE.bandW - 4) * hp, 8, 2);
+          ctx.fill();
+        }
+        /* HP 数字（一般读数 22px——信息主体旁的精确读数） */
+        ctx.font = hudFont('plate.hp');
+        ctx.textAlign = 'right';
+        ctx.fillStyle = th.ui.textHi;
+        ctx.fillText(Math.max(0, Math.ceil(tank.hp)) + '', r.x2 - 10, cy);
+      }
       ctx.restore();
     }
   }
@@ -972,6 +1221,11 @@ AG.View = (function () {
     /* 世界锚定铭牌（仪器层） */
     'plate.name':   { layer: 'panel', tier: 'secondary', fontPx: 18, text: 'textHi',  bg: 'rgba(10, 14, 22, 0.82)' },
     'plate.hp':     { layer: 'panel', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(10, 14, 22, 0.82)' },
+    /* META_BAR 装备舱标签（面板语汇：触控元操作栏文字标签——舱体已入像素
+     * 层装备舱语汇〔8b-db J11：quantize 前屏幕坐标段纯图形〕，文字保持
+     * 全分辨率 J1 关键档 26px + 暗描边衬底〔J2 链 stroke 族——文字不进
+     * 低清层纪律保持〕；dim/accent 双态是文字色动势面，J2 判驻留态） */
+    'meta.label':   { layer: 'panel', tier: 'critical',  fontPx: 26, text: 'textMid', bg: 'rgba(8, 12, 20, 0.82)' },
     /* 现场弹种徽标（仪器层常驻：当前弹种身份+存量） */
     'badge.name':   { layer: 'panel', tier: 'critical',  fontPx: 26, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' },
     'badge.ammo':   { layer: 'panel', tier: 'reading',   fontPx: 22, text: 'textHi',  bg: 'rgba(8, 12, 20, 0.82)' },
@@ -1693,19 +1947,33 @@ AG.View = (function () {
    * 仪器层（徽标/量角器/蓄力环）仍留相机变换内——它们是世界锚定现场件，
    * 与弧带（模态选择器）的坐标系语义不同。 —— */
 
-  /* META_BAR 元操作栏绘制（C1 修复：可发现性——纯命中面缺陷修复为命中+
-   * 绘制一体；三处宣称「常驻拇指区一排」自此与实现一致）。play 态常驻、
-   * 暂停态让位暂停面板（与 buttons() 命中分支同语义）；复用 drawButton
-   * 管线（渐变/按下态 pressT/hover 渐近辉光——触控件以按下态承担 hover
-   * 视觉语义），标签 26 画布px = J1 关键判读档（0.45 最差档 11.7 CSS px
-   * → 0.30°）。 */
+  /* META_BAR 元操作栏绘制（8b-db 重构：舱体视觉体已入像素层装备舱语汇
+   * 〔drawMetaBarHulls——世界 pass quantize 前段〕，本函数只承载文字
+   * 标签：全分辨率 26px J1 关键判读档（0.45 最差档 11.7 CSS px → 0.30°）
+   * + 暗描边衬底（hudSpec('meta.label').bg——J2 链 stroke 族，文字直落
+   * 世界画面时对比度自保）；标签色 dim/accent 双态与舱体点亮同步
+   * （buttonFx hoverT/pressT 面扩展）。play 态常驻、暂停态让位暂停面板
+   * （与 buttons() 命中分支同语义）；命中注册面几何不动——见 META_BAR
+   * 常量注（J3/J4/J5）。 */
   function drawMetaBar(ctx, game, th) {
     if (game.state !== 'play' || game.paused) return;
     var list = metaBarButtons(game);
-    var hot = game.mouse.overButton;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     for (var i = 0; i < list.length; i++) {
-      drawButton(ctx, list[i], hot, game.time, th, game, { fontPx: 26 });
+      var b = list[i];
+      var fx = game.buttonFx ? game.buttonFx[b.id] : null;
+      var lit = fx ? Math.max(motion.clamp01(fx.hoverT), motion.clamp01(fx.pressT)) : 0;
+      var lx = b.x + b.w / 2, ly = b.y + META_HULL.labelDy;
+      ctx.font = hudFont('meta.label');
+      ctx.strokeStyle = hudSpec('meta.label').bg;
+      ctx.lineWidth = 4;
+      ctx.strokeText(b.label, lx, ly);
+      ctx.fillStyle = lit > 0.02 ? th.ui.accent : th.ui.textMid;
+      ctx.fillText(b.label, lx, ly);
     }
+    ctx.restore();
   }
 
   /* 触控径向弧带（展开态绘制；META_BAR 弹种/道具钮触发的现场展开面）：
@@ -2159,6 +2427,63 @@ AG.View = (function () {
     vg.fillRect(0, 0, W, H);
   }
 
+  /* —— META_BAR 装备舱体（世界 pass 段：quantize 前屏幕坐标绘制——
+   * 像素层语汇 J11c；调用点在 render() 世界 pass pctx.restore() 之后、
+   * quantizePass 之前：相机变换不作用（restore 后——命中=绘制同坐标系，
+   * drawRadialBand 迁移先例）、绘制色经量化收敛进色板、随像素层整数
+   * 放大 blit——舱体与像素世界同一语汇通道，不再是贴在界面层的异物
+   * 大色块。纯 fillRect 块状像素形态、零 fillText（P4 文字不进低清层）；
+   * 舱面色全部经 quantizeRgb 收敛（quantizePass 后色板成员——J11c）。
+   * 显著性双态 J11d：驻留 dim（暗框+暗里+暗图标）/ 交互（hoverT/pressT）
+   * accent 点亮；dim 态舱体照常在场——不整体淡出（J11e，d2-C1 可发现
+   * 性裁决不回退）。 —— */
+  function hexToRgbArr(h) {
+    var p = parseInt(h.slice(1), 16);
+    return [(p >> 16) & 255, (p >> 8) & 255, p & 255];
+  }
+  function palStyle(rgb, pal) {
+    var q = tokens.quantizeRgb(rgb[0], rgb[1], rgb[2], pal);
+    return 'rgb(' + q[0] + ',' + q[1] + ',' + q[2] + ')';
+  }
+  function drawMetaBarHulls(pctx, game, th) {
+    if (!game || game.state !== 'play' || game.paused) return;
+    var s = tokens.PIXEL.scale;
+    var pal = paletteOf(th);
+    var dimBase = hexToRgbArr(th.ui.textLo);
+    var accentBase = hexToRgbArr(th.ui.accent);
+    function scaled(c, k) {
+      return [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)];
+    }
+    var list = metaBarButtons(game);
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      var fx = game.buttonFx ? game.buttonFx[b.id] : null;
+      var lit = fx ? Math.max(motion.clamp01(fx.hoverT), motion.clamp01(fx.pressT)) : 0;
+      var on = lit > 0.02;
+      /* 低清单位坐标（画布 px ÷ scale；整数化保像素格对齐） */
+      var hx = Math.round((b.x + (b.w - META_HULL.w) / 2) / s);
+      var hy = Math.round((b.y + META_HULL.topInset) / s);
+      var uw = META_HULL.w / s, uh = META_HULL.h / s;
+      var frameC = on ? palStyle(accentBase, pal) : palStyle(scaled(dimBase, 0.62), pal);
+      var bodyC = on ? palStyle(scaled(accentBase, 0.35), pal) : palStyle(scaled(dimBase, 0.30), pal);
+      var iconC = on ? palStyle(accentBase, pal) : palStyle(scaled(dimBase, 0.85), pal);
+      pctx.fillStyle = bodyC;
+      pctx.fillRect(hx + 1, hy + 1, uw - 2, uh - 2);
+      pctx.fillStyle = frameC;
+      pctx.fillRect(hx, hy, uw, 1);
+      pctx.fillRect(hx, hy + uh - 1, uw, 1);
+      pctx.fillRect(hx, hy, 1, uh);
+      pctx.fillRect(hx + uw - 1, hy, 1, uh);
+      var icon = META_ICONS[b.id];
+      if (icon) {
+        pctx.fillStyle = iconC;
+        for (var k = 0; k < icon.length; k++) {
+          pctx.fillRect(hx + icon[k][0], hy + icon[k][1], icon[k][2], icon[k][3]);
+        }
+      }
+    }
+  }
+
   /* —— 暮光调色板量化 pass（世界层色彩纪律：世界 pass 绘制色逐像素
    * 经 quantizeRgb 映射到最近色板色；alpha=0 透像素跳过） ——
    * 特性检测降级：宿主无像素数据面（记录型 stub）时跳过——管线其余
@@ -2297,6 +2622,9 @@ AG.View = (function () {
       drawWorld(pctx, game, th);
     }
     pctx.restore();
+    /* 装备舱体（META_BAR 视觉体）：quantize 前屏幕坐标段（相机 restore
+     * 后——屏幕坐标固定层语汇；色被量化进色板、随像素层整数放大 blit） */
+    drawMetaBarHulls(pctx, game, th);
     quantizePass(pctx, pw, ph, paletteOf(th));
     bloomPass(pctx, pixelBuf, game);
 
@@ -2393,10 +2721,21 @@ AG.View = (function () {
     /* 触控一等交互件公开面（diag_touch_reach 机械锚与 input 分发共用
      * 同一实现）：META_BAR 元操作栏常量注册面（J3/J4/J5 几何承载）、
      * RADIAL_BAND 弧带几何常量（径向轮适形推导入注释）、radialSectorAt
-     * 扇区命中纯函数、metaBarButtons 常量面→按钮实例纯函数。 */
+     * 扇区命中纯函数、metaBarButtons 常量面→按钮实例纯函数、
+     * META_HULL/META_ICONS 装备舱体常量（J11 语汇/footprint 承载）。 */
     META_BAR: META_BAR,
     RADIAL_BAND: RADIAL_BAND,
     radialSectorAt: radialSectorAt,
-    metaBarButtons: metaBarButtons
+    metaBarButtons: metaBarButtons,
+    META_HULL: META_HULL,
+    META_ICONS: META_ICONS,
+    /* 现场铭牌防遮挡求解公开面（diag_field_plate 机械锚与绘制共用同一
+     * 实现，8b-db J7-J10）：FIELD_PLATE 候选槽/尺寸常量、plateLayout
+     * 求解器（状态纯函数——mode: plate/chip/hidden 分级）、
+     * plateOcclusion 遮挡集合构造（锚侧消费同一实现——D1-C1R 防线）。 */
+    FIELD_PLATE: FIELD_PLATE,
+    plateLayout: plateLayout,
+    plateOcclusion: plateOcclusion,
+    plateViewport: plateViewport
   };
 })();

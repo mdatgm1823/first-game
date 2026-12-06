@@ -485,7 +485,7 @@ function themeSeeds(th) {
    *      形态——旧值行并存/合并事故——防回退；规范源码形态计数，变体
    *      格式 `var VERSION={` 不计入本计数但被 ③ 生效值读取拦截）；};
    *   ② 生效值读取：node 直接 require 活模块读 VERSION 期望值逐位
-   *      （7.3.0/artillery-7/da——var 重声明后者覆盖的 JS 语义下活模块
+   *      （7.4.0/artillery-7/db——var 重声明后者覆盖的 JS 语义下活模块
    *      生效值即最终值；格式变体重声明被 ② 拦截而无论源码形态）；
    *   ③ 变体格式扫描：/var\s+VERSION\s*[={]/ 全文件恰 1 处（含无空格
    *      变体——p1-r2 C1 逃逸向量形态）。 */
@@ -501,13 +501,13 @@ function themeSeeds(th) {
   vm.runInContext(tokensSrc, sbx);
   var live = sbx.AG.Tokens;
   var expectOk = live && live.VERSION
-    && live.VERSION.semver === '7.3.0'
+    && live.VERSION.semver === '7.4.0'
     && live.VERSION.series === 'artillery-7'
-    && live.VERSION.iteration === 'da';
+    && live.VERSION.iteration === 'db';
   check('R3b 版本多源防回退+期望值钉面：js/tokens.js 内 var VERSION 规范形恰 1 处（=' + canonical
     + '）、变体格式扫描 var\\s+VERSION 恰 1 处（=' + anyForm + '）、node require 活模块生效值='
     + (live.VERSION ? live.VERSION.semver + '/' + live.VERSION.series + '/' + live.VERSION.iteration : 'n/a')
-    + ' == 7.3.0/artillery-7/da（=' + !!expectOk + '）',
+    + ' == 7.4.0/artillery-7/db（=' + !!expectOk + '）',
     canonical === 1 && anyForm === 1 && !!expectOk);
 })();
 

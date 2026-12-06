@@ -218,10 +218,14 @@ var g = AG.Game.game;
     if (s.layer !== 'panel' && s.layer !== 'latent') bad.push(ids[i] + ':layer未知');
     if (!(s.fontPx >= TIERS[s.tier])) bad.push(ids[i] + ':' + s.fontPx + 'px<' + TIERS[s.tier]);
   }
+  /* 8b-db 结构更新（显式声明）：17→18——新增 'meta.label'（META_BAR 装备
+   * 舱标签：舱体入像素层后文字标签保持全分辨率 J1 关键档 26px+描边衬底，
+   * 注册进 HUD_SPECS 使 HA2c 描边链/HA3c 消费面覆盖）；plate.name/plate.hp
+   * 两条随铭牌合并单排形态原样保留（信息不删减）。 */
   check('HA1 HUD 注册面 J1 档位盘点：' + ids.length + ' 条注册全部过档（secondary≥'
     + TIERS.secondary + '/reading≥' + TIERS.reading + '/critical≥' + TIERS.critical
     + ' 画布px，0.45 系数律）' + (bad.length ? '【违约：' + bad.join('、') + '】' : ''),
-    bad.length === 0 && ids.length === 17);
+    bad.length === 0 && ids.length === 18);
 })();
 
 /* —— HA2：J2 有效衬底对比度（真实渲染域：真实绘制坐标收集 + 渲染链建模）
@@ -348,6 +352,7 @@ var g = AG.Game.game;
   /* —— 有效衬底链元数据（条目级） —— */
   var CHAIN = {
     'brief.name': 'stroke', 'brief.banner': 'stroke', 'brief.radio': 'stroke',
+    'meta.label': 'stroke', /* 8b-db：META_BAR 装备舱标签暗描边=有效衬底 */
     'wheel.ammo': 'strokeSeg',
     'brief.hp': 'spec', 'brief.wind': 'spec', 'brief.wild': 'spec', 'brief.timed': 'spec',
     'plate.name': 'spec', 'plate.hp': 'spec',
@@ -459,7 +464,7 @@ var g = AG.Game.game;
     'brief.banner': 1, 'brief.radio': 1, 'brief.timed': 2,
     'plate.name': 4, 'plate.hp': 2, 'badge.name': 2, 'badge.ammo': 2,
     'ghost.key': 5, 'gauge.angle': 3, 'gauge.power': 3,
-    'charge.num': 3, 'wheel.entry': 1, 'wheel.ammo': 8
+    'charge.num': 3, 'wheel.entry': 1, 'wheel.ammo': 8, 'meta.label': 6
   };
   var counts = {}, ids = Object.keys(SPECS);
   ids.forEach(function (id) { counts[id] = 0; });
@@ -627,7 +632,7 @@ var g = AG.Game.game;
     var a = m ? parseFloat(m[1].split(',')[3]) : 1;
     if (!(a >= 0.82 - 1e-9)) low.push(id + ':α' + a);
   });
-  check('HA2d 注册面衬底 α 纪律：17 条注册 bg α ≥0.82（交付余量档硬钉——回退须显式声明）'
+  check('HA2d 注册面衬底 α 纪律：18 条注册 bg α ≥0.82（交付余量档硬钉——回退须显式声明；8b-db 随 meta.label 注册 17→18）'
     + (low.length ? '【回退：' + low.join('、') + '】' : ''), low.length === 0);
 })();
 

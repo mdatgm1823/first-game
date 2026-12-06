@@ -63,6 +63,57 @@ var ctxStub = new Proxy({}, {
   },
   set: function () { return true; }
 });
+/* 像素层记录面（8b-db T9 结构更新：META_BAR 装备舱体入像素层——
+ * quantize 前屏幕坐标段绘制，本 stub 以宽度 320 路由低清像素缓冲
+ * （=1280/PIXEL.scale，diag_pixel_front/diag_hud_architecture 同模式），
+ * 记录 fillRect/fillText/fillStyle 与变换矩阵——舱体语汇锚与命中=绘制
+ * 同坐标系锚（T9.3）的观测面）。 */
+var pixelOplog = [];
+var pixelCtxSeen = null;
+function makePixelRecordingCtx() {
+  pixelOplog = [];
+  var m = [1, 0, 0, 1, 0, 0];
+  var stack = [];
+  function approxIdentity() {
+    return Math.abs(m[0] - 1) < 0.05 && Math.abs(m[3] - 1) < 0.05
+      && Math.abs(m[4]) < 0.5 && Math.abs(m[5]) < 0.5;
+  }
+  var ctx = new Proxy({}, {
+    get: function (t, k) {
+      if (k === '_ops') return pixelOplog;
+      if (k === 'canvas') return { width: 320, height: 200 };
+      /* 渐变工厂返回记录型对象（世界层天空/极光渐变每帧在像素层绘制——
+       * 裸记录函数返回 undefined 会使 drawAurora 的 grad.addColorStop 炸
+       * TypeError〔随机主题面——极光主题局偶发〕） */
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') {
+        return function () {
+          var entry = { op: k, a: [].slice.call(arguments), stops: [], id: approxIdentity() };
+          pixelOplog.push(entry);
+          return { addColorStop: function (off, color) { entry.stops.push([off, String(color)]); } };
+        };
+      }
+      return function () {
+        var a = [].slice.call(arguments);
+        if (k === 'save') stack.push(m.slice());
+        else if (k === 'restore') { if (stack.length) m = stack.pop(); }
+        else if (k === 'setTransform') m = a.slice(0, 6);
+        else if (k === 'translate') {
+          m[4] += m[0] * a[0] + m[2] * a[1];
+          m[5] += m[1] * a[0] + m[3] * a[1];
+        } else if (k === 'scale') {
+          m[0] *= a[0]; m[1] *= a[0]; m[2] *= a[1]; m[3] *= a[1];
+        }
+        pixelOplog.push({ op: k, a: a, id: approxIdentity() });
+      };
+    },
+    set: function (t, k, v) {
+      if (k === 'fillStyle' || k === 'strokeStyle') pixelOplog.push({ op: k, a: [v], id: approxIdentity() });
+      return true;
+    }
+  });
+  ctx._ops = pixelOplog;
+  return ctx;
+}
 var capturedTick = null;
 var keydownHandlers = [];
 var keyupHandlers = [];
@@ -91,7 +142,19 @@ global.document = {
     };
   },
   createElement: function () {
-    return { width: 0, height: 0, getContext: function () { return ctxStub; } };
+    /* 像素缓冲（首个 320 宽）路由记录型；其余（辉光/暗角/天空）哑型 */
+    var c = { width: 0, height: 0, _isPixel: false };
+    c.getContext = function () {
+      if (c._isPixel) return pixelCtxSeen;
+      if (c.width === 320) { c._isPixel = true; pixelCtxSeen = makePixelRecordingCtx(); return pixelCtxSeen; }
+      return ctxStub;
+    };
+    var realW = 0;
+    Object.defineProperty(c, 'width', {
+      get: function () { return realW; },
+      set: function (v) { realW = v; }
+    });
+    return c;
   }
 };
 
@@ -848,23 +911,33 @@ function j4Band(cx) {
 /* ============ T9 触控交互层绘制面（C1 可发现性防回退 + 命中=绘制同坐标系） ============
  * 动机（第 2 轮 C1 修复的机械承载）：上一轮 META_BAR 六钮是纯命中面——
  * play 态任何渲染帧零绘制操作（Challenger 探针实证：命中面区域 fillRect=0
- * 、无任何钮标签文字）。本组以记录型 ctx 驱动真实 AG.View.render 断言：
- *   T9.1 play 态帧：META_BAR 六钮标签 fillText 与 98×98 衬底 roundRect 在案
- *       （y∈[640,738] 注册面域）——「常驻可见操作栏」自此有防回退锚；
+ * 、无任何钮标签文字）。本组以记录型 ctx 驱动真实 AG.View.render 断言。
+ * 8b-db 结构更新（显式声明）：META_BAR 视觉体重构为像素层装备舱体
+ * （drawMetaBarHulls——quantize 前屏幕坐标段绘制，J11 语汇面；命中注册
+ * 面几何不动），本组锚面随舱体重构迁移：
+ *   T9.1 play 态帧：META_BAR 六钮标签 fillText 在案（y∈[640,738] 注册面
+ *       域——「常驻可见操作栏」防回退；标签保持全分辨率直绘）；
+ *   T9.1b 舱体像素层通道在案：play 帧像素层 fillRect（低清 y 域
+ *       [160,185]=640..738 ÷scale）计数 ≥ 每件 5（外框 4 笔+内里 1 笔，
+ *       6 件下限 30）——舱体绘制 op 全落像素层通道（J11c 语汇面）；
  *   T9.2 展开态帧：弧带 arc（RADIAL_BAND 圆心）与条目 fillText 在案 + 展开
  *       钮 label=「收起」（toggle 语义可发现）；
  *   T9.3 相机动效窗对位：camera 偏移/缩放（camPan amp=14 / camKill zoom
- *       1.16 同量级）下弧带与 META_BAR 绘制的记录矩阵仍近似恒等（屏幕坐
- *       标层）——命中面（radialSectorAt/buttonAt 屏幕坐标）与绘制同一坐标
- *       系。判别力：弧带若回退进 drawFieldHud 的相机变换内（第 2 轮修复前
- *       形态——运镜/聚焦窗内与命中面错位最大 14 画布px，扇区宽 54–67 量级
- *       下可跨扇区界），本断言红（矩阵非恒等）。
- *   T9.1d/T9.1e drawButton 衬底渐变与描边参数形态（第 4 轮 C1 处置）：
- *       记录面补渐变工厂（几何参数+addColorStop stops 入 ops）与
- *       fillStyle/strokeStyle 属性写；基线帧六钮渐变 (0,640,0,738)+
- *       stops (0,#2b3a55)/(1,#1e2a40) 与描边 #4a5d80 恰各 6 条——色值
- *       漂移注入全锚沉默的缺口（渐变经方法调用面而非属性写面）自此
- *       闭合（INJ-h/i 注入检验承载）。 */
+ *       1.16 同量级）下弧带 arc 与像素层舱体 fillRect 的记录矩阵仍近似
+ *       恒等（屏幕坐标层）——命中面（radialSectorAt/buttonAt 屏幕坐标）
+ *       与绘制同一坐标系。判别力：弧带若回退进 drawFieldHud 的相机变换
+ *       内（第 2 轮修复前形态——运镜/聚焦窗内与命中面错位最大 14 画布
+ *       px，扇区宽 54–67 量级下可跨扇区界），本断言红（矩阵非恒等）。
+ *   T9.1c META_BAR 标签字号锚：26px J1 关键判读档防回退（8b-db 起经
+ *       hudFont('meta.label') 注册面消费——脱离注册面的 opt.fontPx 直绘
+ *       面随舱体重构退役；判据形态不变：'600 26px "' 恰 6 条）。
+ *   T9.1d/T9.1e 旧异物语汇回退防锚（8b-db 迁移：渐变/描边大色块直绘
+ *       退役为「零命中」判据）：主 ctx 全帧 createLinearGradient@(0,640,
+ *       0,738) 域恰 0 条（渐变舱体不回退）+ strokeStyle=#4a5d80 恰 0 条
+ *       （旧描边基线色不回退）——「底部大色块直绘与像素世界层脱节」的
+ *       运营者裁定缺陷面的语汇回退防线。原 INJ-h/i 注入向量（渐变起点
+ *       色漂移/描边端点色漂移）在新判据下转义为「任何 98 域渐变/旧描边
+ *       色命中即红」。 */
 function makeRecordingCtx() {
   var ops = [];
   var m = [1, 0, 0, 1, 0, 0]; /* a b c d e f */
@@ -950,88 +1023,69 @@ function makeRecordingCtx() {
   var labelOk = META_LABELS.every(function (l) { return labels[l]; });
   check('T9.1 play 态渲染帧 META_BAR 六钮标签 fillText 在案（' + Object.keys(labels).length + '/6，y∈[640,738]）', labelOk);
 
-  /* T9.1b 六钮 98×98 衬底路径（可发现性：命中面区域非空绘制操作——
-   * view.roundRect 自绘为 beginPath+arcTo 序列：首个 arcTo(x+w, y, ...) 的
-   * y 参数=META_BAR 顶行 640，按钮左上 x 去重 ≥6 = 六钮衬底路径全在案） */
-  var plateXs = {};
-  rc._ops.forEach(function (o) {
-    if (o.op === 'arcTo' && o.a[1] === 640 && o.a[0] >= 300 && o.a[0] <= 1100 && o.id) {
-      plateXs[o.a[0]] = true;
-    }
+  /* T9.1b 舱体像素层通道在案（8b-db 结构更新：装备舱体入像素层——
+   * quantize 前屏幕坐标段绘制 J11c。像素记录 ctx 收集 play 帧全部
+   * fillRect；META_BAR 舱体段 = 低清 y 域 [160,185]（画布 640..738 ÷
+   * PIXEL.scale=4）；每件舱体绘制 = 外框 4 笔 + 内里 1 笔（+图标块），
+   * 6 件下限 30 笔——舱体绘制 op 全落像素层通道的防回退锚（回退形态：
+   * 舱体回界面 pass 直绘 → 像素层计数骤降为世界层背景地形 op → 本锚
+   * 红；具体分界=世界层同帧地形 fillRect 计数远小于舱体段下限，INJ
+   * 注入检验在 diag_control_surface 承载）。 */
+  var hullRects = pixelOplog.filter(function (o) {
+    return o.op === 'fillRect' && o.a.length === 4
+      && o.a[1] >= 160 && o.a[1] <= 185 && o.a[2] >= 10 && o.a[3] >= 10 && o.id;
   });
-  var plates = Object.keys(plateXs).length;
-  check('T9.1b META_BAR 区域 98×98 衬底路径在案（arcTo@y=640 去重 ' + plates + '/6）', plates >= 6);
+  check('T9.1b META_BAR 装备舱体像素层通道在案（fillRect@低清y[160,185] 舱体大块〔内里 w≥10,h≥10〕计 '
+    + hullRects.length + ' ≥6=6件各恰一笔）——J11c 语汇面',
+    hullRects.length >= 6);
 
   /* T9.1c META_BAR 标签字号锚（第 3 轮 C3 处置：26 画布px = J1 关键判读
-   * 档（0.45 最差档 11.7 CSS px → 0.30°）的防回退承载——该字号经
-   * drawButton 第 7 参 opt.fontPx 直绘、脱离 HUD_SPECS 注册面，锚头注释
-   * 三处声明不足以锚定。判别面（INJ-e + /tmp 沙箱八型边界实测）：
-   * ①本帧 font 写中形如 '600 26px "…' 的恰好 6 条（六钮各一次；drawButton
-   *   拼接 '600 ' + fontPx + 'px ' + FONT，FONT 以 '"PingFang SC"…' 引号
-   *   形态开头——字体名段首字符为引号是本帧全体 font 写的既有事实）。
-   * ②数值漂移 18/126/260/6/026(八进制=22)/206 全部前缀不匹配（'px ' 前
-   *   逐字符各异）→ 计数≠6 红（逐型实测）；26.0 与 26 是同一 JS 数值、
-   *   字符串 '26' 经 drawButton 弱拼接产出逐位同形字符串——渲染值未变，
-   *   不红属锚语义正确（本锚约束渲染面字号事实，非源码字面量类型）。
-   *   fontPx 注入单位串 '26px ' → '600 26px px "…' 前缀匹配但字体名段
-   *   以 'px' 开头非 '"' → 红（实测）。
-   * ③恰 6 条另承载「注册面不缩水」：某钮字号回退缺省档 20 时计数下降
-   *   即红。新增 26px 件属合法扩容，须同步更新本锚声明。 */
+   * 档（0.45 最差档 11.7 CSS px → 0.30°）的防回退承载。8b-db 起 26px
+   * 标签经 hudFont('meta.label') 注册面消费（原 drawButton opt.fontPx
+   * 直绘面随舱体重构退役）；判据形态不变：
+   * ①本帧 font 写中形如 '600 26px "…' 的恰好 6 条（六钮各一次；26px/600
+   *   weight 全帧唯一消费面=meta.label 六钮——brief.name/banner/timed/
+   *   badge.name/wheel.entry 均 700 weight 前缀不匹配）。
+   * ②数值漂移 18/126/260/6/026(八进制=22)/206 全部前缀不匹配 → 计数≠6
+   *   红；新增 26px 600-weight 件属合法扩容，须同步更新本锚声明。 */
   var font26 = [];
   rc._ops.forEach(function (o) {
     if (o.op === 'font' && /^600 26px "/.test(o.a[0])) font26.push(o.a[0]);
   });
   var sfxOk = font26.length === 6 && font26.every(function (s) { return s === font26[0]; });
-  check('T9.1c META_BAR 六钮标签 font=600 26px"（J1 关键判读档）恰 ' + font26.length + '/6 条在案'
+  check('T9.1c META_BAR 六钮标签 font=600 26px"（J1 关键判读档，经 hudFont(meta.label) 注册面）恰 ' + font26.length + '/6 条在案'
     + '（同值=' + (font26.length === 6) + '）',
     sfxOk);
 
-  /* T9.1d META_BAR 六钮衬底渐变参数锚（第 4 轮 C1 处置：渐变经 ctx 方法
-   * 调用（get 拦截面）而非属性写——第 3 轮补的 font 写记录不覆盖之，
-   * drawButton 衬底 createLinearGradient(0, b.y, 0, b.y+b.h) 的几何参数与
-   * 两档 addColorStop 色值零锚承载，C1 原始向量（起点色 '#2b3a55'→
-   * '#ff2255'）56 锚全绿沉默（修复前 /tmp 沙箱复现在案）。判别面：play
-   * 基线帧（G.buttonFx={} 清空、无 hover/press——动效变量 h=pr=glow=0）
-   * 下 drawButton 渐变参数逐钮恒等：
-   *   ①几何 (0, 640, 0, 738)：垂直渐变 × META_BAR 注册面 y 域（与 T9.1b
-   *     衬底路径同 y 域；布局合法调整须同步更新本锚声明）；
-   *   ②stops 恰两档 (0,'#2b3a55')/(1,'#1e2a40')：mixHex 首端点档——
-   *     h=0 时 mixHex(a,b,0) 精确返回 a（js/tokens.js:59-65，round 精确
-   *     值 + 6 位小写十六进制补零）。
-   * 注入 INJ-h（起点色漂移）→ 计数≠6 红；终点色/端点序漂移同判别式红
-   * （stops 逐字全等）。计数=6 另承载「play 态 drawButton 调用面不扩容」：
-   * play 基线帧唯一 drawButton 调用者是 META_BAR 六钮（menu/settings/
-   * help/over/pause 面板均不在 play 态绘制路径），新增调用者计数>6 显式
-   * 红、须同步更新本锚声明。 */
-  var btnGrads = rc._ops.filter(function (o) {
+  /* T9.1d 旧异物语汇回退防锚（8b-db 迁移：全分辨率渐变大色块直绘已随
+   * 舱体入像素层退役——「底部大色块直绘与像素世界层脱节」运营者裁定
+   * 缺陷的语汇回退防线。原第 4 轮 C1 判据（六钮渐变参数恰 6 条）随退役
+   * 面转义为「零命中」：主 ctx 全帧 createLinearGradient@(0,640,0,738)
+   * 注册面域恰 0 条——任何渐变舱体回退（含原 INJ-h 起点/终点色漂移向
+   * 量的载体面）即红。 */
+  var legacyGrads = rc._ops.filter(function (o) {
     return o.op === 'createLinearGradient'
-      && o.a[0] === 0 && o.a[1] === 640 && o.a[2] === 0 && o.a[3] === 738
-      && o.stops && o.stops.length === 2
-      && o.stops[0][0] === 0 && o.stops[0][1] === '#2b3a55'
-      && o.stops[1][0] === 1 && o.stops[1][1] === '#1e2a40';
+      && o.a[0] === 0 && o.a[1] === 640 && o.a[2] === 0 && o.a[3] === 738;
   });
-  check('T9.1d 六钮衬底渐变参数（垂直×(0,640,0,738) + stops (0,#2b3a55)/(1,#1e2a40)）'
-    + '恰 ' + btnGrads.length + '/6 条在案（C1 渐变面）',
-    btnGrads.length === 6);
+  check('T9.1d 旧渐变大色块语汇零命中（createLinearGradient@(0,640,0,738) 恰 '
+    + legacyGrads.length + '=0——8b-db 舱体入像素层后异物语汇回退防线）',
+    legacyGrads.length === 0);
 
-  /* T9.1e META_BAR 六钮描边基线色锚（第 4 轮 C1 处置同面：drawButton
-   * strokeStyle = mixHex('#4a5d80', accent, glow) 是属性写、第 3 轮前
-   * set 拦截不记录——描边色漂移同族零锚承载。基线帧 glow=0 时 mixHex
-   * 精确返回首端点 '#4a5d80'（该色值全 js 源唯一使用点=js/view.js:303
-   * drawButton，无主题色/他处干扰——grep 核对在案）。注入 INJ-i（描边
-   * 端点色漂移 '#4a5d80'→'#ff2255'）→ 计数≠6 红。计数=6 同 T9.1d 承载
-   * 调用面不扩容。 */
-  var btnStrokes = rc._ops.filter(function (o) {
+  /* T9.1e 旧描边基线色零命中（8b-db 迁移：drawButton strokeStyle=
+   * mixHex('#4a5d80',accent,glow) 面随退役转义——'#4a5d80' 全 js 源唯一
+   * 历史使用点=旧六钮描边，回退注入（恢复旧 drawButton 舱体）即红。 */
+  var legacyStrokes = rc._ops.filter(function (o) {
     return o.op === 'strokeStyle' && o.a.length === 1 && o.a[0] === '#4a5d80';
   });
-  check('T9.1e 六钮描边基线色 strokeStyle=#4a5d80（mixHex 端点档）恰 ' + btnStrokes.length + '/6 条在案（C1 描边面）',
-    btnStrokes.length === 6);
+  check('T9.1e 旧描边基线色 #4a5d80 零命中（恰 ' + legacyStrokes.length + '=0——异物语汇描边面回退防线）',
+    legacyStrokes.length === 0);
 
   /* T9.2 弧带展开态：arc（RADIAL_BAND 圆心）+ 条目文字 + 展开钮「收起」。
    * t 推进到 1（展开渐入 0.12s 逻辑步——alpha 门禁过 0.01 才绘制；展开
    * 事件本身只置 t=0） */
   G.buttonClick('meta.wheel');
   G.fieldHud.radial.t = 1;
+  pixelOplog.length = 0; /* 像素层 oplog 帧界清零（T9.2 主 ctx 断言帧） */
   var rc2 = makeRecordingCtx();
   VIEW.render(G, rc2);
   var arcs = 0, entriesText = 0, collapse = false;
@@ -1046,28 +1100,34 @@ function makeRecordingCtx() {
     arcs >= 2 && entriesText >= rn && collapse);
 
   /* T9.3 相机动效窗对位：cam.x=14 / cam.zoom=1.16（camPan/camKill 同量级）
-   * 下弧带 arc 与 META_BAR 衬底记录矩阵仍近似恒等（屏幕坐标层=命中坐标系）。
-   * 伴随计数断言防空转（arc/衬底实际出现在案才判 id）。 */
+   * 下弧带 arc 与像素层舱体 fillRect（8b-db 起舱体=像素层 quantize 前屏幕
+   * 坐标段——相机 restore 后绘制）记录矩阵仍近似恒等（屏幕坐标层=命中
+   * 坐标系）。判别力：舱体若回退进相机变换内（世界 pass drawWorld 段），
+   * 像素记录矩阵在 cam 窗下非恒等 → 此处红。 */
   G.camera.x = 14;
   G.camera.zoom = 1.16;
+  pixelOplog.length = 0;
   var rc3 = makeRecordingCtx();
   VIEW.render(G, rc3);
   G.camera.x = 0;
   G.camera.zoom = 1;
-  var arcId = true, plateId = true, arcFound = 0, plateFound = 0;
+  var arcId = true, hullId = true, arcFound = 0, hullFound = 0;
   rc3._ops.forEach(function (o) {
     if (o.op === 'arc' && Math.abs(o.a[0] - RB.cx) < 0.01 && Math.abs(o.a[1] - RB.cy) < 0.01) {
       arcFound += 1;
       if (!o.id) arcId = false;
     }
-    if (o.op === 'arcTo' && o.a[1] === 640 && o.a[0] >= 300 && o.a[0] <= 1100) {
-      plateFound += 1;
-      if (!o.id) plateId = false;
+  });
+  pixelOplog.forEach(function (o) {
+    if (o.op === 'fillRect' && o.a.length === 4
+      && o.a[1] >= 160 && o.a[1] <= 185 && o.a[2] >= 10 && o.a[3] >= 10) {
+      hullFound += 1;
+      if (!o.id) hullId = false;
     }
   });
-  check('T9.3 相机动效窗（x=14 zoom=1.16）下弧带 arc=' + arcFound + ' 与 META_BAR 衬底 arcTo=' + plateFound
-    + ' 仍屏幕坐标层（矩阵近似恒等；弧带在相机变换内的回退形态在此红）',
-    arcId && plateId && arcFound >= 2 && plateFound >= 6);
+  check('T9.3 相机动效窗（x=14 zoom=1.16）下弧带 arc=' + arcFound + ' 与像素层舱体 fillRect=' + hullFound
+    + ' 仍屏幕坐标层（矩阵近似恒等；弧带/舱体在相机变换内的回退形态在此红）',
+    arcId && hullId && arcFound >= 2 && hullFound >= 6);
   G.closeRadial();
 })();
 
