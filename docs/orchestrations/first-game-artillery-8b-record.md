@@ -35,3 +35,19 @@
 - freeze assertion[1]：verdict=passed exit=0（期望 0）command="git ls-files --error-unmatch docs/orchestrations/first-game-artillery-8b-slices-p1.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-8b-acceptance-defects.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-p1/attempt-1/1.json
 - squash 代收：793e486010fcf3dd0b4a70247a10150dadf8bb20（branch=first-game-artillery-8b-p1）
 - 工件展开：2 轮（源=docs/orchestrations/first-game-artillery-8b-slices-p1.json，artifact sha256=8470dbb4412c54e09ab421b4774af3f53a3991385546476e0e775d165122f039）
+### 迭代 first-game-artillery-8b-da attempt-1 （2026-12-06T05:00:58.191Z）
+
+- seriesName：first-game-artillery-8b-da
+- branch：first-game-artillery-8b-da
+- iteration worktree：/Users/midan/GitHub/first-game-worktrees/next-release-iterations/first-game-artillery-8b-da
+- series 终态：succeeded
+- ab-review：（本切片未启用 ab-review 命令）
+- freeze assertion[0]：verdict=passed exit=0（期望 0）command="sh scripts/diag_suite.sh" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-da/attempt-1/0.json
+- freeze assertion[1]：verdict=passed exit=0（期望 0）command="sh scripts/smoke_suite.sh" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-da/attempt-1/1.json
+- freeze assertion[2]：verdict=passed exit=0（期望 0）command="node scripts/diag_audio_hygiene.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-da/attempt-1/2.json
+- freeze assertion[3]：verdict=passed exit=0（期望 0）command="node scripts/diag_audio_spectre.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-da/attempt-1/3.json
+- freeze assertion[4]：verdict=passed exit=0（期望 0）command="node scripts/diag_tension_timbre.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-da/attempt-1/4.json
+- freeze assertion[5]：verdict=passed exit=0（期望 0）command="node scripts/diag_audio_layers.js" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-da/attempt-1/5.json
+- freeze assertion[6]：verdict=passed exit=0（期望 0）command="node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"7.3.0\"||m[2]!==\"artillery-7\"||m[3]!==\"da\"){console.log(\"VERSION!=7.3.0/artillery-7/da:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-da/attempt-1/6.json
+- freeze assertion[7]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-8b/assertions/first-game-artillery-8b-da/attempt-1/7.json
+- squash 代收：fd6db3580ef2fb20a5d3422260e33b14d2410ed0（branch=first-game-artillery-8b-da）
