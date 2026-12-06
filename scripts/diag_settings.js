@@ -23,6 +23,10 @@
  *     loadSettingsInto 的 normalize 行被删后所选人格刷新即静默回落中立）、
  *     坏值不致死（A2：损坏 JSON 下 boot 后全默认值）且坏人格 id 经
  *     AG.Rivals.normalize 兜底回中立（A3）。
+ *   L 组（KEY 空间隔离复核——artillery-11/db 第 3 轮 C6 处置）：ledger
+ *     独立 KEY 不入 settings KEY 空间的受牵动锚声明在本锚有判别力——
+ *     L1 KEY 字面分立 + L2 双向行为隔离（ledger 入账不扰动 settings 域、
+ *     反向亦然；注入「KEY 混用」两向全红，diag_ledger L3-6/L3-7 镜像）。
  * 用法: node scripts/diag_settings.js */
 var fs = require('fs');
 var path = require('path');
@@ -81,7 +85,7 @@ function throwingStorage() {
 }
 function setStorage(s) { global.localStorage = s; }
 
-var MODULES = ['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'wild.js', 'ai.js', 'rivals.js', 'view.js', 'input.js', 'game.js'];
+var MODULES = ['util.js', 'tokens.js', 'audio.js', 'settings.js', 'terrain.js', 'weapons.js', 'wild.js', 'ai.js', 'rivals.js', 'ledger.js', 'view.js', 'input.js', 'game.js'];
 function loadModules() {
   MODULES.forEach(function (f) { eval(fs.readFileSync(path.join(SRC, f), 'utf8')); });
 }
@@ -344,6 +348,44 @@ function storedJson() {
   var ok3 = g3.persona === 'neutral' && AG.Rivals.normalize('retired-general') === 'neutral';
   check('A3 存储 persona 非法 id（retired-general）真实 boot：读侧经 AG.Rivals.normalize 兜底回中立（'
     + 'game.persona=' + g3.persona + '）', ok3);
+})();
+
+/* —— L 组（KEY 空间隔离复核——artillery-11/db 第 3 轮 C6 处置：本锚
+ *    对 ledger 的复核从「复跑不红」的回归意义升级为隔离意义——AC5
+ *    「ledger 独立 KEY 不入 settings 面板与 KEY 空间」的受牵动锚声明
+ *    在 settings 侧有判别力）：
+ *    L1 KEY 字面分立（Settings.KEY ≠ Ledger.KEY）；
+ *    L2 双向行为隔离（同域存储上 settings 入表→ledger 入账→settings.load
+ *       逐字段不变、反向 ledger 表在位→settings save→load→ledger 不受
+ *       扰动——注入「KEY 混用」（ledger KEY 写成 settings KEY，ledger
+ *       数据覆盖 settings 存储域）两向全红；diag_ledger L3-6/L3-7 镜像）。 */
+(function () {
+  setStorage(mapStorage());
+  var lok1 = AG.Settings.KEY === 'artillery-duel-settings-v1'
+    && AG.Ledger && AG.Ledger.KEY === 'artillery-duel-ledger-v1'
+    && AG.Settings.KEY !== AG.Ledger.KEY;
+  check('L1 KEY 域分立：AG.Settings.KEY="artillery-duel-settings-v1" ≠ '
+    + 'AG.Ledger.KEY="' + (AG.Ledger ? AG.Ledger.KEY : '-') + '"'
+    + '（ledger 独立 KEY 不入 settings KEY 空间——字面承载）', lok1);
+
+  var sp = { volume: 0.75, muted: true, difficulty: 'elite', theme: 'desert', music: false, persona: 'frost' };
+  AG.Settings.save(sp);
+  var slB = AG.Settings.load();
+  AG.Ledger.record({ mode: 'pve', winner: 0, round: 3, stats: { shots: [4, 0], hits: [2, 0] } });
+  var slA = AG.Settings.load();
+  var llS = AG.Ledger.load();
+  var slSame = slB.volume === slA.volume && slB.muted === slA.muted
+    && slB.difficulty === slA.difficulty && slB.theme === slA.theme
+    && slB.music === slA.music && slB.persona === slA.persona;
+  AG.Settings.save({ volume: 0.1, muted: false });
+  var slBk = AG.Settings.load();
+  var llBk = AG.Ledger.load();
+  var lok2 = slSame && llS.pve.wins === 1 && llS.pve.games === 1
+    && slBk.volume === 0.1 && slBk.muted === false
+    && llBk.pve.wins === 1 && llBk.pve.games === 1;
+  check('L2 双向行为隔离（同域存储）：settings 入表→ledger record→settings.load 逐字段不变'
+    + '（0.75/true/elite/desert/false/frost 保持——KEY 混用会使 ledger 表覆盖 settings 域在此红）；'
+    + '反向 settings save(0.1/false)→load 往返成立且 ledger 分册 wins=1 不受扰动', lok2);
 })();
 
 if (failures.length > 0) {

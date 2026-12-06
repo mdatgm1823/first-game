@@ -39,6 +39,15 @@ AG.Game = (function () {
     ai: null,                // {stage:'think'|'aim', t, plan}
     aiPlan: null,
     stats: { shots: [0, 0], hits: [0, 0] },
+    /* —— 老兵手账采集通道（artillery-11/db；gameover 转换点唯一漏斗入账） ——
+     * weaponUse：弹种使用谱局内计数器（数组 idx=武器域全集 0..9——fire 漏斗
+     *   防线通过计 fired、爆炸命中结算点计 hits；cluster 子弹继承母弹谱位）；
+     * ledgerEvents：规则武器事件局内计数（swapUsed/echoUsed）；
+     * ledgerResult：gameover 转换点 AG.Ledger.record(game) 返回值（结算面
+     *   手账区消费；demo 局 null——生涯只来自玩家实局）。 */
+    weaponUse: null,
+    ledgerEvents: null,
+    ledgerResult: null,
     mouse: { x: -1, y: -1, overButton: null },
     postfxTimer: 0,
     turnSwitchTimer: 0,
@@ -231,6 +240,11 @@ AG.Game = (function () {
     game.overTimer = 0;
     game.demoRestartTimer = 0;
     game.stats = { shots: [0, 0], hits: [0, 0] };
+    /* 老兵手账采集通道新局重置（谱计数器按武器域全集重建——
+     * AG.Weapons.count()+ruleCount() 同源；上一局 record 结果作废） */
+    game.weaponUse = makeWeaponUse();
+    game.ledgerEvents = { swapUsed: 0, echoUsed: 0 };
+    game.ledgerResult = null;
     game.shake = 0;
     game.gravityFields = [];   /* 新局清空重力异常场 */
     resetFieldHud();           /* 新局重置现场 HUD 生命周期（幽灵标签全量在场） */
@@ -387,6 +401,27 @@ AG.Game = (function () {
     return AG.Weapons.entryAt(tank.weaponIdx);
   }
 
+  /* —— 老兵手账采集面（artillery-11/db） ——
+   * 规则武器域索引（swap/echo 的全集 idx = LIST.length + RULE_LIST 内位——
+   * 从表扫描派生、零硬编码漂移；diag_rule_weapons 锚定 entryAt(8)=swap、
+   * entryAt(9)=echo 的同源面）。 */
+  function ruleWeaponIdx(ruleId) {
+    var base = AG.Weapons.LIST.length;
+    for (var i = 0; i < AG.Weapons.RULE_LIST.length; i++) {
+      if (AG.Weapons.RULE_LIST[i].rule === ruleId) return base + i;
+    }
+    return -1;
+  }
+  var LEDGER_SWAP_IDX = ruleWeaponIdx('swap');
+  var LEDGER_ECHO_IDX = ruleWeaponIdx('echo');
+  /* 弹种使用谱局内计数器（数组 idx=武器域全集 0..9，与 AG.Ledger 谱域同源） */
+  function makeWeaponUse() {
+    var n = AG.Weapons.count() + AG.Weapons.ruleCount();
+    var arr = [];
+    for (var i = 0; i < n; i++) arr.push({ fired: 0, hits: 0 });
+    return arr;
+  }
+
   /* 三连散射的炮口扇形偏角（度） */
   function spreadOffsets(sp) {
     var arr = [];
@@ -415,6 +450,30 @@ AG.Game = (function () {
         tank.x, tank.y - 70, weapon.name + ' 仅活局可用', '#e06a5a'));
       return;
     }
+    /* 回响炮确定性拒绝前置（判定顺序在互斥规则分支间无行为差异——
+     * echo 与 swap 的 rule 分支互斥；前置使下方谱计数点覆盖「全部防线
+     * 通过」语义：拒绝态不计发射）。 */
+    var echoRec = null;
+    if (weapon.rule === 'echo') {
+      /* 回响炮：征用对手上一回合发射参数（角度/力度）以标准弹发射；
+       * 首回合对手无记录 → 确定性拒绝（不消耗、存量不为负）。 */
+      echoRec = game.lastShot[1 - tank.idx];
+      if (!echoRec) {
+        game.preview = null;
+        game.effects.push(AG.Entities.makeFloatText(
+          tank.x, tank.y - 70, '回响炮：无回响可征用', '#e06a5a'));
+        return;
+      }
+    }
+    /* 弹种使用谱局内计数（老兵手账采集面——gameover 转换点 record 入账）：
+     * 全部防线（弹药/活局门禁/echo 拒绝）通过即计一次发射动作（散射按
+     * 发射动作计 1 不按弹丸数；swap 无弹丸但消耗成立、照计 fired）。
+     * 规则武器事件计数同点。 */
+    if (game.weaponUse && game.weaponUse[tank.weaponIdx]) {
+      game.weaponUse[tank.weaponIdx].fired += 1;
+      if (tank.weaponIdx === LEDGER_SWAP_IDX) game.ledgerEvents.swapUsed += 1;
+      if (tank.weaponIdx === LEDGER_ECHO_IDX) game.ledgerEvents.echoUsed += 1;
+    }
     if (weapon.rule === 'swap') {
       /* 换位炮：双方 x 互换 + 贴地 y 重算；HP/弹药存量/回合权属不变；
        * 本回合消耗成立（无弹丸，行动结算间隙后照常切换回合）。 */
@@ -441,17 +500,10 @@ AG.Game = (function () {
     }
     if (weapon.rule === 'echo') {
       /* 回响炮：征用对手上一回合发射参数（角度/力度）以标准弹发射；
-       * 首回合对手无记录 → 确定性拒绝（不消耗、存量不为负）。 */
-      var rec = game.lastShot[1 - tank.idx];
-      if (!rec) {
-        game.preview = null;
-        game.effects.push(AG.Entities.makeFloatText(
-          tank.x, tank.y - 70, '回响炮：无回响可征用', '#e06a5a'));
-        return;
-      }
+       * 无回响拒绝已前置（弹种谱计数点之前——拒绝态不计发射、不消耗）。 */
       AG.Entities.spendAmmo(tank, weapon);
-      tank.barrel.angle = tank.angle = util.clamp(rec.angle, 5, 88);
-      tank.barrel.power = tank.power = util.clamp(rec.power, 5, 100);
+      tank.barrel.angle = tank.angle = util.clamp(echoRec.angle, 5, 88);
+      tank.barrel.power = tank.power = util.clamp(echoRec.power, 5, 100);
       weapon = AG.Weapons.get(0); /* 标准弹定义（发射者自身朝向） */
     }
     /* 常规弹种消耗（规则武器分支内各自消耗后分流至此） */
@@ -465,7 +517,8 @@ AG.Game = (function () {
         x: m.x, y: m.y,
         vx: v.vx, vy: v.vy,
         weapon: weapon,
-        ownerIdx: tank.idx
+        ownerIdx: tank.idx,
+        ledgerIdx: tank.weaponIdx /* 发射时谱位（echo 携 9——命中归属按发射动作） */
       }));
     }
     /* 发射记录（回响炮「对手上一回合」语义的唯一事实源）：
@@ -584,6 +637,12 @@ AG.Game = (function () {
       t.flash = 0.35;
       if (t.idx !== ownerIdx) {
         game.stats.hits[ownerIdx] += 1;
+        /* 弹种谱命中计数（老兵手账采集面）：按发射时记录的谱位归属
+         * （ledgerIdx——cluster 子弹继承母弹谱位；未知谱位不计）。 */
+        if (projectile && projectile.ledgerIdx >= 0
+            && game.weaponUse && game.weaponUse[projectile.ledgerIdx]) {
+          game.weaponUse[projectile.ledgerIdx].hits += 1;
+        }
       }
       hitList.push({ tank: t, dmg: dmg, shielded: shielded });
       if (t.hp <= 0) {
@@ -697,6 +756,7 @@ AG.Game = (function () {
         vx: vx + parent.vx * 0.15, vy: vy,
         weapon: subWeapon,
         ownerIdx: parent.ownerIdx,
+        ledgerIdx: parent.ledgerIdx, /* 子弹命中归属母弹谱位（老兵手账谱面） */
         sub: true
       }));
     }
@@ -1627,6 +1687,13 @@ AG.Game = (function () {
       if (game.overTimer <= 0) {
         game.state = 'gameover';
         game.demoRestartTimer = 0;
+        /* 老兵手账采集（gameover 转换点唯一漏斗）：AG.Ledger.record 单入口
+         * 入账并返回 {prev, curr, match, newMilestones} 供结算面手账区消费；
+         * demo 局不入账（生涯只来自玩家实局——demoRestartTimer 循环局不入账；
+         * record 单入口内亦有 demo 过滤，此处 !game.demo 是挂载点守卫）。 */
+        if (AG.Ledger && !game.demo) {
+          game.ledgerResult = AG.Ledger.record(game);
+        }
         beginTransition('fade'); /* 胜负面暗场转场（转场中按钮不可点） */
         if (game.mode === 'two') {
           AG.Audio.victory();

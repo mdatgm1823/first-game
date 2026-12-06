@@ -222,7 +222,7 @@ AG.Tokens = (function () {
    * 每个开发迭代交付 minor +1；patch 保留给迭代内修复热调。〔artillery-9-s1
    * 按 bump 纪律对齐代际：旧值 7.4.0/artillery-7 停留在 artillery-7 代际，
    * 随本迭代改齐。〕 */
-  var VERSION = { semver: '11.0.0', series: 'artillery-11', iteration: 'da' };
+  var VERSION = { semver: '11.1.0', series: 'artillery-11', iteration: 'db' };
   function versionLabel() {
     return 'v' + VERSION.semver + ' · ' + VERSION.series;
   }

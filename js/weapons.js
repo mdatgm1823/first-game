@@ -136,6 +136,17 @@ AG.Weapons = (function () {
     return RULE_LIST.length;
   }
 
+  /* 条目引用 → 武器域索引（artillery-11/db 老兵手账弹种谱位同源面：
+   * 0-7 走 LIST、8+ 走 RULE_LIST；域外条目〔如 cluster 子弹合成条目〕
+   * 返回 -1——发射点显式携带 ledgerIdx 时不经本函数）。 */
+  function indexOfEntry(entry) {
+    var li = LIST.indexOf(entry);
+    if (li >= 0) return li;
+    var ri = RULE_LIST.indexOf(entry);
+    if (ri >= 0) return LIST.length + ri;
+    return -1;
+  }
+
   /* 距离 → 伤害衰减（爆炸伤害模型，实际结算与 AI 评分共用） */
   function dmgAt(dist, weapon) {
     if (dist >= weapon.blast) return 0;
@@ -147,6 +158,7 @@ AG.Weapons = (function () {
   return {
     LIST: LIST, RULE_LIST: RULE_LIST,
     get: get, count: count, entryAt: entryAt, ruleCount: ruleCount,
+    indexOfEntry: indexOfEntry,
     dmgAt: dmgAt
   };
 })();
@@ -251,12 +263,26 @@ AG.Entities = (function () {
     }
   }
 
+  /* 条目引用 → 武器域索引（经 AG.Weapons.indexOfEntry 同源解析；域外条目
+   * 返回 -1——模块缺位同样 -1，命中侧按「未知谱位不计」防御）。 */
+  function ledgerIdxOf(entry) {
+    try {
+      if (AG.Weapons && typeof AG.Weapons.indexOfEntry === 'function') {
+        return AG.Weapons.indexOfEntry(entry);
+      }
+    } catch (e) { /* 静默兜底 */ }
+    return -1;
+  }
+
   function makeProjectile(opts) {
     return {
       x: opts.x, y: opts.y,
       vx: opts.vx, vy: opts.vy,
       weapon: opts.weapon,
       ownerIdx: opts.ownerIdx,
+      /* 武器域谱位（artillery-11/db 老兵手账弹种谱命中归属：缺省按条目
+       * 引用解析；cluster 子弹由发射点显式继承母弹谱位）。 */
+      ledgerIdx: (opts.ledgerIdx !== undefined) ? opts.ledgerIdx : ledgerIdxOf(opts.weapon),
       sub: !!opts.sub,       // 集束子弹标记
       bounces: 0,            // 反弹弹计数（非反弹弹恒 0，无行为影响）
       bouncePts: [],         // 反弹点记录（=地形交点；观测面/机械锚读取）

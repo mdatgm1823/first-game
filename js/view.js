@@ -2529,6 +2529,39 @@ AG.View = (function () {
     ctx.fillText(sub, W / 2, 350);
 
     if (!demo) {
+      /* —— 老兵手账区（artillery-11/db；结算面是唯一新增呈现面——菜单页
+       * 不加生涯摘要）。本局重叙行（数字→事件重叙，narrate 纯函数输出
+       * 取前 3 条）+ 生涯里程碑横幅（newMilestones 列表驱动显形：列表
+       * 非空显形、为空不显形——无胜局限定，败局达成百战同样显形）。
+       * ledgerResult 缺位（未走采集漏斗的构造态）整体不绘制——旧面板
+       * 形态逐字保持。 */
+      var lr = game.ledgerResult;
+      if (lr && AG.Ledger) {
+        var ledgerY = 408;
+        ctx.font = '700 15px ' + FONT;
+        ctx.fillStyle = th.ui.textMid;
+        ctx.fillText('—— 老兵手账 ——', W / 2, ledgerY);
+        var lines = AG.Ledger.narrate(lr.curr, lr.match).slice(0, 3);
+        ctx.font = '400 14px ' + FONT;
+        ctx.fillStyle = th.ui.textMid;
+        for (var li = 0; li < lines.length; li++) {
+          ctx.fillText(lines[li], W / 2, ledgerY + 26 + li * 22);
+        }
+        var ms = lr.newMilestones || [];
+        if (ms.length > 0) {
+          var labels = [];
+          for (var mi = 0; mi < ms.length; mi++) {
+            var lb = AG.Ledger.milestoneLabel(ms[mi]);
+            if (lb) labels.push(lb);
+          }
+          if (labels.length > 0) {
+            ctx.font = '700 16px ' + FONT;
+            ctx.fillStyle = th.ui.accent;
+            ctx.fillText('★ 生涯里程碑：' + labels.join(' · '),
+              W / 2, ledgerY + 26 + lines.length * 22 + 16);
+          }
+        }
+      }
       var list = overButtons();
       var hot = game.mouse.overButton;
       for (var i = 0; i < list.length; i++) {
