@@ -1,0 +1,199 @@
+{
+  "planVersion": 1,
+  "objective": "p1 设计轮收敛产物（设计档案 docs/design/artillery-12-arena-foundation.md）：双命题双切片链式实现——da=构建对称度量锚+对局模拟器（G 系判据族 G-A 胜率带/G-B 先手差诊断/G-C 判别力注入/G-D 可复现/G-E 同构基线校准，diag_ai_stats 先例升维，与 F-A/F-B 构成公平度量族 F×G 正交两维）；db=首件载体浮空炮艇落地（悬浮锚定带+风漂移+坠渊豁免+渲染表达+wild 局级变异「炮艇对决」入口）+锚接入（hover vs tank 构建对 G-A 采样）。候选方向甲乙丙（度量锚：模拟器判据族/解析式/实局遥测）与甲乙丙（首件载体：浮空/多足/要塞vs游动+施法者）推导与落选归因入档案 §二/§三；五轴对抗记录（Builder 红队预演：agency 残差/G 系认识论边界/样本量判据驱动）入档案 §四；首件三角裁决（机制增益×实现增量×锚面扩展——浮空增益/增量比最高且锚定延迟最小）入档案 §五；物理/回合循环锚保护扩展面清单（四件底盘零改写、新增分支显式声明）入档案 §7.4；竞技场路线图（首件浮空→第二件多足→对位框架→武器库整编→性格化合流→限时决斗合流→竞技模式框架）入档案 §八。p1 第 2 轮修订（处置上一轮 Challenger 五条 P2——设计档案 §修订记录）：构建登记接口增第四轴「武器参数覆盖」（G-C dmg×2 承载轴）；G-A 判据统计形状从逐局 Wilson 重修为按种子对聚合的聚类稳健区间（对内相关由 sd 显式吸收——scripts/stats_pairing_check.js 可运行验证）；G-B 差值区间显式约定配对构造（McNemar 估计量+逐对差值 CI）；样本量按有效种子对计+timeout 折算纪律（G-E 读数面供折算）；G-E 两档语义调和（轻量常驻档+全量校准档）。轮数与 id 不变。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准，继续有效）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比。大胆面是诚实推导的推论而非原则。切片每轮 goal 以意图句开头。",
+    "公平锚一等约束：diag_spawn_fairness（地形公平 F-A/F-B）与本轮新增的构建对称锚（G 系）共同构成竞技公平度量族（F×G 正交两维：F=环境维/生成器公平契约，G=对阵维/对阵公平契约）——非对称平衡度量必须有机械承载（胜率锚/对局模拟器），禁「应该平衡」交差；两切片均不动地形生成器，assertions 显式复跑确认。",
+    "物理/回合循环锚保护：抛物线解算/地形破坏/占位博弈/反馈修正四件核心循环机制是竞技场的公共底盘——本轮扩展不改写其既有语义，扩展面显式声明（设计档案 §7.4 清单：四件底盘零改动、载体扩展全部为新增分支、坦克路径逐字不动、漂移挂既有回合切换结算点）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览/换位朝向动态化/老兵手账）不得降级或移除；受牵动锚显式列名。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。",
+    "版本纪律：迭代交付 bump 唯一修改点 js/tokens.js VERSION 表（12.0.0 起 major+1 沿 artillery-12 系列推进——9.0.0→10.0.0→11.0.0→12.0.0 同构，系列内 minor+1），菜单/帮助/页脚消费 versionLabel()。",
+    "快照值非 oracle 纪律（#10 C1 平移）：G 系胜率快照仅供人读参考，验收 oracle=判据计算本身（聚类稳健区间判据——按种子对聚合，档案 §6.1.1）；weapons 表/载体表演化时快照随动失效、以判据为准。"
+  ],
+  "budget": {
+    "totalWallClockMs": 43200000,
+    "stopStartThresholdMs": 2700000
+  },
+  "rounds": [
+    {
+      "id": "first-game-artillery-12-da",
+      "seriesName": "first-game-artillery-12-da",
+      "branch": "first-game-artillery-12-da",
+      "kind": "development",
+      "goal": "本轮让非对称竞技在动工之前先有尺——构建差异是否公平由对抗采样机械裁决而非「应该平衡」（意图：公平竞技的准入线先于竞技内容本身）。按设计档案 docs/design/artillery-12-arena-foundation.md §二.甲/§四/§六 落地构建对称度量锚（G 系判据族——与 F-A/F-B 构成公平度量族 F×G 正交两维，§6.2）：①新锚 scripts/diag_build_symmetry.js：diag_ai_stats 先例升维（stub canvas/document + eval 加载 util/weapons/wild/terrain/ai 纯逻辑模块——探针 P10 形态；node 运行无 DOM 依赖），构建参数化采样器（构建=载体形态×武器库子集×载体参数×武器参数覆盖的登记接口——第四轴=LIST/RULE_LIST 条目字段〔如 dmg〕的逐条目覆盖映射、空缺=表值，承载 G-C dmg×2 注入向量〔dmg 为武器表属性非前三轴枚举面——档案 §1.2〕；双方独立声明构建、同构对即坦克 vs 坦克标准 LIST 同库基线；db 轮 hover 构建对的消费面在案），种子化全链（terrain.generate 种子化+局始风+AI 误差注入 RNG 全链同种子派生——F-C 可复现语义先例），先手交换配对采样（每种子两局、双方各先手一次——先手混杂被配对设计消除）；②G 系判据族常驻断言段：G-A 构建胜率带（采样单元=种子对、统计量按对聚合：μ_s=w_s/d_s〔w=对内 B1 胜局数、timeout 局无胜者不计；d=对内已分胜负局数；双 timeout 对整对剔除报数〕，p̂=mean(μ_s) 的聚类稳健 95% 区间 p̂±1.96·sd(μ_s)/√m_eff 包含 0.5 即绿——纯算术零依赖实现；CI 不含 0.5=机械失衡红；对内相关由 sd 显式吸收、不依赖局间独立假设〔档案 §6.1.1，可运行验证 scripts/stats_pairing_check.js〕；报告行含 m_eff/timeout 对数/CI 端点/sd——采样基数透明）；G-B 先手差诊断报告面（完整对上配对差值构造报数：d̄=(b−c)/m_pair〔McNemar 估计量〕、配对 CI=d̄±1.96·sd(d_s)/√m_pair——差值区间计算法显式约定为配对构造，边缘区间端点差恒宽于配对真方差不入实现〔Cauchy–Schwarz，档案 §6.1.1〕；首件不带硬阈值，先手优势基线读数由 G-E 产出供对照，硬阈值待竞技模式上线按数据立且必须按本配对构造立——禁「应该公平」的数字拍脑袋）；G-C 判别力注入档（一方 dmg×2 失衡构建〔经武器参数覆盖轴声明〕→G-A 必须红——锚有牙齿自证面，常驻断言段每次复跑都验证判别力，非一次性演示——注入向量全绿沉默判例的反向防御）；G-D 可复现（同种子+同构建+同 N→逐局结果序列逐位一致——双跑比对段）；G-E 同构基线校准（坦克 vs 坦克→G-A 绿——零假设校准面：锚不误判同构为失衡；两档语义：轻量基线档=常驻断言段〔每次复跑+基线读数：timeout 率/sd(μ_s) 实测/先手差 d̄——供 G-B 对照与样本量折算〕、全量校准档=参数化可跑面〔大 N 读数参考非 oracle〕——两档均不得缺失，档案 §4.2/§6.1 同口径）；③采样量参数化：默认档位（无参数）在断言预算内实测定档（diag_suite glob 自动收编 diag_*.js——默认档必须轻），全量档参数可调（参考 m=200 对=400 局判据驱动取值——按种子对计：聚类半宽上界 1.96·sd(μ_s)/√m_eff≤0.98/√(m_eff−1)〔μ_s∈[0,1]→sd≤0.5 最坏界〕，m_eff=196 对时 ±0.07 机械失衡信号 p̂≥0.57 可判、m_eff=42 对时 ±0.151 不可判、m_eff=400 对边际递减；timeout 折算纪律：G-E 基线档产出对级 timeout 率读数、样本量按对级完整率 (1−q)² 折算〔q=0.25→m≥349 对、q=1/12→m≥234 对——两个 12 局实测样本为折算输入〕——样本量由判据精度反推非惯例沿用）；④认识论边界落 AC：AI 代理采样=机械层均势信号（控制变量设计：双方同一 AI/同一难度档/persona 离线中立缺省——ai.js 头注释「离线统计加载面不含 rivals.js 时零偏移」结构承载），非「人类手感平衡」证明——终验收归运营者真机清单（J 系「真机目测清单（终验收 oracle）」先例同构）；⑤零产品代码改动（js/ 目录零改动——锚先行轮回归面最小，VERSION 表除外）；⑥既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览/换位朝向动态化/老兵手账逐项保持，既有 diag_*/smoke_* 全家复跑全部 exit 0（diag_spawn_fairness 公平锚显式列名复跑——F 系地形维不降级；diag_ai_stats 显式列名复跑——升维宿主同构基线行为不回退）；⑦版本 bump 12.0.0/artillery-12/da（唯一修改点 js/tokens.js VERSION 表；断言含多源形态防回退）。",
+      "scope": [
+        "范围内：新锚 scripts/diag_build_symmetry.js（构建参数化采样器〔四轴登记接口〕+G 系判据族 G-A/G-B/G-C/G-D/G-E 常驻断言段）、采样量参数化（默认档断言预算内/全量档参数）、G-E 同构基线校准、G-C 判别力注入档（dmg×2 失衡构建——经武器参数覆盖轴声明）、G-B 先手差诊断报告面、VERSION bump 12.0.0/artillery-12/da。",
+        "范围外：js/ 产品代码改动（锚先行轮零改动——首件载体归 db）、构建登记 UI 与竞技模式框架（路线图 §八后续轮）、实局遥测胜率（命题①方向丙落选——数据源不存在，路线图运行期面）、解析式平衡度量（方向乙落选——耦合项不可解析，降级为构建登记静态初检面留后续）、地形生成器改动（F 系锚保护）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；G 系认识论边界（AI 代理采样对人类竞技平衡的代表性——控制变量设计充分性）、样本量默认档位实测取值、判据统计形状对档案 §6.1.1 的实现保真（按对聚合聚类稳健区间/配对差值构造——r2 修订已定形）、G-B 无硬阈值裁决、平局局剔除语义为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——推导链见设计档案 §二.甲/§六。",
+        "公平锚一等约束：G 系与 F-A/F-B 构成公平度量族 F×G 正交两维——本切片不动地形生成器与任何产品代码，diag_spawn_fairness 显式复跑确认 F 系不降级；G 系锚的判据计算是验收 oracle，快照值非 oracle。",
+        "判据机械承载纪律：禁「应该平衡」交差——胜率判据以聚类稳健 95% 区间纯算术实现（零依赖；按种子对聚合 μ_s=w_s/d_s、p̂=mean(μ_s)、CI=p̂±1.96·sd(μ_s)/√m_eff——对内相关由 sd 显式吸收、不依赖局间独立假设，统计形状可运行验证 scripts/stats_pairing_check.js 且实现须对齐档案 §6.1.1）；G-B 差值区间=配对构造（d̄=(b−c)/m_pair、CI=d̄±1.96·sd(d_s)/√m_pair）；G-C 判别力注入档是常驻断言段（每次复跑验证锚的判别力，非一次性演示）；采样 RNG 全链种子化（G-D 可复现）。",
+        "认识论边界诚实声明：AI 代理采样=机械层均势信号，非「人类手感平衡」证明——控制变量设计（同 AI/同难度档/persona 中立缺省）在案，终验收归真机清单。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览/换位朝向动态化/老兵手账）不得降级或移除；受牵动锚显式列名（diag_spawn_fairness——公平锚一等约束、diag_ai_stats——升维宿主）。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 构建对称锚 WHEN diag_build_symmetry.js 复跑 THEN G-E 同构基线绿（坦克 vs 坦克标准 LIST 同库同难度档→G-A 判据聚类稳健 95% 区间包含 0.5——零假设校准：锚不误判同构为失衡；基线读数〔timeout 率/sd(μ_s)/先手差 d̄〕产出）；G-C 判别力注入档红（一方 dmg×2 失衡构建〔武器参数覆盖轴声明〕→CI 不含 0.5=机械失衡——锚有牙齿，常驻断言段）；G-D 可复现绿（同种子同构建同 N→逐局结果序列逐位一致）；G-B 先手差诊断报告面在案（配对差值 CI 报数——d̄=(b−c)/m_pair、CI=d̄±1.96·sd(d_s)/√m_pair、无硬阈值）",
+        "GIVEN 公平锚一等约束 WHEN 对照度量设计 THEN 机械承载在案（胜率锚=聚类稳健 95% 区间纯算术判据〔按种子对聚合、对内相关由 sd 显式吸收——档案 §6.1.1〕——非「应该平衡」）；与 F-A/F-B 关系明确（F×G 正交两维——环境维×对阵维，档案 §6.2）；采样量参数化（默认档在断言预算内实测定档、全量档参数可调——按种子对计且 timeout 折算〔G-E 读数供折算〕、判据驱动取值非惯例沿用）；快照值非 oracle 纪律在案",
+        "GIVEN 认识论边界 WHEN 审读锚的判据语义 THEN 机械层均势信号边界声明在案（控制变量设计：双方同一 AI/同一难度档/persona 离线中立缺省；非「人类手感平衡」证明——终验收归真机清单）；种子化全链（地形+风+误差注入 RNG 同种子派生）、先手交换配对设计与按对聚合统计形状（聚类稳健区间/配对差值——档案 §6.1.1）在案",
+        "GIVEN 零产品代码改动 WHEN 核对 THEN js/ 目录 git diff 为空（VERSION 表除外——唯一 bump 点）；既有功能不降级：scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览/换位朝向动态化/老兵手账）；diag_spawn_fairness 显式列名复跑 F-A/F-B 不降级；diag_ai_stats 显式列名复跑",
+        "GIVEN 交付 WHEN 核对 THEN VERSION=12.0.0/artillery-12/da 且 var VERSION 行唯一（多源防回退）、全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 900000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "node scripts/diag_spawn_fairness.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_ai_stats.js 12",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_build_symmetry.js",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"12.0.0\"||m[2]!==\"artillery-12\"||m[3]!==\"da\"){console.log(\"VERSION!=12.0.0/artillery-12/da:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-12-db",
+      "seriesName": "first-game-artillery-12-db",
+      "branch": "first-game-artillery-12-db",
+      "kind": "development",
+      "goal": "本轮让竞技场迎来第一位非坦克对手——浮空炮艇把风从弹道修正项升维为实体位移力，非对称构建第一次真实可玩且可锚（意图：读风掌控位置节奏的新语法×非对称角色化对决的第一个真实实例）。按设计档案 docs/design/artillery-12-arena-foundation.md §三.甲/§五/§七 落地首件载体浮空炮艇最小集（载体=渲染/物理/锚面全面扩展——扩展面显式声明、物理/回合循环锚保护四件零改写 §7.4）：①载体系统：载体形态字段（tank|hover 语义，命名留实现轮），悬浮锚定带（snapTanks 分支 js/game.js:330-337——tank 路径逐字不动、hover 锚定带 [bandLo,bandHi] 内重锚定，band 值按地形域 [300,720] 与弹道几何标定）；风漂移（回合切换结算点 nextTurn 链 js/game.js:381-395 对 hover 实体施加 drift=f(wind) 水平位移——纯函数形态：同风同位→同漂移逐回合可断言、方向随风向、带边界钳制；位移后带内重锚定；wild tickTurn 同点交互语义显式）；坠渊豁免（F-D 持续掉血语义属贴地载体——hover 不进坠渊新增分支，hp 仅由弹丸伤害驱动；占位博弈 tank 语义逐字不动——diag_behavior_anchors 门禁承载）；②渲染表达：drawTank 分支 js/view.js:760 悬浮本体+地面阴影投影（阴影偏移映射悬浮高度——高度可读性）+悬浮微动画（运动锚随载体更新——backlog 回归面声明）；铭牌链 drawTankLabels 消费实时 y 自动适配（消费点零改动断言）；③可玩入口：wild 局级开局变异「炮艇对决」（wild 局始 roll 局级变异——本局 AI 方载体=hover、玩家侧载体=tank——操作面零新增纪律：键位/触控/教学零牵动；wild 既有四事件 landslide/uplift/storm/lowgrav 与 SCHED 调度语义逐字不动、变异局内回合级事件照常；demo 局走同一变异概率面——demo 观测面约定保持）；④AI 面：plan 消费实时 y（js/ai.js:195——「复用与玩家一致的物理纯函数」结构承载：悬浮位置自动适配弹道解算与 muzzlePos；tankHitRadius 2D 命中判定兼容——打高打低的角度域差异即载体弹道语法差异）；⑤新锚 scripts/diag_hover_drift.js：漂移确定性（同风同位→同漂移逐回合断言+方向随风向+带边界钳制）、悬浮带锚定（snapTanks hover 分支行为——不贴地、带内重锚定）、坠渊豁免（hover 于渊面持续存活+tank F-D 语义不回退）、渲染消费面（阴影绘制分支正反两态——stub ctx 绘制调用日志，diag_field_hud oplog 先例同构）、注入检验（漂移丢失/带锚定缺失/坠渊误伤 hover 三形态缺陷必红）；⑥锚接入：diag_build_symmetry 增加 hover vs tank 构建对采样（G-A 绿——首件构建对在公平带内；带外即调参循环：漂移系数/悬浮带/hp 补偿参数面登记+锚机械信号驱动重采样闭环）+G-C 注入档扩展（漂移系数×10 失衡构建〔载体参数轴声明——与 da 轮 dmg×2 武器参数覆盖轴同构〕→红）；⑦物理/回合循环锚保护：抛物线解算（Physics.simulate——载体只入起点 y 与被命中半径）/地形破坏（dig 圆几何与钻地两段式）/占位博弈（tank 坠渊 F-D 语义）/反馈修正（弹道预览消费同一 simulate）四件零改动；回合循环结构零变化（漂移挂既有结算点内部新增结算行）；扩展面清单按档案 §7.4 逐项核对入锚；⑧既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览/换位朝向动态化/老兵手账逐项保持，既有 diag_*/smoke_* 全家复跑全部 exit 0（受牵动锚显式列名：diag_spawn_fairness〔地形维随动〕、diag_ai_stats〔AI 对射基线——hover 入池后 AI 面回归〕、diag_wild_mode〔wild 事件面+局级变异〕、diag_rival_personas〔AI 面牵动〕、diag_timed_mode〔回合切换结算点共享面〕、diag_behavior_anchors〔坠渊语义 F-D 门禁〕、smoke_wild〔wild 玩家面〕、diag_input_keys〔操作面零新增确认〕）；⑨版本 bump 12.1.0/artillery-12/db（唯一修改点 js/tokens.js VERSION 表；断言含多源形态防回退）。",
+      "scope": [
+        "范围内：载体形态字段与悬浮锚定带（snapTanks 分支）、风漂移结算（回合切换点 drift 纯函数+带内重锚定）、坠渊豁免（hover 新增分支、tank F-D 不动）、渲染表达（drawTank 悬浮分支+地面阴影投影+悬浮微动画）、wild 局级开局变异「炮艇对决」（AI 方 hover）+demo 同变异面、AI 面适配确认（plan 实时 y/muzzlePos/tankHitRadius）、新锚 scripts/diag_hover_drift.js（漂移确定性/带锚定/坠渊豁免/渲染消费/注入三形态）、diag_build_symmetry.js hover vs tank 构建对采样接入+G-C 漂移失衡注入档扩展、受牵动锚显式列名复跑、VERSION bump 12.1.0/artillery-12/db。",
+        "范围外：玩家侧 hover 载体与主动位置面/高度微调（操作面零新增纪律；agency 残差——设计档案 §4.1/§十 登记在案，第二载体轮按对局数据裁决）、多足步行机（第二件载体——路线图 §八独立轮预算）、要塞 vs 游动对位框架与施法者（落选归因 §4.3——时序前置错误）、非对称武器子集整编（RULE_LIST 入池按构建分发——武器库整编轮）、竞技模式框架（选构建 UI/排位——路线图终段）、地形生成器改动（F 系锚保护——地形维零牵动）、宿敌系统重设计（既有交付保护）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；agency 残差（被动漂移的体验裁决——真机清单承载）、悬浮带 bandLo/bandHi 标定判据、局级变异槽与回合级 SCHED 的调度交互语义、胜率带调参闭环的机械信号面、坠渊豁免与占位博弈边界为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——推导链见设计档案 §三.甲/§七。",
+        "物理/回合循环锚保护：抛物线解算/地形破坏/占位博弈/反馈修正四件零改写——扩展全部为新增分支（tank 路径逐字不动），漂移挂既有回合切换结算点内部；扩展面清单按设计档案 §7.4 逐项核对且入锚承载。",
+        "公平锚一等约束：G 系与 F-A/F-B 构成公平度量族——本切片不动地形生成器，diag_spawn_fairness 显式复跑确认 F 系不降级；hover vs tank 构建对须过 G-A 胜率带判据（带外调参闭环——漂移系数/悬浮带/hp 补偿参数面登记，锚机械信号驱动重采样）；判据计算是验收 oracle，快照值非 oracle。",
+        "玩家侧零新增操作面：首件不做玩家侧 hover——键位/触控/教学零牵动（diag_input_keys 确认）；agency 残差按设计档案 §4.1/§十 登记为开放质询（真机清单承载体验裁决）。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览/换位朝向动态化/老兵手账）不得降级或移除；受牵动锚显式列名（diag_spawn_fairness/diag_ai_stats/diag_wild_mode/diag_rival_personas/diag_timed_mode/diag_behavior_anchors/smoke_wild/diag_input_keys）。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 首件载体 WHEN diag_hover_drift.js 复跑 THEN 漂移确定性（同风同位→同漂移逐回合断言、方向随风向、带边界钳制）；悬浮带锚定（snapTanks hover 分支——不贴地、带内重锚定、tank 贴地路径逐字不动）；坠渊豁免（hover 于渊面持续存活、tank F-D 持续掉血语义不回退）；渲染消费面（阴影绘制分支正反两态——stub ctx 绘制调用日志）；注入「漂移丢失/带锚定缺失/坠渊误伤 hover」三形态缺陷必红",
+        "GIVEN 构建对称锚接入 WHEN diag_build_symmetry.js 复跑 THEN hover vs tank 构建对 G-A 绿（聚类稳健 95% 区间包含 0.5——首件构建对在公平带内）；G-C 注入档扩展红（漂移系数×10 失衡构建→CI 不含 0.5）；G-E 同构基线仍绿（锚零假设校准不回退）",
+        "GIVEN 物理/回合循环锚保护 WHEN 对照扩展面清单（设计档案 §7.4） THEN 抛物线解算（Physics.simulate）/地形破坏（dig）/占位博弈（tank 坠渊 F-D）/反馈修正（弹道预览）四件零改动；回合循环结构零变化（漂移挂既有结算点内部新增结算行）；snapTanks/drawTank 为分支扩展（tank 路径逐字不动）；扩展面逐项核对入锚承载",
+        "GIVEN 可玩入口 WHEN wild 局 THEN 局级变异「炮艇对决」真实可玩（局始 roll——本局 AI 方载体 hover、wild 既有四事件与 SCHED 调度语义逐字不动、变异局内回合级事件照常出；demo 局走同一变异概率面）；玩家操作面零新增（键位/触控/教学零牵动——diag_input_keys 确认）",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览/换位朝向动态化/老兵手账不降级）；受牵动锚显式列名全绿（diag_spawn_fairness/diag_ai_stats/diag_wild_mode/diag_rival_personas/diag_timed_mode/diag_behavior_anchors/smoke_wild/diag_input_keys）",
+        "GIVEN 交付 WHEN 核对 THEN VERSION=12.1.0/artillery-12/db 且 var VERSION 行唯一（多源防回退）、全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 900000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "node scripts/diag_spawn_fairness.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_build_symmetry.js",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "node scripts/diag_hover_drift.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_wild_mode.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_behavior_anchors.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_ai_stats.js 12",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_input_keys.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_rival_personas.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_timed_mode.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "sh scripts/smoke_wild.sh",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"12.1.0\"||m[2]!==\"artillery-12\"||m[3]!==\"db\"){console.log(\"VERSION!=12.1.0/artillery-12/db:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    }
+  ]
+}
