@@ -75,7 +75,17 @@ function flatTerrain(y) {
 function freshPlayerGame() {
   AG.Game.startGame(false);
   var g = AG.Game.game;
-  for (var i = 0; i < 30; i++) capturedTick(1 / 60); /* 过掉开场横幅计时 */
+  /* 确定性局基座（E4 概率红修复——探针 150 局 4 坏态实证，2026-12-07）：
+   * 随机近距站位使弹道预览虚线停在敌坦克（artillery-9 设计行为：预览在敌坦
+   * 克上停住而非穿过）→ samples<3 → releaseDrag 门禁（js/game.js：preview
+   * 样本 ≥3 才发射）静默吞发射 → E4 断言前提（发射必然发生）破坏，脚本级
+   * 失败率 ~10%；W3 同族残留（近距站位直击敌坦克使爆心位移断言失效）。
+   * 平地 + 远距对称站位消除随机态依赖（W3 flatTerrain 先例同构推广到全组
+   * ——拖拽/发射/弹道链路断言与地形起伏、站位无关）；断言判据逐字不动。 */
+  g.terrain = flatTerrain(600);
+  g.tanks[0].x = 340;
+  g.tanks[1].x = 940;
+  for (var i = 0; i < 30; i++) capturedTick(1 / 60); /* 过开场横幅 + 平地贴地同步 */
   g.phase = 'aim';
   return g;
 }

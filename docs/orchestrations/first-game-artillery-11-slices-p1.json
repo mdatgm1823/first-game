@@ -1,0 +1,169 @@
+{
+  "planVersion": 1,
+  "objective": "p1 设计轮收敛产物（设计档案 docs/design/artillery-11-facing-ledger.md §二/§三/§四/§五）：双命题双切片链式实现——da=换位朝向修复（swap 结算 facing 重赋值+实机场景新锚，实测赢纪律第五次适用）；db=老兵手账 THE VETERAN'S LEDGER（生涯数据表+叙事模板表+结算面三前置，settings/rivals 先例正交组合）。候选方向甲乙丙（换位朝向）与丁戊己（手账）推导与落选归因入档案 §二/§三；换位机制探针事实（换位真实成因=swap 换位炮本体、x 变更源审计唯一）入档案 §一。第二轮质疑处置已并入（C1 P1：pve 分册补逐局命中率滚动窗口 recent 闭合旗手谓词可计算性、L2 旗手锚面重导；C2 P2：重赋值公式改条件形态 if (t.x !== opp.x)——极构造保持原值字面闭合；C3 P2：弹种谱域补全集 idx 0-9 不缺 echo 谱位——处置记录与实验见档案 §6.3）；第三轮 pending 处置已并入（C4 P2：db 生涯里程碑横幅显形正反两态入 L4 判据与 AC4——goal ③ 横幅行为点的断言面承载闭合，达成判据纯函数 AG.Ledger.newMilestones(prev,curr)、观测面=stub ctx 绘制调用日志〔diag_field_hud oplog 先例同构〕——处置记录与实验见档案 §6.4），轮数与 id 不变。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准，继续有效）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比。大胆面是诚实推导的推论而非原则。切片每轮 goal 以意图句开头。",
+    "实测赢纪律（第五次适用，2026-12-06 运营者实机报「换位后无法反向开炮」）：机制事实先重核——探针已实证「换位」真实成因=换位炮（swap 规则武器）本体直接互换双方 x（档案 §一.F2；非坦克移动〔F1 无位移绑定〕、非爆炸推移〔F9 x 变更源审计唯一〕）；修复方案须携带可复现实机场景的新锚，锚面重导前不接受锚绿（修复前构造复现红、修复后绿）。",
+    "公平锚保护（#10 db 刚立）：diag_spawn_fairness 公平度量锚（F-A/F-B）是炮术竞技场方向的复用地基——本弧一切改动不得使其降级；地形生成器牵动须复跑该锚（本弧两切片均不动地形生成器，assertions 显式复跑确认）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览）不得降级或移除；结构性锚随重设计合法更新须在切片中显式声明。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。",
+    "版本纪律：迭代交付 bump 唯一修改点 js/tokens.js VERSION 表（11.0.0 起沿 artillery-11 系列推进——系列跨越 major+1〔9.0.0→10.0.0→11.0.0 同构〕，系列内 minor+1），菜单/帮助/页脚消费 versionLabel()。"
+  ],
+  "budget": {
+    "totalWallClockMs": 43200000,
+    "stopStartThresholdMs": 2700000
+  },
+  "rounds": [
+    {
+      "id": "first-game-artillery-11-da",
+      "seriesName": "first-game-artillery-11-da",
+      "branch": "first-game-artillery-11-da",
+      "kind": "development",
+      "goal": "本轮让换位炮翻转的是位置与朝向的完整对话——炮管服从战场真实位置而非开局签运（意图：操作正当性）。按设计档案 docs/design/artillery-11-facing-ledger.md §二.甲/§一/§七 落地换位结算面重赋值（实测赢纪律第五次适用——锚面先行，修复前构造复现红、修复后绿）：①换位结算 facing 重赋值：swap 分支（js/game.js:418-433）在 x 互换与 snapTanks 之后，双方 facing 条件重赋值为面向对手（if (t.x !== opp.x) t.facing = opp.x > t.x ? 1 : -1——仅 x 不等时赋值，x 严格相等的极构造不进赋值分支、保持原值不崩，公式字面与防御语义闭合〔第二轮 C2 处置：初稿 >= 形态在极构造下双方皆置 +1，已按条件重赋值改写并经实验复核〕——档案 §一.F9 位置变更源审计唯一性背书：全代码坦克 x 运行期赋值唯一=swap 分支〔非坦克移动——js/input.js:102 无位移绑定；非爆炸推移——wild 事件几何核只动 y 与地形〕，修复面=缺陷面）；②新锚 scripts/diag_facing_swap.js 先行：S1 实机场景复现构造（wild 局 P1 左 AI 右开局、P1 经唯一发射漏斗 fire 打出换位炮、断言互换后双方 muzzleVelocity 水平分量符号指向对手——修复前红〔互相背对无法反向开炮〕修复后绿——运营者 2026-12-06 实机报的机制重建）；S2 结算语义保持（HP/弹药存量/回合权属不变——既有 swap 语义逐字不回退）；S3 x 相等极构造防御；S4 AI 链恢复（AI 打 swap 后解算面向恢复——js/wild.js:211 AI 14% 概率主动打 swap 的死锁面同修）；S5 绘制消费面同步（炮管/蓄力环/键位幽灵全部读 tank.facing 自动生效——view 消费点零改动断言）；注入检验（重赋值行删除注入必红——diag_field_plate INJ-* 先例同构）；③既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览逐项保持，既有 diag_*/smoke_* 全家复跑全部 exit 0（diag_spawn_fairness 公平锚显式复跑——本弧不动地形生成器，随动复跑确认 F-A/F-B 不降级；diag_control_surface/diag_input_keys/diag_field_hud 消费 facing 的行为锚随全家复跑确认）；④版本 bump 11.0.0/artillery-11/da（唯一修改点 js/tokens.js VERSION 表；断言含多源形态防回退——var VERSION 行唯一）。",
+      "scope": [
+        "范围内：swap 结算 facing 重赋值（js/game.js:418-433 分支内 2 行语义+防御面）、新锚 scripts/diag_facing_swap.js（S1 实机场景复现构造/S2 结算语义保持/S3 极构造防御/S4 AI 链恢复/S5 绘制消费面同步/注入检验必红段）、VERSION bump。",
+        "范围外：facing 切换操作入动作抽象（方向乙落选——档案 §二.乙归因：修复面>缺陷面，留竞技场 #12 载体裁决前置素材）、炮塔全向化/facing 消解（方向丙落选——与竞技场载体最小集裁决互锁）、地形生成器公平逻辑（diag_spawn_fairness 锚保护仅随动复跑）、swap ammo 与入池条件（武器表语义不动）、新位置变更源机制引入（守卫规则：未来引入时必须同步 facing 语义——本弧不引入）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；重赋值语义选择（面向对手 vs 方位排序——2 坦克等价性论证）、注入检验形态、S4 AI 链锚的断言面为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——推导链见设计档案 §二.甲/§一。",
+        "实测赢纪律：锚面先行——diag_facing_swap.js S1 对缺陷态必须红（修复前构造复现）、修复后绿；交付说明须携带「锚错在哪一层」的判别记录（锚面=缺陷面同域：S1 断言的 muzzleVelocity 水平分量符号正是缺陷机制面 F4 的直接观测面）；锚面重导前不接受锚绿。",
+        "swap 结算语义保持面：HP/弹药存量/回合权属不变（S2 锚承载）；武器表 RULE_LIST 注册语义与 wild 入池条件不动；snapTanks 贴地重算语义不动。",
+        "公平锚保护：diag_spawn_fairness（F-A/F-B）不降级——本切片不动地形生成器，assertions 显式复跑确认。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览）不得降级或移除；消费 facing 的行为锚（diag_control_surface/diag_input_keys/diag_field_hud）随全家复跑确认。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 实测赢纪律 WHEN 对照新锚 THEN diag_facing_swap.js S1 含实机场景复现构造（wild 局 P1 左 AI 右开局、经唯一发射漏斗 fire 打出换位炮、断言互换后双方 muzzleVelocity 水平分量符号指向对手——朝向错误的具体战况构造）：修复前红、修复后绿；注入检验（重赋值行删除注入）必红",
+        "GIVEN 换位结算 WHEN S1-S5 复跑 THEN 双方 facing 面向对手、muzzleVelocity 水平分量指向对手；HP/弹药存量/回合权属不变（S2）；x 严格相等极构造 facing 保持不崩（S3）；AI 打 swap 后解算面向恢复（S4）；view 绘制消费点零改动且蓄力环/键位幽灵同步读到新 facing（S5）",
+        "GIVEN 公平锚保护 WHEN diag_spawn_fairness 复跑 THEN F-A/F-B 不降级（本切片不动地形生成器——随动复跑确认）",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览不降级）；消费 facing 的行为锚显式列名（diag_control_surface/diag_input_keys/diag_field_hud）随全家复跑",
+        "GIVEN 交付 WHEN 核对 THEN VERSION=11.0.0/artillery-11/da 且 var VERSION 行唯一（多源防回退）、全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "node scripts/diag_spawn_fairness.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_facing_swap.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_control_surface.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"11.0.0\"||m[2]!==\"artillery-11\"||m[3]!==\"da\"){console.log(\"VERSION!=11.0.0/artillery-11/da:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-11-db",
+      "seriesName": "first-game-artillery-11-db",
+      "branch": "first-game-artillery-11-db",
+      "kind": "development",
+      "goal": "本轮让每一局的对战记忆值得留存——生涯沉淀为可重叙的战场经历而非清零的数字（意图：掌握可见×悬念跨局化×表达）。按设计档案 docs/design/artillery-11-facing-ledger.md §三.丁/§五落地 THE VETERAN'S LEDGER 老兵手账三前置：①生涯数据表 js/ledger.js：localStorage KEY 'artillery-duel-ledger-v1'（settings 全防御式纪律同构——防御式读写/normalize 逐字段类型与值域校验/存储不可用静默降级/绝不向游戏逻辑抛异常/load 每次实读），schema=pve 分册（局数/胜败/总发总中/逐局命中率滚动窗口 recent——最近 3 局 FIFO〔record 单入口 push+cap、normalize 逐元素校验、非法整窗重置〕，旗手谓词的可计算承载〔累积计数与逐局序列是多对一映射，谓词不可从累积恢复——第二轮 C1 处置〕/当前连胜/最佳连胜/最快决胜）+双人热座分册（P1/P2 胜场——无单人 streak 语义）+宿敌分册（per-persona 交锋/胜败/连胜，key 与 AG.Rivals 人格表 id 同源）+弹种使用谱（武器域全集 idx 0-9——AG.Weapons.count()+ruleCount()=8+2，含 swap/echo 规则武器谱位、不缺 echo 谱位〔第二轮 C3 处置〕）+规则武器事件计数（swapUsed/echoUsed）；采集挂 gameover 转换点唯一漏斗（js/game.js:1619——AG.Ledger.record(game) 单入口），demo 局不采集（生涯只来自玩家实局——demoRestartTimer 循环局不入账）；②叙事模板表（数字→事件重叙纪律可纯函数化可断言）：（条件谓词，文本模板）优先级序列表，重叙函数 AG.Ledger.narrate(ledger, lastMatch)→文本数组纯函数——同数据同叙事确定性（模板选择按优先级序取首个命中、并列不随机、禁 Math.random 驱动——rivals.js 台词确定性纪律同构机械可判）；模板清单 v1 起点：生涯里程碑（首胜/三连胜/五连胜/十胜/百战）+宿敌复仇（上局败给同一人格本局胜——rivals 分册驱动）+局面形态（残血翻盘/快速决胜/弹药耗尽险胜）+命中率事件化重叙（数字→事件重叙纪律旗手例：命中率 42% 不直接显示——谓词「连续 3 局命中率 ≥ 40%」消费 pve.recent 滚动窗口〔窗口满 3 局且每局 shots>0 且命中率 ≥ 0.4——可计算性由窗口字段承载、阈值留叙事层〕命中时重叙为「三局连稳，炮不离弦」类事件句）；实现轮可增补模板、增补须带逐模板锚；③结算面方案：gameover 胜负面板（drawGameOverUI 挂载点）扩展手账区——本局重叙行（2-3 条）+生涯里程碑横幅（新达成时显形）；pve 与双人热座叙事视角分流（模板带视角字段，two 局不复用单人句）；菜单页不加生涯摘要（回归面控制——结算面是唯一新增呈现面）；④新锚 scripts/diag_ledger.js：L1 数据表纯函数面（同局输入同聚合输出；demo 输入不改变聚合；recent 窗口 FIFO 维护——push+cap 3、非法元素整窗重置）+L2 叙事模板逐字断言（给定构造输入→期望模板命中与文本；旗手模板构造输入=recent 窗口数组——可分辨对〔40%×3 真 / 90%,10%,20% 假，累积相同谓词真值可分〕+阈值边界〔恰 40% 真、阈值下一档假——5发2中/5发1中、10发4中/10发3中〕+窗口长度边界〔2 局假〕+分母 0 降级〔窗口含 shots=0 局假〕）+优先级序断言+谓词边界断言（阈值 ±1 翻转）+确定性断言（同输入两次调用同输出）+L3 存储面防御（stub localStorage 损坏 JSON/非法字段/抛异常→静默降级默认表）+L4 结算面接线（gameover 态消费面读到重叙文本；生涯里程碑横幅显形正反两态——新达成里程碑的胜局消费面绘制横幅文本、无新达成里程碑的胜局不绘制横幅文本，达成判据由纯函数承载〔record 前/后 ledger 对比的新达成里程碑列表 AG.Ledger.newMilestones(prev,curr)——正反两态可构造可断言〕，观测面=stub ctx 绘制调用日志〔diag_field_hud oplog 先例同构〕，注入「横幅缺失/达成检测缺失/永不显形」三形态缺陷必红〔第三轮 C4 处置——goal ③ 横幅行为点的断言面承载闭合〕）+L5 跨局累积（两局模拟→连胜/宿敌分册/recent 窗口正确累积）；⑤既有功能不降级：全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览逐项保持，既有 diag_*/smoke_* 全家复跑全部 exit 0（diag_spawn_fairness 公平锚显式复跑；diag_settings 复核——ledger 独立 KEY 不入 settings 面板与 KEY 空间；gameover 面板手账区扩展牵动 diag_field_plate 模态面板域——真实 bbox 收集面随绘制自然更新，随动复跑确认遮挡锚不降级）；⑥版本 bump 11.1.0/artillery-11/db（唯一修改点 js/tokens.js VERSION 表；断言含多源形态防回退）。",
+      "scope": [
+        "范围内：新模块 js/ledger.js（生涯数据表+存储防御面+叙事模板表+重叙纯函数）、index.html 静态 script 挂载、gameover 转换点采集挂载（AG.Ledger.record 单入口、demo 过滤）、drawGameOverUI 手账区扩展（重叙行+里程碑横幅+视角分流）、新锚 scripts/diag_ledger.js（L1-L5）、diag_settings 受牵动复核、diag_field_plate 随动复跑、VERSION bump。",
+        "范围外：settings 面板与 KEY 空间（ledger 独立模块独立 KEY——不入设置面）、手账开关设计（默认开启、无隐私开关——localStorage 本域无外传面）、菜单页生涯摘要（克制面——结算面是唯一新增呈现面）、rivals 人格表与台词面（宿敌分册只读人格 id——AG.Rivals 不动）、野火/活局武器表（弹种使用谱只记录索引计数）、竞技场排行榜/跨设备同步（localStorage 本域——云面属 #12 后设计）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；叙事化可锚定性（模板谓词的边界与优先级序）、模板清单裁量（v1 起点的稀缺性面）、双人热座叙事视角语义、gameover 面板布局对铭牌遮挡锚的随动面为一等质询面。"
+      ],
+      "constraints": [
+        "交付边界（2026-12-05 15:4x 运营者批准）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。全部 JS 以 .js 文件交付（node --check 可解析）。",
+        "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——推导链见设计档案 §三.丁/§五。",
+        "存储纪律：settings 全防御式纪律同构（js/settings.js 先例——防御式读写/normalize 逐字段校验/静默降级/绝不抛出）；ledger 独立 KEY 'artillery-duel-ledger-v1'，不共享 settings KEY 空间、不入 settings 面板。",
+        "叙事确定性纪律：禁 Math.random 驱动模板选择——同数据同叙事机械可判（rivals.js 台词确定性纪律同构）；每条叙事模板可逐字断言（可锚定性一等约束）。",
+        "采集纪律：gameover 转换点唯一漏斗（AG.Ledger.record 单入口）；demo 局不采集；双人热座分册与 pve 分册显式分流。",
+        "公平锚保护：diag_spawn_fairness（F-A/F-B）不降级——本切片不动地形生成器，assertions 显式复跑确认。",
+        "回归底线：既有 scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览）不得降级或移除；受牵动锚显式列名（diag_settings 存储面复核、diag_field_plate 模态面板域随动复跑、diag_field_hud/diag_hud_architecture 随全家复跑）。",
+        "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+        "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 生涯数据表 WHEN L1 复跑 THEN 同局输入同聚合输出（纯函数面）；demo 局输入不改变聚合；recent 窗口 FIFO 维护正确（push+cap 3、非法元素整窗重置）；pve 分册（含逐局命中率滚动窗口 recent——旗手谓词「连续 3 局命中率 ≥ 40%」在其输入空间上可计算且可分辨〔累积相同、窗口不同的两态真值可分〕）/双人热座分册/宿敌分册/弹种使用谱（覆盖武器域全集 AG.Weapons.count()+ruleCount()=10、idx 0-9——LIST 8 条+RULE_LIST 2 条，不缺 echo 谱位）/事件计数按 schema §5.1 逐字段成立",
+        "GIVEN 数字→事件重叙 WHEN L2 复跑 THEN 每条叙事模板逐字断言成立（给定构造输入→期望模板命中与文本；旗手模板构造输入=recent 窗口数组：可分辨对〔40%×3 真 / 90%,10%,20% 假——累积相同〕、阈值边界〔恰 40% 真/阈值下一档假〕、窗口长度边界〔2 局假〕、分母 0 降级〔shots=0 局假〕）+优先级序断言（多模板命中取首条）+谓词边界断言（阈值 ±1 翻转）+确定性断言（同输入两次调用同输出——禁 Math.random 驱动机械可判）",
+        "GIVEN 存储防御 WHEN L3 复跑 THEN stub localStorage 损坏 JSON/非法字段/抛异常全部静默降级默认表（settings 纪律同构——绝不向游戏逻辑抛异常）",
+        "GIVEN 结算面 WHEN L4/L5 复跑 THEN gameover 态消费面读到重叙文本（drawGameOverUI 手账区接线）；生涯里程碑横幅显形正反两态（新达成里程碑的胜局消费面绘制横幅文本、无新达成里程碑的胜局不绘制横幅文本——达成判据纯函数 AG.Ledger.newMilestones(prev,curr) 可构造可断言，注入「横幅缺失/达成检测缺失/永不显形」缺陷必红〔第三轮 C4 处置〕）；两局模拟连胜/宿敌分册正确累积；pve 与双人热座叙事视角分流",
+        "GIVEN 既有功能 WHEN 复跑 THEN scripts/diag_* 与 smoke_* 全家 exit 0（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览不降级）；受牵动锚显式列名（diag_settings——ledger 独立 KEY 不入 settings 面；diag_field_plate 模态面板域随动复跑确认遮挡锚不降级）；diag_spawn_fairness 显式复跑 F-A/F-B 不降级",
+        "GIVEN 交付 WHEN 核对 THEN VERSION=11.1.0/artillery-11/db 且 var VERSION 行唯一（多源防回退）、全部 JS node --check 可解析、树干净、commit 简体中文"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "node scripts/diag_spawn_fairness.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_ledger.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_settings.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node scripts/diag_field_plate.js",
+          "expectExit": 0,
+          "timeoutMs": 60000
+        },
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"11.1.0\"||m[2]!==\"artillery-11\"||m[3]!==\"db\"){console.log(\"VERSION!=11.1.0/artillery-11/db:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    }
+  ]
+}
