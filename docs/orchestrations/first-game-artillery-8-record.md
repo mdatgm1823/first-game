@@ -12,3 +12,9 @@
 - 协议版本：0.19.0
 - 编排实例：first-game-artillery-8 d6a136fda6ff600c6d0022faa7bcda28c07285a41a19b803fce722b0119e8070
 
+### 终态 stopped_undecidable （2026-12-06T02:26:41.949Z）
+
+- phase：stopped_undecidable
+- 编排实例：first-game-artillery-8 08a4718b0570b524a12038560d0748c709edd97589f94a30f3fb2b0cf999b186
+- 归因：iteration first-game-artillery-8-r0 preparation failed: Activity task failed: orchestration worktree /Users/midan/GitHub/first-game-worktrees/next-release is not clean; commit or clean it before preparing a round
+
