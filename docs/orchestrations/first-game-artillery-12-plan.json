@@ -1,0 +1,64 @@
+{
+  "planVersion": 1,
+  "objective": "炮术竞技场专属设计弧（自动接续第四弧；排位第 1 位的消费前置②③）：①非对称平衡度量锚设计（构建对称——公平锚从「地形对称」（#10 F-A/F-B 已落）升维到「构建对称」：非对称载体×武器库的双方胜率机械锚）；②载体最小集首件裁决（多足 vs 浮空 vs 其他——载体=渲染/物理/锚面全面扩展，首件最小集裁决为竞技场奠基）。冻结恰 2 开发轮切片链式实现。竞技场合流假设链在 backlog（H-载体多样化 × H-武器=规则修改器 × 对手性格化 × 限时决斗合流）；RULE_LIST 先例（换位/回响已实证两件）。无预算上限；轮超时 4h。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准，继续有效）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比。大胆面是诚实推导的推论而非原则。切片每轮 goal 以意图句开头。",
+    "公平锚一等约束：diag_spawn_fairness（地形公平 F-A/F-B）与本轮新增的构建对称锚共同构成竞技公平度量族——竞技模式对公平要求更硬（#10 档案 §七互锁结论）；非对称平衡度量必须有机械承载（胜率锚/对局模拟器），禁「应该平衡」交差。",
+    "物理/回合循环锚保护（backlog 声明的竞技场前置约束）：抛物线解算/地形破坏/占位博弈/反馈修正四件核心循环机制是竞技场的公共底盘——本轮扩展不改写其既有语义，扩展面须显式声明。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览/换位朝向动态化/老兵手账）不得降级或移除。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。",
+    "版本纪律：迭代交付 bump 唯一修改点 js/tokens.js VERSION 表（11.1.0 起 minor+1 沿 artillery-11 系列），菜单/帮助/页脚消费 versionLabel()。",
+    "合成 contract 可能携带 kernel 仓库样板条款：与本仓库无关，忽略之。自校验：node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-12-p1",
+      "seriesName": "first-game-artillery-12-p1",
+      "branch": "first-game-artillery-12-p1",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-12-slices-p1.json",
+        "expectedRoundCount": 2,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让「炮术竞技场」从大方向落成可施工的地基与首件（意图：表达×掌握多语法×公平竞技——非对称角色化炮术对决是类型内无对应物的深轴）。竞技场合流假设链在 backlog 在案（H-载体多样化×H-武器=规则修改器×对手性格化×限时决斗合流）；消费前置①公平锚已落（#10 diag_spawn_fairness F-A/F-B）；本轮消费前置②③：①非对称平衡度量锚设计（构建对称：非对称载体×武器库下双方胜率的机械锚——对局模拟器/胜率采样器〔diag_ai_stats 先例 42 局样本形态可升维〕；从「地形对称」升维到「构建对称」的判据族设计，与 F-A/F-B 构成竞技公平度量族；禁「应该平衡」交差）；②载体最小集首件裁决（多足 vs 浮空 vs 其他——五轴对抗裁决首件载体：载体=渲染/物理/锚面全面扩展〔浮空=风力升维/多足=占位规则〕；首件最小集=可施工的最小载体增量，裁决须回答「为什么是它先来」〔机制增益×实现增量×锚面扩展的三角〕；物理/回合循环锚保护：扩展不改写既有语义）。RULE_LIST 先例（换位/回响已实证两件）为武器=规则修改器的机制地基。流程：Builder ≥3 条互异方向（两命题全覆盖、意图链+原理推导），Challenger 五轴攻击（新颖性/意图链完整性/推导质量/可行性〔vendor 边界内〕/回归面），收敛后冻结**恰 2 个**开发轮切片（建议分工：da=构建对称度量锚+模拟器，db=首件载体落地——分工可由你按推导调整，轮数与 id 不可变）写入 docs/orchestrations/first-game-artillery-12-slices-p1.json（id 恰为 first-game-artillery-12-da / -12-db，budget.maxRounds ≤ 8，goal 以意图句开头，assertions 含回归全家复跑+新增行为锚+diag_spawn_fairness 复跑，不得引用 chrome-headless-shell）并 commit；设计档案 docs/design/artillery-12-arena-foundation.md（候选/攻击/推导链/落选归因/竞技场路线图）commit。起草后自预验，不过不交付。",
+      "scope": [
+        "范围内：非对称平衡度量锚设计（构建对称判据族+模拟器方案）、载体最小集首件裁决、恰 2 开发轮切片冻结、设计档案落盘（含竞技场路线图）。",
+        "范围外：宿敌系统重设计（既有交付保护）、地形公平逻辑重构（F-A/F-B 锚保护）、直接实现（归 da/db）、包管理器级依赖、WebGL 级滤镜（留档待运营者批准）。",
+        "裁决面：Challenger 五轴攻击；构建对称的可锚定性与首件载体的三角裁决为一等质询。"
+      ],
+      "constraints": [
+        "轮数恰为 2、id 恰为 first-game-artillery-12-da / -12-db：展开机械判据强制。",
+        "切片 assertions 必须含既有 diag_*/smoke_* 全家复跑+diag_spawn_fairness；不得引用 chrome-headless-shell。",
+        "AC 不写「contracts 入库」类子句；结构性锚更新须显式声明。",
+        "非对称平衡度量必须有机械承载（胜率锚或对局模拟器 diag）；首件载体的物理/回合循环扩展须显式声明且不改写既有语义。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-12-arena-foundation.md WHEN 审读 THEN 构建对称判据族在案（与 F-A/F-B 关系明确）、首件载体裁决带三角推导（机制增益×实现增量×锚面扩展）、竞技场路线图在案、≥3 条互异方向与对抗记录可审计",
+        "GIVEN 切片工件 WHEN 双面校验 THEN 全过且 rounds 恰 2、id 恰为声明值、goal 以意图句开头",
+        "GIVEN 公平锚一等约束 WHEN 对照度量设计 THEN 胜率锚/模拟器机械承载在案（非「应该平衡」）",
+        "GIVEN 系列终态 WHEN 核对 THEN 工件已 commit、树干净"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-12-arena-foundation.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-12-slices-p1.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==2, \"rounds!=2\"\nids=[]\nfor x in r:\n    assert x.get(\"kind\") in (None,\"development\"), \"kind\"\n    assert \"expansion\" not in x, \"expansion on dev round\"\n    for k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n        assert k in x, \"missing \"+k\n    assert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\n    ids.append(x[\"id\"])\nassert ids==[\"first-game-artillery-12-da\",\"first-game-artillery-12-db\"], \"ids\"\nfor x in r:\n    assert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-12-slices-p1.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-12-arena-foundation.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-12-record.md"
+}
