@@ -1,0 +1,64 @@
+{
+  "planVersion": 1,
+  "objective": "机制缺陷修复弧（自动接续第三弧）：#10 收官后按排位盘点消费——①H-换位朝向（运营者实机报「换位后无法反向开炮」，实测赢第五次适用；facing 开局阵营锁死无重赋值、muzzleVelocity 直接消费——注意 #10 设计档实证「无移动机制」（js/input.js 无位移绑定），「换位」的真实机制事实须先重核〔爆炸推移/地形相对位置改变/其他〕）；②老兵手账（排位第 2 位，小颗粒高确定性可并轨：生涯统计与叙事成就，#4 归档前置原样有效）。冻结恰 2 开发轮切片链式实现。竞技场（排位第 1 位）留 #12 专属设计弧（消费前置②非对称平衡度量+③载体最小集裁决）。无预算上限；轮超时 4h。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准，继续有效）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比。大胆面是诚实推导的推论而非原则。切片每轮 goal 以意图句开头。",
+    "实测赢纪律（第五次适用，2026-12-06 运营者实机报「换位后无法反向开炮」）：机制事实先重核（「换位」在无移动机制语境下的真实成因——爆炸推移/地形改变相对位置/其他，探针先行），修复方案须携带可复现实机场景的新锚，锚面重导前不接受锚绿。",
+    "公平锚保护（#10 db 刚立）：diag_spawn_fairness 公平度量锚（F-A/F-B）是炮术竞技场方向的复用地基——本弧一切改动不得使其降级；地形生成器牵动须复跑该锚。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/原生分辨率管线/铭牌求解器/弹道预览）不得降级或移除；结构性锚随重设计合法更新须在切片中显式声明。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句。",
+    "版本纪律：迭代交付 bump 唯一修改点 js/tokens.js VERSION 表（10.1.0 起 minor+1 沿 artillery-10 系列），菜单/帮助/页脚消费 versionLabel()。",
+    "合成 contract 可能携带 kernel 仓库样板条款：与本仓库无关，忽略之。自校验：node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-11-p1",
+      "seriesName": "first-game-artillery-11-p1",
+      "branch": "first-game-artillery-11-p1",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-11-slices-p1.json",
+        "expectedRoundCount": 2,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让炮管的朝向服从战场的真实位置而非开局的签运，并让每一局的对战记忆值得留存（意图：操作正当性×掌握可见）。双命题：①H-换位朝向机制缺陷修复设计（运营者 2026-12-06 实机报「换位后无法反向开炮」——实测赢第五次适用；机制事实先重核：#10 设计档实证本作无移动机制〔js/input.js 无位移绑定〕，「换位」的真实成因须探针先行〔爆炸冲击推移/地形破坏改变相对位置/其他〕，facing 开局阵营锁定（+1/-1）无重赋值点、muzzleVelocity 直接消费为已核实事实；质询面三向：a.facing 动态化〔朝向跟随相对位置〕b.双向开炮自由〔facing 切换操作入动作抽象——与 META_BAR 动作注册表同构〕c.移动×朝向耦合的第一性重推导〔炮台可旋转是否是坦克本源——与载体多样化互锁〕；修复须携带可复现实机场景的新锚）；②老兵手账方案设计（排位第 2 位并轨：生涯统计与叙事成就——THE VETERAN'S LEDGER，#4 归档前置原样有效；「数字→事件重叙」纪律〔命中率 42% vs「第 37 次交锋三连胜」〕可纯函数化可断言；消费前置：生涯数据表设计+叙事模板表+结算面方案〔localStorage 纪律先例 settings 在位〕；意图链：掌握可见/悬念跨局化/表达）。流程：Builder ≥3 条互异方向（两命题全覆盖、意图链+原理推导），Challenger 五轴攻击（新颖性/意图链完整性/推导质量/可行性〔vendor 边界内〕/回归面），收敛后冻结**恰 2 个**开发轮切片（建议分工：da=换位朝向修复，db=老兵手账——分工可由你按推导调整，轮数与 id 不可变）写入 docs/orchestrations/first-game-artillery-11-slices-p1.json（id 恰为 first-game-artillery-11-da / -11-db，budget.maxRounds ≤ 8，goal 以意图句开头，assertions 含回归全家复跑+新增行为锚+diag_spawn_fairness 复跑，不得引用 chrome-headless-shell）并 commit；设计档案 docs/design/artillery-11-facing-ledger.md（候选/攻击/推导链/落选归因/换位机制探针事实）commit。起草后自预验，不过不交付。",
+      "scope": [
+        "范围内：换位朝向机制事实探针与修复设计、老兵手账方案设计（数据表/叙事模板/结算面）、恰 2 开发轮切片冻结、设计档案落盘。",
+        "范围外：炮术竞技场（#12 专属设计弧——前置②③）、地形生成器公平逻辑重构（diag_spawn_fairness 锚保护，仅允许随动）、直接实现（归 da/db）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；换位机制事实的探针完备性与叙事化的可锚定性为一等质询。"
+      ],
+      "constraints": [
+        "轮数恰为 2、id 恰为 first-game-artillery-11-da / -11-db：展开机械判据强制。",
+        "切片 assertions 必须含既有 diag_*/smoke_* 全家复跑+diag_spawn_fairness；不得引用 chrome-headless-shell。",
+        "AC 不写「contracts 入库」类子句；结构性锚更新须显式声明。",
+        "换位朝向修复的锚必须含实机场景复现（朝向错误的具体战况构造）。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-11-facing-ledger.md WHEN 审读 THEN 换位机制探针事实在案（「换位」成因有据）、修复方向 ≥2 条带推导、老兵手账三前置（数据表/叙事模板/结算面）在案、≥3 条互异方向与对抗记录可审计",
+        "GIVEN 切片工件 WHEN 双面校验 THEN 全过且 rounds 恰 2、id 恰为声明值、goal 以意图句开头",
+        "GIVEN 实测赢纪律 WHEN 对照新锚设计 THEN 换位朝向修复的场景锚含实机场景复现构造",
+        "GIVEN 系列终态 WHEN 核对 THEN 工件已 commit、树干净"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-11-facing-ledger.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-11-slices-p1.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==2, \"rounds!=2\"\nids=[]\nfor x in r:\n    assert x.get(\"kind\") in (None,\"development\"), \"kind\"\n    assert \"expansion\" not in x, \"expansion on dev round\"\n    for k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n        assert k in x, \"missing \"+k\n    assert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\n    ids.append(x[\"id\"])\nassert ids==[\"first-game-artillery-11-da\",\"first-game-artillery-11-db\"], \"ids\"\nfor x in r:\n    assert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-11-slices-p1.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-11-facing-ledger.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-11-record.md"
+}
