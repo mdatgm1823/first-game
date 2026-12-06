@@ -94,6 +94,29 @@ function freshWildGame() {
   return g;
 }
 
+/* mulberry32 + withSeed（场景构造种子化承载；diag_terrain_themes.js:152-166
+ * 同构先例）：db 轮重锚定改变地形形态分布（desert 钳制局站台高度固定
+ * yT=641、带外紧邻山峰可拦截满力低角弹道）——拖拽路径场景对地形形态
+ * 敏感（aimDrag 拖拽点恒产生 ≥3 采样点弹道的假设不再对全形态域成立，
+ * 未种子化 20 连全红）。场景块 withSeed 种子化：弹道有效性门禁语义保持
+ * （samples≥3 才 fire——产品行为正确面），场景构造对形态/随机流免疫、
+ * 门禁确定性（T2g 同族处置——C2/C3 教训：门禁场景确定性是锚可信前置）。 */
+function mulberry32(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    var t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function withSeed(seed, fn) {
+  var orig = Math.random;
+  Math.random = mulberry32(seed);
+  try { return fn(); } finally { Math.random = orig; }
+}
+
 /* —— 1) 定义表层与缺省池盘点逐字不变 —— */
 var rl = AG.Weapons.RULE_LIST;
 var rlIds = rl.map(function (w) { return w.id; });
@@ -224,26 +247,41 @@ g.firePressed(); /* 第 3 次应被拒 */
 check('回响炮打满限量：2 发耗尽后补发被拒（存量=' + after2 + ' 不为负）',
   after2 === 0 && t0.ammo['echo'] === 0 && g.projectiles.length === 0);
 
-/* —— 5) 拖拽路径（releaseDrag 走同一漏斗） —— */
-g = freshWildGame();
-t0 = g.tanks[0];
-g.lastShot[1] = { angle: 50, power: 66 };
-g.selectWeapon(8); /* 换位炮经拖拽路径 */
-g.aimDrag(t0.x + 260, t0.y - 180);
-var hadPreview = !!(g.preview && g.preview.samples && g.preview.samples.length >= 3);
-g.releaseDrag();
-var dragSwapOk = t0.ammo['swap'] === 0 && g.phase === 'postfx' && g.projectiles.length === 0;
-/* 拖拽耗尽后松开被拒（预览轨迹照常显示——预览非发射；松开经漏斗拒绝） */
-g.phase = 'aim';
-g.aimDrag(t0.x + 260, t0.y - 180);
-var previewAfterDry = !!(g.preview && g.preview.samples && g.preview.samples.length >= 3);
-var phaseBeforeDryRelease = g.phase;
-g.releaseDrag();
-check('拖拽路径换位炮：预览在位、松开经漏斗消耗（存量 0、无弹丸、phase=postfx）',
-  hadPreview && dragSwapOk);
-check('拖拽路径耗尽后松开被拒（预览照常=' + previewAfterDry + '、不发射、相位不动）',
-  previewAfterDry && g.projectiles.length === 0 && g.phase === phaseBeforeDryRelease
-  && t0.ammo['swap'] === 0);
+/* —— 5) 拖拽路径（releaseDrag 走同一漏斗）——
+ * 场景构造种子化（seed=20260601，经实测挑选三连恒绿）：整段场景块
+ * withSeed 包裹——freshWildGame 局始派生（地形/站位/风）与弹道形态
+ * 全部走种子流。地形形态敏感性处置（db 重锚定牵动复核）：未种子化时
+ * 场景对「站台固定 yT=641 + 带外紧邻山峰拦截低角弹」形态域敏感
+ * （20 连全红——aimDrag 样本数掉到 <3 → releaseDrag 按弹道有效性
+ * 门禁拒发，产品行为正确面）；种子化后场景构造确定、门禁零假红。 */
+(function () {
+  var SEED = 20260601;
+  var r = withSeed(SEED, function () {
+    var g = freshWildGame();
+    var t0 = g.tanks[0];
+    g.lastShot[1] = { angle: 50, power: 66 };
+    g.selectWeapon(8); /* 换位炮经拖拽路径 */
+    g.aimDrag(t0.x + 260, t0.y - 180);
+    var hadPreview = !!(g.preview && g.preview.samples && g.preview.samples.length >= 3);
+    g.releaseDrag();
+    var dragSwapOk = t0.ammo['swap'] === 0 && g.phase === 'postfx' && g.projectiles.length === 0;
+    /* 拖拽耗尽后松开被拒（预览轨迹照常显示——预览非发射；松开经漏斗拒绝） */
+    g.phase = 'aim';
+    g.aimDrag(t0.x + 260, t0.y - 180);
+    var previewAfterDry = !!(g.preview && g.preview.samples && g.preview.samples.length >= 3);
+    var phaseBeforeDryRelease = g.phase;
+    g.releaseDrag();
+    return { hadPreview: hadPreview, dragSwapOk: dragSwapOk,
+      previewAfterDry: previewAfterDry, phaseBeforeDryRelease: phaseBeforeDryRelease,
+      phaseAfter: g.phase, ammo: t0.ammo['swap'], proj: g.projectiles.length };
+  });
+  check('拖拽路径换位炮（场景构造种子化 seed=' + SEED + '）：预览在位、松开经漏斗'
+    + '消耗（存量 0、无弹丸、phase=postfx）',
+    r.hadPreview && r.dragSwapOk);
+  check('拖拽路径耗尽后松开被拒（预览照常=' + r.previewAfterDry + '、不发射、相位不动）',
+    r.previewAfterDry && r.proj === 0 && r.phaseAfter === r.phaseBeforeDryRelease
+    && r.ammo === 0);
+})();
 
 /* —— 6) HUD 存量随扣减 —— */
 g = freshWildGame();

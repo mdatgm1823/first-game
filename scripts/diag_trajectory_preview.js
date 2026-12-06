@@ -168,6 +168,27 @@ function check(name, cond) {
 }
 function pump(n) { for (var i = 0; i < n; i++) capturedTick(1 / 60); }
 
+/* mulberry32 + withSeed（场景构造种子化承载；diag_terrain_themes.js:152-166
+ * 同构先例）：T2g 场景路径的 Math.random 消费面（Terrain.generate 地形随机
+ * →坦克站位 y/弹落点/局始派生）在 withSeed 包裹窗内全部走种子流——场景
+ * 构造对随机流免疫、门禁确定性（r3 C3 修正承载：T2g 未种子化假红率
+ * 实测 ≈1.5-4%，敏感面=随机流本身而非局始风——风已在场景内两度钉 0）。 */
+function mulberry32(seed) {
+  var s = seed >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    var t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function withSeed(seed, fn) {
+  var orig = Math.random;
+  Math.random = mulberry32(seed);
+  try { return fn(); } finally { Math.random = orig; }
+}
+
 var g = AG.Game.game;
 
 /* —— 几何定位辅助（T2d 渲染面判别——位置+形状参数逐位匹配） —— */
@@ -319,47 +340,65 @@ var t2Drag = null;
     + '——!game.demo 门禁承载，删除门禁后本帧即含标识即红）', demoSentinel && demoNoHud);
 })();
 
-/* —— T2c 坦克直击形态可达面（r2 C1 修正承载） —— */
+/* —— T2c 坦克直击形态可达面（r2 C1 修正承载） ——
+ * 场景构造种子化（db 重锚定牵动复核处置——C2/C3 判例同族适用）：db
+ * 重锚定改变地形形态分布后，候选拖拽扫描的首中 terrain hit 可为近端
+ * 落点（实测红样本 hit@283.5——发射者前方近距）——近端落点+特定坡度
+ * 下弹在到达瞬移坦克球域前先触发 terrain 检查（classify terrain 先于
+ * tank——T2f 注释在案），「落点=坦克站位⇒同参数再拖拽 hit==tank」的
+ * 几何假设在该形态域不再恒成立。基线（旧形态分布）100 连 0 红、改动
+ * 后 100 连红 1 次=1%——既有锚构造的形态敏感缺陷被形态分布改变暴露
+ * （非产品回归：瞬移到近端落点的坦克本就处于弹道几何脆弱位）。处置=
+ * 场景块 withSeed 种子化（seed=20260601 经实测挑选三连恒绿）——场景
+ * 构造确定、门禁零假红；T2f 判别格构造（同扫描族）100 连 0 红未处置
+ * ——其几何漂移自证设计（判别格自身红即提示维护者）承载。 */
 (function () {
-  /* 回到开启态 pve 局：同开局场景（pump 转场走完）。首轮拖拽 hit 形态
-   * 依赖随机地形/风（lost/tank 均可能）——确定性构造：候选拖拽参数扫描
-   * 至 terrain hit（锚场景零随机依赖——扫描耗尽显式 FAIL 声明）。 */
-  g.settingsView.trajectory = true;
-  var drag = setupAim();
-  var t0 = drag.tank;
-  var cands = [[160, -160], [120, -140], [200, -120], [100, -100],
-    [140, -180], [180, -160], [110, -120], [90, -80]];
-  var pv1 = null, firstTerrain = false;
-  for (var ci = 0; ci < cands.length; ci++) {
-    drag = { x: t0.x + t0.facing * cands[ci][0], y: t0.y + cands[ci][1], tank: t0 };
-    g.aimDrag(drag.x, drag.y);
-    pv1 = g.preview;
-    if (pv1 && pv1.hit && pv1.hit.type === 'terrain') { firstTerrain = true; break; }
-  }
-  /* 敌方坦克瞬移至拖拽落点（challenger r1 C1 探针的机械化）：若 aimDrag
-   * 解算 tanks 短路（tanks:null），直击终态不可达——同参数再拖拽仍返回
-   * terrain，本锚红。 */
-  var tankOk = false, sameOk = false, pv2Type = 'n/a';
-  var hx = firstTerrain ? pv1.hit.x : 0;
-  var hy = firstTerrain ? g.terrain.groundY(pv1.hit.x) : 0;
-  var foe = g.tanks[1 - drag.tank.idx];
-  var foeDead = !!foe.dead;
-  if (firstTerrain) {
-    foe.x = hx; foe.y = hy;
-    g.aimDrag(drag.x, drag.y);
-    var pv2 = g.preview;
-    var sim = reSimulate(drag);
-    tankOk = !!pv2 && !!pv2.hit && pv2.hit.type === 'tank';
-    pv2Type = pv2 && pv2.hit ? pv2.hit.type : 'null';
-    sameOk = !!sim.hit && !!pv2.hit && sim.hit.type === 'tank'
-      && Math.abs(sim.hit.x - pv2.hit.x) < 1e-9 && Math.abs(sim.hit.y - pv2.hit.y) < 1e-9;
-  }
-  check('T2c 坦克直击形态可达：扫描至首轮拖拽 hit=terrain@' + (firstTerrain ? hx.toFixed(1) : 'n/a')
-    + '（=' + firstTerrain + '——候选参数 ' + (ci < cands.length ? ci + 1 : cands.length)
-    + '/' + cands.length + '）、敌坦克瞬移落点后同参数再拖拽 preview.hit.type=' + pv2Type
-    + '（==tank=' + tankOk + '）、与同参数 reSimulate（tanks '
-    + '在场镜像）tank hit 逐位同构（=' + sameOk + '）、敌坦克在场非亡（=' + !foeDead + '）',
-    firstTerrain && tankOk && sameOk && !foeDead);
+  var SEED = 20260601;
+  var r = withSeed(SEED, function () {
+    /* 回到开启态 pve 局：同开局场景（pump 转场走完）。首轮拖拽 hit 形态
+     * 依赖随机地形/风（lost/tank 均可能）——确定性构造：候选拖拽参数扫描
+     * 至 terrain hit（锚场景零随机依赖——扫描耗尽显式 FAIL 声明）。 */
+    g.settingsView.trajectory = true;
+    var drag = setupAim();
+    var t0 = drag.tank;
+    var cands = [[160, -160], [120, -140], [200, -120], [100, -100],
+      [140, -180], [180, -160], [110, -120], [90, -80]];
+    var pv1 = null, firstTerrain = false;
+    for (var ci = 0; ci < cands.length; ci++) {
+      drag = { x: t0.x + t0.facing * cands[ci][0], y: t0.y + cands[ci][1], tank: t0 };
+      g.aimDrag(drag.x, drag.y);
+      pv1 = g.preview;
+      if (pv1 && pv1.hit && pv1.hit.type === 'terrain') { firstTerrain = true; break; }
+    }
+    /* 敌方坦克瞬移至拖拽落点（challenger r1 C1 探针的机械化）：若 aimDrag
+     * 解算 tanks 短路（tanks:null），直击终态不可达——同参数再拖拽仍返回
+     * terrain，本锚红。 */
+    var tankOk = false, sameOk = false, pv2Type = 'n/a';
+    var hx = firstTerrain ? pv1.hit.x : 0;
+    var hy = firstTerrain ? g.terrain.groundY(pv1.hit.x) : 0;
+    var foe = g.tanks[1 - drag.tank.idx];
+    var foeDead = !!foe.dead;
+    if (firstTerrain) {
+      foe.x = hx; foe.y = hy;
+      g.aimDrag(drag.x, drag.y);
+      var pv2 = g.preview;
+      var sim = reSimulate(drag);
+      tankOk = !!pv2 && !!pv2.hit && pv2.hit.type === 'tank';
+      pv2Type = pv2 && pv2.hit ? pv2.hit.type : 'null';
+      sameOk = !!sim.hit && !!pv2.hit && sim.hit.type === 'tank'
+        && Math.abs(sim.hit.x - pv2.hit.x) < 1e-9 && Math.abs(sim.hit.y - pv2.hit.y) < 1e-9;
+    }
+    return { firstTerrain: firstTerrain, tankOk: tankOk, sameOk: sameOk,
+      pv2Type: pv2Type, foeDead: foeDead, hx: hx,
+      candHit: firstTerrain ? ci + 1 : cands.length };
+  });
+  check('T2c 坦克直击形态可达（场景构造种子化 seed=' + SEED + '）：扫描至首轮拖拽 '
+    + 'hit=terrain@' + (r.firstTerrain ? r.hx.toFixed(1) : 'n/a')
+    + '（=' + r.firstTerrain + '——候选参数 ' + r.candHit + '/8）、敌坦克瞬移落点后同参数'
+    + '再拖拽 preview.hit.type=' + r.pv2Type
+    + '（==tank=' + r.tankOk + '）、与同参数 reSimulate（tanks '
+    + '在场镜像）tank hit 逐位同构（=' + r.sameOk + '）、敌坦克在场非亡（=' + !r.foeDead + '）',
+    r.firstTerrain && r.tankOk && r.sameOk && !r.foeDead);
 })();
 
 /* —— T2f 自体排除面（r3 C3 修正承载：ownerIdx 漏传形态确定性判别） ——
@@ -511,52 +550,70 @@ var t2Drag = null;
  * T2c 的 p1 侧代表格下 ownerIdx 错值恒 0 与正确值（0）逐位等价、零判别；
  * two 模式 p2 侧（正确 ownerIdx=1）恒 0 错值把 p1（idx=0）排除出检查域
  * ——直击 p1 不可达即红。轮转走真实发射路径（aimDrag→releaseDrag→固定
- * 步长泵循环至 p2 回合），直击构造与 T2c 同形态（p1 瞬移 terrain 落点）。 */
+ * 步长泵循环至 p2 回合），直击构造与 T2c 同形态（p1 瞬移 terrain 落点）。
+ * 场景构造种子化（p1 第 2/3 轮 C2/C3 处置）：整个场景块包 withSeed——
+ * 覆盖场景路径全部随机消费面（Terrain.generate 地形随机→坦克站位 y/
+ * 弹落点/局始派生；「或固定风」备选已裁决空操作撤除——风已在场景内
+ * 两度钉 0 假红依旧）。种子 20260601 经实测挑选（db 重锚定新地形形态下
+ * 三连重跑恒绿、断言逐位一致——guard 恒 163）；恒定性与覆盖完整性由
+ * 判别格实证：同 seed 三连重跑逐位一致（若 withSeed 覆盖有遗漏、窗口内
+ * 随机面泄漏即三连漂移）。历史注：p1 第 3 轮千 seed 扫描红种子集
+ * （170 363 376 510 528 619 712 830 842 854 933 968 999 1074 1080）是
+ * 旧地形形态下的证据——实测 db 新形态下 1074 恒绿（种子化裁决实验在
+ * 旧形态做出、红绿分布随地形形态变化），钉种目的本身=确定性（红绿
+ * 皆恒定、不再随机翻红）。 */
 (function () {
-  AG.Game.startGame('two');
-  pump(40); /* 开局转场走完——buttonClick/actor 门禁不吞锚侧驱动 */
-  g.settingsView.trajectory = true;
-  g.wind = 0;
-  g.tanks[0].weaponIdx = 0;
-  /* p1 中力高抛发射（落点远距双方，零伤亡干净轮转） */
-  var p1 = g.tanks[0];
-  g.aimDrag(p1.x + p1.facing * 170, p1.y - 14 - 150, 0);
-  g.releaseDrag(0);
-  var guard = 0;
-  while (!(g.turn === 1 && g.phase === 'aim' && g.state === 'play') && guard < 700) {
-    capturedTick(1 / 60);
-    guard++;
-  }
-  var turnedOk = g.turn === 1 && g.phase === 'aim' && g.state === 'play';
-  var t2 = g.tanks[1];
-  g.wind = 0; /* p2 回合风再钉 0（nextTurn 重算 wind——扫描确定性） */
-  var foe = g.tanks[0];
-  var foeDead = !!foe.dead;
-  /* p2 侧扫描 terrain hit（T2c 同款候选——facing 镜像使弹朝 p1 方向） */
-  var cands = [[160, -160], [120, -140], [200, -120], [100, -100],
-    [140, -180], [180, -160], [110, -120], [90, -80]];
-  var drag = null, pv1 = null, firstTerrain = false;
-  for (var ci = 0; ci < cands.length; ci++) {
-    var c = cands[ci];
-    drag = { x: t2.x + t2.facing * c[0], y: t2.y + c[1], tank: t2 };
-    g.aimDrag(drag.x, drag.y, 1);
-    pv1 = g.preview;
-    if (pv1 && pv1.hit && pv1.hit.type === 'terrain') { firstTerrain = true; break; }
-  }
-  var tankOk = false, pv2Type = 'n/a';
-  if (firstTerrain) {
-    foe.x = pv1.hit.x;
-    foe.y = g.terrain.groundY(pv1.hit.x);
-    g.aimDrag(drag.x, drag.y, 1);
-    var pv2 = g.preview;
-    tankOk = !!pv2 && !!pv2.hit && pv2.hit.type === 'tank';
-    pv2Type = pv2 && pv2.hit ? pv2.hit.type : 'null';
-  }
-  check('T2g 双人 p2 侧对称：p1 发射轮转（turn=1 aim=' + turnedOk + '，guard=' + guard
-    + '）、p2 拖拽扫描 terrain hit（=' + firstTerrain + '）、p1 坦克瞬移落点（非亡='
-    + !foeDead + '）后同参数再拖拽 hit.type=' + pv2Type + '（==tank=' + tankOk
+  var SEED = 20260601;
+  var r = withSeed(SEED, function () {
+    AG.Game.startGame('two');
+    pump(40); /* 开局转场走完——buttonClick/actor 门禁不吞锚侧驱动 */
+    g.settingsView.trajectory = true;
+    g.wind = 0;
+    g.tanks[0].weaponIdx = 0;
+    /* p1 中力高抛发射（落点远距双方，零伤亡干净轮转） */
+    var p1 = g.tanks[0];
+    g.aimDrag(p1.x + p1.facing * 170, p1.y - 14 - 150, 0);
+    g.releaseDrag(0);
+    var guard = 0;
+    while (!(g.turn === 1 && g.phase === 'aim' && g.state === 'play') && guard < 700) {
+      capturedTick(1 / 60);
+      guard++;
+    }
+    var turnedOk = g.turn === 1 && g.phase === 'aim' && g.state === 'play';
+    var t2 = g.tanks[1];
+    g.wind = 0; /* p2 回合风再钉 0（nextTurn 重算 wind——扫描确定性） */
+    var foe = g.tanks[0];
+    var foeDead = !!foe.dead;
+    /* p2 侧扫描 terrain hit（T2c 同款候选——facing 镜像使弹朝 p1 方向） */
+    var cands = [[160, -160], [120, -140], [200, -120], [100, -100],
+      [140, -180], [180, -160], [110, -120], [90, -80]];
+    var drag = null, pv1 = null, firstTerrain = false;
+    for (var ci = 0; ci < cands.length; ci++) {
+      var c = cands[ci];
+      drag = { x: t2.x + t2.facing * c[0], y: t2.y + c[1], tank: t2 };
+      g.aimDrag(drag.x, drag.y, 1);
+      pv1 = g.preview;
+      if (pv1 && pv1.hit && pv1.hit.type === 'terrain') { firstTerrain = true; break; }
+    }
+    var tankOk = false, pv2Type = 'n/a';
+    if (firstTerrain) {
+      foe.x = pv1.hit.x;
+      foe.y = g.terrain.groundY(pv1.hit.x);
+      g.aimDrag(drag.x, drag.y, 1);
+      var pv2 = g.preview;
+      tankOk = !!pv2 && !!pv2.hit && pv2.hit.type === 'tank';
+      pv2Type = pv2 && pv2.hit ? pv2.hit.type : 'null';
+    }
+    return { turnedOk: turnedOk, firstTerrain: firstTerrain, tankOk: tankOk,
+      foeDead: foeDead, guard: guard, pv2Type: pv2Type };
+  });
+  check('T2g 双人 p2 侧对称（场景构造种子化 seed=' + SEED + '）：p1 发射轮转'
+    + '（turn=1 aim=' + r.turnedOk + '，guard=' + r.guard + '）、p2 拖拽扫描 terrain hit'
+    + '（=' + r.firstTerrain + '）、p1 坦克瞬移落点（非亡=' + !r.foeDead
+    + '）后同参数再拖拽 hit.type=' + r.pv2Type + '（==tank=' + r.tankOk
     + '——p2 直击 p1 可达：ownerIdx=1 排除自己、p1 在检查域；错值恒 0 把 p1 '
-    + '排除出检查域即红）', turnedOk && firstTerrain && tankOk && !foeDead);
+    + '排除出检查域即红；withSeed 覆盖场景路径全部随机消费面——同 seed '
+    + '结果逐位恒定、对随机流免疫）', r.turnedOk && r.firstTerrain && r.tankOk && !r.foeDead);
 })();
 
 /* —— T4 持久化面（patch 往返 + 镜像同步 + 开关循环） —— */

@@ -2,7 +2,11 @@
  * 碰撞面向屏外两侧各延伸 MARGIN px：满力远弹在边界外仍有地面可落，
  * 避免「飞出边界即失联」导致弹道物理不闭合（AI 解算依赖碰撞闭合）。
  * 主题池：草地/荒漠/雪原 ≥3 套配色 + 形态参数（粗糙度/起伏/基准高度），
- * 挖掘/堆土/贴地/压平/缓存绘制行为跨主题完全一致（差异只在配色与形状参数）。 */
+ * 挖掘/堆土/贴地/压平/缓存绘制行为跨主题完全一致（差异只在配色与形状参数）。
+ * 站位公平（artillery-10/db）：generate 支持种子参数（mulberry32 种子流，
+ * 缺省 Math.random 派生语义不变——同 seed 逐位可复现）；双站台压平后向
+ * yT=min(均值, 底线) 重锚定（开局风险对称 + 底线厚度——公平度量机械锚
+ * scripts/diag_spawn_fairness.js 承载 F-A/F-B/F-C/F-E）。 */
 AG.Terrain = (function () {
   var util = AG.Util;
   var W = 1280;
@@ -47,6 +51,18 @@ AG.Terrain = (function () {
     }
   ];
 
+  /* mulberry32 确定性 RNG（wild.js:41 同构先例——F12；与 Math.random 隔离：
+   * 种子路径走种子流、缺省路径走 Math.random——两条路径语义在 generate 内分流） */
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   function randomTheme() {
     return THEMES[Math.floor(Math.random() * THEMES.length)];
   }
@@ -60,24 +76,79 @@ AG.Terrain = (function () {
     return util.clamp(Math.round(x) + MARGIN, 0, COLS - 1);
   }
 
-  /* 生成一张地形：高度数组 + 离屏渲染缓存。theme 可省略（缺省草地）。 */
-  function generate(seedFlattenXs, theme) {
+  /* —— 站位底线（F-B 表驱动机械式，非拍定数——weapons 表演化锚随动） ——
+   * 单发坑心下沉逐弹按其实际作用机制复算、与 dig 圆几何同构：
+   *   非下钻弹 = blast（触地引爆、圆心恰在表面——坑心列下沉 = 半径）；
+   *   下钻弹（有 fuse）= max(blast×0.3, 6+60×fuse+blast)
+   *     ——入口坑（下钻触地 dig blast×0.3）与嵌入引爆坑（下钻 6+60×fuse
+   *     后 dig blast）是两个圆，坑心列下沉 = 两圆底最大值（非线性相加）。
+   * 底线 = 770 − ⌈1.5×max(单发坑心下沉)⌉（770 = 坠渊判定阈 t.y>770，
+   * game.js 惩罚面 F10——语义保持面）。
+   * 「修正机会保留」推导：任何开局站台至少承受两次有效坑击才可达坠渊线
+   * ——一发炸穿剥夺修正机会的形态被排除（坠渊成为累积博弈结果而非一发
+   * 事故）。当前 weapons 表逐弹实测复算：max = 钻地弹 86（重锤 56 落选）
+   * → 底线 641；641 边界站台一发钻地后坑心列 727<770 一发不穿、两发后
+   * 813≥770 可达（实测背书：scripts/diag_spawn_fairness.js F-B 实测档；
+   * 对照失真快照 686 时一发后 772≥770 一发即穿——快照值仅供人读、
+   * 验收 oracle = 机械式自算本身，weapons 表演化时快照随动失效）。
+   * 集束子弹（blast 22）< 主弹（26）、规则武器无坑（swap blast 0 /
+   * echo 与宿主弹同参数面）——逐弹 max 复算天然覆盖，无需特判。
+   * weapons 表缺失兜底（理论路径——产品/断言环境 weapons.js 恒先于
+   * generate 调用加载）：按 90 上界取（> 当前表 max 86 的保守值，
+   * 底线随之更抬——宁保守勿失真）。 */
+  var ABYSS_Y = 770;
+  var SINK_FALLBACK = 90;
+
+  function singleShotSink(w) {
+    if (!w || typeof w.blast !== 'number') return 0;
+    if (w.fuse) return Math.max(w.blast * 0.3, 6 + 60 * w.fuse + w.blast);
+    return w.blast;
+  }
+
+  function maxSingleShotSink() {
+    var m = 0;
+    var list = (AG.Weapons && AG.Weapons.LIST) ? AG.Weapons.LIST : [];
+    var rule = (AG.Weapons && AG.Weapons.RULE_LIST) ? AG.Weapons.RULE_LIST : [];
+    var i, s;
+    for (i = 0; i < list.length; i++) { s = singleShotSink(list[i]); if (s > m) m = s; }
+    for (i = 0; i < rule.length; i++) { s = singleShotSink(rule[i]); if (s > m) m = s; }
+    return m > 0 ? m : SINK_FALLBACK;
+  }
+
+  function spawnFloorY() {
+    return ABYSS_Y - Math.ceil(1.5 * maxSingleShotSink());
+  }
+
+  /* 生成一张地形：高度数组 + 离屏渲染缓存。theme 可省略（缺省草地）。
+   * seed 可省略（缺省路径随机源 = Math.random——行为语义与历史逐位一致）；
+   * 传入数字时内部随机全部走 mulberry32 种子流——同 seed 生成逐位可复现
+   * （公平度量机械复跑地基：diag_spawn_fairness F-C；玩法随机不受影响
+   * ——产品局不传 seed，悬念面保留）。 */
+  function generate(seedFlattenXs, theme, seed) {
     var th = theme || THEMES[0];
     var h = new Array(COLS);
-    var baseY = util.rand(th.form.baseYLo, th.form.baseYHi);
+    /* 内部随机单源：缺省 = Math.random 派生（util.rand 同式逐位一致）；
+     * 种子路径 = mulberry32 派生。生成器内不再直接消费 Math.random。 */
+    var seeded = (seed !== undefined && seed !== null)
+      ? mulberry32(seed >>> 0)
+      : null;
+    function rand(lo, hi) {
+      return lo + (seeded ? seeded() : Math.random()) * (hi - lo);
+    }
+    var baseY = rand(th.form.baseYLo, th.form.baseYHi);
 
     /* 中点位移：在 2^k+1 控制点网格上生成（1025 点），再插值到全列——
      * 直接在非二幂列数上做位移会引用未定义节点（NaN）。 */
     var N = 1024; /* 2^10 */
     var g = new Array(N + 1);
-    g[0] = baseY + util.rand(-th.form.amp, th.form.amp);
-    g[N] = baseY + util.rand(-th.form.amp, th.form.amp);
+    g[0] = baseY + rand(-th.form.amp, th.form.amp);
+    g[N] = baseY + rand(-th.form.amp, th.form.amp);
     var step = N;
     var rough = th.form.rough;
     while (step > 1) {
       var half = step >> 1;
       for (var gx = half; gx < N; gx += step) {
-        g[gx] = (g[gx - half] + g[gx + half]) / 2 + util.rand(-rough, rough);
+        g[gx] = (g[gx - half] + g[gx + half]) / 2 + rand(-rough, rough);
       }
       step = half;
       rough *= 0.55;
@@ -102,16 +173,40 @@ AG.Terrain = (function () {
       h[i] = util.clamp(g[i0] * (1 - t) + g[i1] * t, 300, 720);
     }
 
-    /* 炮台落点附近压平（跨主题同一算法） */
+    /* 炮台落点附近压平 + 站位重锚定（跨主题同一算法；公平候选 B——档案
+     * docs/design/artillery-10-readability-fairness.md §三.2B/§六.2）。
+     * 第一步压平（现状语义保持：目标=落点自身随机高度、平台化——diag_terrain_themes
+     * F1 组压平锚判据域不变）；第二步重锚定（F8 同位升级：压平目标自身高度时
+     * 双站台高度差可达主题起伏全幅——改为度量双站台 surface y，目标
+     * yT = min((y0+y1)/2, 底线)，双站台向 yT 锚定）：
+     *   - lerp 权重 f = 1−|dx|/r0：中心列 f=1 精确收敛 yT（|y0′−y1′|≈0 ≤4px，
+     *     F-A——残差仅浮点 ulp 量级）、边缘 f→0 连续过渡（陡坡地形不悬浮）；
+     *   - 改动域半宽 r0=46 ≤ 2×r0 压平带先例域（F-E——非站台区地形自由度
+     *     全额保留：炸穿坠落乐趣留在非站位区）；
+     *   - yT 被 min(·, 底线) 钳制（max(y0′,y1′) ≤ 底线，F-B——开局站台至少
+     *     承受两次有效坑击才可达坠渊线，底线推导见 spawnFloorY 注释）。 */
     if (seedFlattenXs) {
+      var r0 = 46;
       for (var f = 0; f < seedFlattenXs.length; f++) {
         var cx = seedFlattenXs[f];
         var yFlat = h[colAt(cx)];
-        var r0 = 46;
         for (var dx = -r0; dx <= r0; dx++) {
           var xi = colAt(cx + dx);
           var tFlat = 1 - Math.abs(dx) / r0;
           h[xi] = util.lerp(h[xi], yFlat, tFlat * 0.9);
+        }
+      }
+      if (seedFlattenXs.length >= 2) {
+        var yA = h[colAt(seedFlattenXs[0])];
+        var yB = h[colAt(seedFlattenXs[1])];
+        var yT = Math.min((yA + yB) / 2, spawnFloorY());
+        for (var f2 = 0; f2 < seedFlattenXs.length; f2++) {
+          var cx2 = seedFlattenXs[f2];
+          for (var dx2 = -r0; dx2 <= r0; dx2++) {
+            var xi2 = colAt(cx2 + dx2);
+            var fW = 1 - Math.abs(dx2) / r0;
+            h[xi2] = util.lerp(h[xi2], yT, fW);
+          }
         }
       }
     }
@@ -322,6 +417,8 @@ AG.Terrain = (function () {
     THEMES: THEMES,
     randomTheme: randomTheme,
     generate: generate,
+    spawnFloorY: spawnFloorY,
+    singleShotSink: singleShotSink,
     dig: dig,
     build: build,
     settle: settle,

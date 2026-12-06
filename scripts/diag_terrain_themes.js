@@ -144,11 +144,20 @@ var THEMES = AG.Terrain.THEMES;
   check('D2 幂等：同位置二次 dig 返回 false（跨主题一致）', allOk);
 })();
 
-/* —— F 组：炮台落点压平跨主题一致 ——
+/* —— F 组：炮台落点压平+站位重锚定跨主题一致 ——
  * 确定性方法：固定种子 PRNG 临时替换 Math.random，同主题同种子生成
- * raw 与 flattened 两张地形——底层形状逐列一致，差异只可能来自压平
- * 后处理。断言：变化列只在落点 ±47px 邻域内、落点窗口起伏被压低、
- * 同一判据对每个主题成立（压平行为跨主题一致）。 */
+ * raw 与 flattened 两张地形——底层形状逐列一致，差异只可能来自压平+
+ * 重锚定后处理（db 轮 F8 同位升级：压平目标=落点自身随机高度时双站台
+ * 高度差可达主题起伏全幅——重锚定度量双站台 surface y、向
+ * yT=min(均值, 底线) 锚定，判据随迁——结构性锚更新显式声明）。
+ * 断言：变化列只在落点 ±48px 邻域内、双站台中心列相等且不越过底线
+ * （|Δ|≤4px——F-A 生成器面直证、F-B 微缩承载）、raw 对照判别格
+ * （至少一主题 raw 双站台高度差 >4px——重锚定非平凡自证）、
+ * 同一判据对每个主题成立。
+ * 〔窗口起伏判据（≤raw×0.5+2）随重锚定退役：重锚定目标是全局对称
+ * yT 非局部极小起伏——局部地形恰近 yT 时窗口起伏可大于 raw（实测
+ * grassland@980 raw=4.3 flat=7.8——重锚定不使站台更平、只使双站台
+ * 同高；站台内部起伏仍由第一步压平承载）。〕 */
 function mulberry32(seed) {
   var s = seed >>> 0;
   return function () {
@@ -177,6 +186,7 @@ function withSeed(seed, fn) {
     return hi - lo;
   }
   var SPOTS = [300, 980];
+  var maxRawGap = 0;
   for (var i = 0; i < THEMES.length; i++) {
     var raw = withSeed(20260501, function () { return AG.Terrain.generate(null, THEMES[i]); });
     var flat = withSeed(20260501, function () { return AG.Terrain.generate(SPOTS, THEMES[i]); });
@@ -191,18 +201,22 @@ function withSeed(seed, fn) {
         break;
       }
     }
-    for (var s3 = 0; s3 < SPOTS.length; s3++) {
-      var spRaw = windowSpread(raw, SPOTS[s3], 12);
-      var spFlat = windowSpread(flat, SPOTS[s3], 12);
-      /* 同形状对照：压平后窗口起伏严格不大于 raw，且显著收窄（≤0.5×+2px） */
-      if (!(spFlat <= spRaw + 1e-9 && spFlat <= spRaw * 0.5 + 2)) {
-        allOk = false;
-        detail.push(THEMES[i].id + '@' + SPOTS[s3] + ':raw=' + spRaw.toFixed(1) + ' flat=' + spFlat.toFixed(1));
-      }
+    /* F8 缺陷修复直接观测：raw（未重锚定）双站台中心列高度差——判别格
+     * 累计（至少一主题 >4px，证明重锚定非平凡）；flat 双站台中心列相等
+     * 且不越过底线（spawnFloorY 表驱动——F-A/F-B 微缩承载）。 */
+    maxRawGap = Math.max(maxRawGap, Math.abs(raw.groundY(SPOTS[0]) - raw.groundY(SPOTS[1])));
+    var gap = Math.abs(flat.groundY(SPOTS[0]) - flat.groundY(SPOTS[1]));
+    var bot = Math.max(flat.groundY(SPOTS[0]), flat.groundY(SPOTS[1]));
+    var floor = AG.Terrain.spawnFloorY();
+    if (!(gap <= 4 && bot <= floor)) {
+      allOk = false;
+      detail.push(THEMES[i].id + ':|Δ|=' + gap.toFixed(1) + ' bot=' + bot.toFixed(1) + '>floor=' + floor);
     }
   }
-  check('F1 确定性压平锚：变化列仅在落点 ±48px 内，落点窗口起伏 ≤ raw×0.5+2px（逐主题同种子对照）'
-    + (detail.length ? '（违例：' + detail.join('，') + '）' : ''), allOk);
+  check('F1 确定性压平+重锚定锚：变化列仅在落点 ±48px 内，双站台中心列 |Δ|≤4px'
+    + '且 ≤底线（F-A/F-B 微缩——raw 对照判别格 max raw 双站台差=' + maxRawGap.toFixed(1)
+    + 'px>4px 重锚定非平凡；违例：' + (detail.join('，') || '无') + '）',
+    allOk && maxRawGap > 4);
 })();
 
 /* —— S 组：每局随机选主题 —— */

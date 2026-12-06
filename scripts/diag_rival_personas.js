@@ -594,6 +594,32 @@ function histKey(h) {
   function inLines(text, persona, cat) {
     return linesOf(persona, cat).indexOf(text) >= 0;
   }
+  /* 布置修正 helper（第 2 轮 C1/C2 处置）：db 重锚定后站台带形态=中心 yT
+   * 平台+±46 lerp 斜坡——AI 瞬移点 +20px 落斜坡、与站台中心列落差可达
+   * 主题起伏全幅×(20/46)（实测 34px）。落差破坏的贴脸几何按两侧场景实测
+   * 分叉：R2（AI 发射）——AI solve 直击解失效、解出高弧远弹 miss（假红
+   * 实测 16.7%——击杀事件链 hit/killHighlight/taunt 整体不发生）；R3（AI
+   * 受击）——玩家自砸弹的爆炸域对斜坡上的 AI 擦边（落点距 AI 三维
+   * ≈39.5px 落在 blast 有效域边缘）：AI 或自伤不死（AI 回合反复开火流
+   * ——crit 永不触发）或死于 AI 自己回合弹的爆炸（ownerIdx=1→hit 台词
+   * +concede——crit 永不触发、radio 终值=concede 红样本实测形态；
+   * speakCalls=[desperate,hit,concede] 轨迹实证，300 局 2 红样本）。
+   * 场景构造面列手术：x0±half 列压平到 x0 列当前高度——双坦克同高、贴脸
+   * 几何对地形形态免疫（R2 低角解 muzzle 恰落玩家 hitRadius 域、高弧解
+   * 落点 blast 覆盖——两族解都直击；R3 玩家爆炸域确切覆盖 AI dist=20<blast
+   * →AI 死于玩家弹的爆炸结算 ownerIdx=0→crit），不依赖种子挑选（随地形
+   * 生成器演化失真——T2g 旧红种子新形态恒绿判例）。真实局路径
+   * （updateAI/结算/台词接线）全真实——本 helper 只手术地形数据（场景
+   * 布置面，diag_bounce_weapon 合成地形先例同族）。 */
+  function alignFlat(g, x0, half) {
+    var gy = g.terrain.groundY(x0);
+    for (var dx = -half; dx <= half; dx++) {
+      g.terrain.heights[AG.Terrain.colAt(x0 + dx)] = gy;
+    }
+    snap(g.tanks[0], g.terrain);
+    snap(g.tanks[1], g.terrain);
+    return gy;
+  }
   /* R1：AI 失手触发器（受控确定性布置——60/60 实证）：玩家标记 dead 置于
    * AI 面向侧屏内（classify/爆炸结算都跳过 dead 坦克）→ AI 直击解穿体而过
    * 落地爆炸（terrain、波及面全空）→ level=none → miss 台词在真实爆炸
@@ -623,13 +649,13 @@ function histKey(h) {
     + '→ 泵 ' + s1 + ' 步后 radio ∈ ember miss（「' + (g1.radio ? g1.radio.text.slice(0, 8) + '…' : 'none')
     + '」=' + r1Ok + '）', r1Ok);
 
-  /* R2：AI 击杀 → hit 台词 + 胜负面 taunt（elite 精度层贴脸布置：误差全域
-   * 落点都在 blast 覆盖内 → 玩家 hp1 必死 → level=kill → hit；1.5s 后
-   * gameover → taunt 接线） */
+  /* R2：AI 击杀 → hit 台词 + 胜负面 taunt（elite 精度层贴脸布置+列手术同高
+   * （C1 处置——误差全域落点都在 blast 覆盖内的前提=双坦克同高）→ 玩家
+   * hp1 必死 → level=kill → hit；1.5s 后 gameover → taunt 接线） */
   var g2 = setupRival(false, 'ember');
   g2.difficulty = 'elite';
   g2.tanks[1].x = g2.tanks[0].x + 20; /* AI 贴脸 dist=20：直击 0.15s 即达、无地形可挡 */
-  snap(g2.tanks[1], g2.terrain);
+  alignFlat(g2, g2.tanks[0].x, 60); /* 双坦克 ±60 列同高——贴脸几何对形态免疫（C1 处置） */
   g2.tanks[0].hp = 1;
   (function () {
     var t1 = g2.tanks[1];
@@ -677,10 +703,13 @@ function histKey(h) {
     + tauntOk + '）', hitOk && hlCount >= 4 && tauntOk);
 
   /* R3：玩家击杀 → crit 台词 + 胜负面 concede（受控自砸布置：AI hp1 贴脸、
+   * 列手术同高（C2 处置——玩家爆炸域确切覆盖同高 AI，AI 死于玩家弹的爆炸
+   * 结算 ownerIdx=0、level=kill→crit；旧布置斜坡落差下爆炸域对 AI 擦边、
+   * crit 永不触发——红样本实测 speakCalls=[desperate,hit,concede]）、
    * 玩家 85° 低力几乎垂直上抛落自己脚下 blast 覆盖贴脸 AI → kill） */
   var g3 = setupRival(false, 'ember');
   g3.tanks[1].x = g3.tanks[0].x + 20;
-  snap(g3.tanks[1], g3.terrain);
+  alignFlat(g3, g3.tanks[0].x, 60); /* 双坦克 ±60 列同高——玩家爆炸域确切覆盖 AI（C2 处置） */
   g3.tanks[1].hp = 1;
   g3.phase = 'aim';
   g3.tanks[0].barrel.angle = g3.tanks[0].angle = 88;
