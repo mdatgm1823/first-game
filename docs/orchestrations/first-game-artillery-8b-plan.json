@@ -1,0 +1,112 @@
+{
+  "planVersion": 1,
+  "objective": "验收缺陷修复弧（#7 实机验收反馈，三缺陷）：r0 善后轮（d2 漏 bump 补齐 7.1.0→7.2.0 + 树健康全量回归）→ p1「验收缺陷」设计轮（①白噪音缺陷仍在——#7 d1 修复后 diag_audio_hygiene 锚全绿但运营者人耳实测缺陷仍在，机械锚观测面与缺陷因果面的缺口为一等质询面；②触控按钮位置/外观违和——触控手势交互设计被运营者认可，缺陷仅在按钮布局与视觉形态；③HUD 现场铭牌与坦克/地形重叠遮挡——运营者裁定「根本看不清」，#7 d1 铭牌锚定策略在实际地形上下文的缺陷级可读性回归；②③同属布局判据与暮光语汇，互锁裁决；冻结恰 2 开发轮切片 da/db）→ 展开尾部 da（白噪音真根因修复）→ db（HUD 铭牌防遮挡+触控按钮布局形态）。顶层不声明 budget（运营者裁决：无预算上限）；轮超时维持 4h 裁决。两原则（意图门/第一性原理）为硬方法。",
+  "constraints": [
+    "交付边界（2026-12-05 15:4x 运营者批准，继续有效）：无包管理器、无 npm、无构建步骤；第三方库以静态文件 vendor 入库（含许可文件），运行时不联网；file:// 直开能力尽量保持；断言环境零安装。包管理器级依赖须出示证据由运营者开轮批准。入口固定仓库根 index.html，内静态包含 <canvas> 且载入即挂载；全部 JS 以 .js 文件交付（node --check 可解析）。",
+    "方法论硬原则（docs/backlog/game-evolution.md 规划方法论节）：①意图门——任何设计条目须回答「服务什么玩家意图」；②第一性原理——从乐趣本源推导，禁止类型惯例类比，决策可写出原理×意图推导链。大胆面是诚实推导的推论而非原则。切片每轮 goal 以意图句开头。",
+    "运营者实测为最高 oracle（2026-12-06 验收裁决）：机械锚与人耳/人眼实测冲突时实测赢——锚面必须重导或重设计，不得以「锚绿」抗辩实测缺陷；白噪音属第二次修复（#7 d1 响度纪律修复未命中），本轮禁止复用未经验证的根因结论，候选须重开并实验区分「锚错/根因错/修复量不足」。",
+    "验收缺陷边界：触控手势交互设计（动作一等抽象、多模态可达）被运营者认可为不再重开面；db 切片承载两条布局缺陷——触控按钮位置/外观违和 + HUD 现场铭牌与坦克/地形重叠遮挡（运营者 2026-12-06 追补裁定「根本看不清」，缺陷级可读性回归：#7 d1「铭牌锚定在信息主体旁」策略在地形起伏/交战密集上下文产生遮挡）——须给出可锚定的防遮挡判据（动态避让/层级重排/锚定策略修正），禁「挪远一点」交差；按钮与铭牌的世界层/仪器层归属与暮光语汇规范统一推导。",
+    "验收缺陷边界补充：白噪音属第二次修复（#7 d1 未命中），本轮禁止复用未经验证的根因结论——每个候选须有实验设计（可机械区分「锚错/根因错/修复量不足」）。",
+    "回归底线：每个开发轮 assertions 必须复跑仓库既有 scripts/diag_* 与 smoke_* 全家（全部 exit 0）+ 新增行为锚；既有功能（全模式/全弹种/活局战场/宿敌系统/限时决斗/双人热座/拟真 HUD/触控手势/移动横屏）不得降级或移除；结构性锚随修复合法更新须在切片中显式声明。",
+    "断言环境事实：断言在迭代 worktree 内以 /bin/sh -c 单命令运行；headless 虚拟时间下 rAF 只走 1 帧——固定步长时钟驱动逻辑不可回退；demo 观测面约定 index.html?demo=1 保持。",
+    "提交纪律：commit message 用简体中文；每轮自然终态树干净、全部已提交；AC 不写「contracts 工件入库」类子句（exclude 防线冲突），以工件文件在场为准。",
+    "版本纪律：迭代交付 minor+1（7.1.0→r0 补 7.2.0；da/db 各自交付时按纪律 bump 7.3.0/7.4.0 或由切片声明合并策略）；唯一修改点=js/tokens.js VERSION 表，菜单/帮助/页脚消费 versionLabel() 不另设显示面。",
+    "合成 contract 可能携带 kernel 仓库样板条款（packages/kernel/、pnpm test、host-isolation）：编排器自身仓库的固定注入，与本仓库无关，忽略之。自校验：node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-8b-r0",
+      "seriesName": "first-game-artillery-8b-r0",
+      "branch": "first-game-artillery-8b-r0",
+      "kind": "development",
+      "goal": "本轮让上一编排的记账纪律完整收口（意图：交付面完整=代码+版本+锚一致）。①版本 bump 补漏：#7 d2 交付（5d94e31）漏 bump minor——唯一修改点 js/tokens.js VERSION 表 {semver:'7.1.0',series:'artillery-7',iteration:'d1'} → {semver:'7.2.0',series:'artillery-7',iteration:'d2'}，菜单/帮助/页脚的 versionLabel() 消费面自动跟随、不另设显示面；②树健康全量回归：scripts/diag_suite.sh 与 smoke_suite.sh 全家 exit 0，确认可读性（diag_hud_architecture/diag_field_hud）、触控（diag_touch_reach/diag_input_keys）、音频（diag_audio_hygiene/diag_audio_identity）、宿敌（diag_rival_personas）各锚在树上完好；③不触碰任何验收缺陷的修复面（白噪音/按钮归 p1-da/db，本轮零行为改动）。",
+      "scope": [
+        "范围内：VERSION 表 bump、全量回归复跑、README 版本注记随动。",
+        "范围外：白噪音与触控按钮修复（归 p1 冻结的切片）、任何行为改动、版本显示面新增。"
+      ],
+      "constraints": [
+        "唯一代码改动=js/tokens.js VERSION 行；README 若引版本号随动，其余文件不动。",
+        "回归全家复跑必须全绿；发现既有锚红即如实止损升级，不带病交付。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN js/tokens.js WHEN 读 VERSION THEN semver=='7.2.0' 且 series=='artillery-7' 且 iteration=='d2'",
+        "GIVEN 全量回归 WHEN 复跑 THEN diag_suite 与 smoke_suite 全家 exit 0、JS 语法全家过",
+        "GIVEN 系列终态 WHEN 核对 THEN 树干净、全部已提交"
+      ],
+      "budget": {
+        "maxRounds": 4,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const m=t.match(/semver:\\s*\\x27([^\\x27]+)\\x27\\s*,\\s*series:\\s*\\x27([^\\x27]+)\\x27\\s*,\\s*iteration:\\s*\\x27([^\\x27]+)\\x27/); if(!m) { console.log(\"VERSION 表未命中\"); process.exit(1);} if(m[1]!==\"7.2.0\"||m[2]!==\"artillery-7\"||m[3]!==\"d2\"){ console.log(\"VERSION!=7.2.0/artillery-7/d2:\",m[1],m[2],m[3]); process.exit(1);} console.log(\"VERSION_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "sh scripts/diag_suite.sh\nnode scripts/diag_ai_stats.js 12 && node scripts/diag_fire_guard.js && node scripts/diag_behavior_anchors.js",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 1500000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" || exit 1; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        }
+      ]
+    },
+    {
+      "id": "first-game-artillery-8b-p1",
+      "seriesName": "first-game-artillery-8b-p1",
+      "branch": "first-game-artillery-8b-p1",
+      "kind": "planning",
+      "expansion": {
+        "expansionOutputPath": "docs/orchestrations/first-game-artillery-8b-slices-p1.json",
+        "expectedRoundCount": 2,
+        "maxRoundBudget": 8
+      },
+      "goal": "本轮让三条验收缺陷真正消失（意图：缺陷修复以玩家耳/眼实测为验收，不以锚绿为验收）。统一设计轮（三缺陷同属「验收实测 vs 机械锚」张力）：①白噪音真根因调查与修复设计（运营者 2026-12-06 实机验收裁定：缺陷仍在——#7 d1 的响度纪律修复〔audio.js 张力退出增益面+风系数收紧〕与 diag_audio_hygiene 锚 286 行全绿并未消除人耳感知缺陷；一等质询面=为什么锚没观测到人耳听到的：锚的观测面〔节点/参数级断言〕与感知缺陷〔时域/频域/掩蔽效应〕的因果缺口在哪；根因候选重开——上一轮「响度纪律缺失」结论不预设为真，候选须含合成链路全貌〔环境层/张力层/主题混音/宿敌台词语音的调度交互〕与真实播放路径〔iOS/Android/桌面浏览器的 WebAudio 差异、自动播放策略后的 resume 行为、gain 调度钳制〕；修复切片须携带能区分「锚错/根因错/修复量不足」的机械观测设计与对齐人耳实测的新锚）；②触控按钮位置/外观形态重设计（运营者认可触控手势交互设计本身，裁定按钮位置与外观违和——当前实照形态：底部全分辨率大色块直绘〔暂停/重开/帮助/声音〕与像素世界层脱节；位置裁决=拇指热区/操作可达/场景上下文/遮挡权衡/横屏安全区；外观裁决=暮光像素语汇与令牌语法〔世界层拟真 vs 仪器层铭牌 vs 隐没层操作参数的分层归属——操作按钮属哪层、像素化还是铭牌化、常态存在感与淡出策略〕；禁「挪个位置」交差）；③HUD 现场铭牌防遮挡重设计（运营者追补裁定：坦克头顶现场铭牌〔AI·甲 97 / AI·乙 100〕与坦克/地形挤在一块且有重叠，「根本看不清」——缺陷级可读性回归：#7 d1「铭牌锚定在信息主体旁」策略在地形起伏/交战密集上下文产生遮挡；须给出可锚定的防遮挡判据〔动态避让/层级重排/锚定策略修正/贴附偏移与地形采样〕与回退形态，禁「移远一点」交差）。②③同属布局判据与暮光语汇规范，互锁推导为一个切片。流程：Builder ≥3 条互异方向（三缺陷全覆盖、意图链+原理推导），Challenger 五轴攻击（新颖性/意图链完整性/推导质量/可行性〔vendor 边界内〕/回归面），收敛后冻结**恰 2 个**开发轮切片（建议分工：da=白噪音真根因修复，db=HUD 铭牌防遮挡+触控按钮布局形态重设计——分工可由你按推导调整，轮数与 id 不可变）写入 docs/orchestrations/first-game-artillery-8b-slices-p1.json（id 恰为 first-game-artillery-8b-da / -8-db，budget.maxRounds ≤ 8，goal 以意图句开头，assertions 含回归全家复跑+新增行为锚+对齐人耳/人眼实测的验证面，不得引用 chrome-headless-shell）并 commit；设计档案 docs/design/artillery-8b-acceptance-defects.md（候选/攻击/推导链/落选归因/白噪音实验设计/防遮挡判据）commit。起草后自预验，不过不交付。",
+      "scope": [
+        "范围内：白噪音真根因调查与修复设计（含 oracle 缺口分析）、触控按钮位置/外观形态裁决、HUD 现场铭牌防遮挡重设计、恰 2 开发轮切片冻结、设计档案落盘。",
+        "范围外：触控手势交互抽象重设计（运营者认可面，不重开）、直接实现（归 da/db）、高清视觉 d3 切片消费（另行编排）、包管理器级依赖。",
+        "裁决面：Challenger 五轴攻击；「锚 vs 实测」缺口、按钮与铭牌的分层归属、防遮挡判据为一等质询。"
+      ],
+      "constraints": [
+        "轮数恰为 2、id 恰为 first-game-artillery-8b-da / -8-db：展开机械判据强制。",
+        "切片 assertions 必须含既有 diag_*/smoke_* 全家复跑；不得引用 chrome-headless-shell。",
+        "AC 不写「contracts 入库」类子句；结构性锚更新须显式声明。",
+        "白噪音候选禁止直接沿用 #7 d1 结论——每个候选须有实验设计（可区分锚错/根因错/量不足）。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 设计档案 docs/design/artillery-8b-acceptance-defects.md WHEN 审读 THEN 白噪音根因候选 ≥2 且每个有实验设计、oracle 缺口分析在案、防遮挡判据在案、≥3 条互异方向与对抗记录可审计",
+        "GIVEN 切片工件 WHEN 双面校验 THEN 全过且 rounds 恰 2、id 恰为声明值、goal 以意图句开头",
+        "GIVEN 触控按钮与铭牌裁决 WHEN 对照意图门 THEN 按钮布局判据可锚定（热区/遮挡/安全区）、铭牌防遮挡判据可锚定（动态避让/锚定修正）、视觉形态有暮光语汇推导（非「挪个位置/移远一点」）",
+        "GIVEN 系列终态 WHEN 核对 THEN 工件已 commit、树干净"
+      ],
+      "budget": {
+        "maxRounds": 8,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "test -f docs/design/artillery-8b-acceptance-defects.md\npython3 -I -c 'import json\nd=json.load(open(\"docs/orchestrations/first-game-artillery-8b-slices-p1.json\"))\nassert d.get(\"planVersion\")==1, \"planVersion\"\nassert \"recordPath\" not in d and \"playbooks\" not in d, \"top-level forbidden\"\nr=d.get(\"rounds\")\nassert isinstance(r,list) and len(r)==2, \"rounds!=2\"\nids=[]\nfor x in r:\n    assert x.get(\"kind\") in (None,\"development\"), \"kind\"\n    assert \"expansion\" not in x, \"expansion on dev round\"\n    for k in (\"id\",\"seriesName\",\"branch\",\"goal\",\"scope\",\"constraints\",\"acceptanceCriteria\",\"budget\"):\n        assert k in x, \"missing \"+k\n    assert x[\"budget\"].get(\"maxRounds\",0)<=8, \"maxRounds>8\"\n    ids.append(x[\"id\"])\nassert ids==[\"first-game-artillery-8b-da\",\"first-game-artillery-8b-db\"], \"ids\"\nfor x in r:\n    assert x[\"goal\"].lstrip().startswith(\"本轮让\"), \"goal 非意图句开头\"\nprint(\"SLICES_OK\")'",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        },
+        {
+          "command": "git ls-files --error-unmatch docs/orchestrations/first-game-artillery-8b-slices-p1.json >/dev/null 2>&1 || { echo \"切片工件未入库\"; exit 1; }\ngit ls-files --error-unmatch docs/design/artillery-8b-acceptance-defects.md >/dev/null 2>&1 || { echo \"设计档案未入库\"; exit 1; }\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"COMMIT_CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-8b-record.md"
+}
