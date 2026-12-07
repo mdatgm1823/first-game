@@ -1,0 +1,81 @@
+{
+  "planVersion": 1,
+  "objective": "断言超时修正合入弧（#12 止损善后，自动接续）：#12 db（浮空炮艇）交付已通过 3 轮对抗收敛，但冻结断言 diag_rival_personas 以 exit null 不可判定止损——复现实证非挂死而是慢（45s 窗不够、180s 下 28 ok 全绿 DIAG_OK；浮空扩展增重采样检查），根因=该断言条目未配 timeoutMs 顶破 kernel 默认窗。本轮单开发轮合入已验证交付（事实源=分支 first-game-artillery-12-db HEAD 486cc35，+1154/−40：悬浮锚定带+风漂移+坠渊豁免+wild 变异「炮艇对决」+diag_hover_drift 548 行锚），断言面补 timeoutMs 300000 修正。无预算上限；轮超时 4h。",
+  "constraints": [
+    "交付边界（继续有效）：无包管理器、无 npm、无构建步骤；vendor 静态库须许可文件；运行时不联网；file:// 直开尽量保持；断言环境零安装；全部 JS .js 交付 node --check 可解析。",
+    "合入纪律：事实源=分支 first-game-artillery-12-db（已通过 #12 三轮对抗收敛，findings 台账在 first-game-artillery-12-runs 留档）——逐字采用其树内容，不引入分支之外的任何改动；合入后 diag_hover_drift 全绿为语义一致性证据。",
+    "断言超时教训（#12 止损实证）：重量级诊断条目必须显式 timeoutMs——本弧 rival_personas 配 300000；后续切片起草纪律同步（重量采样类诊断 ≥300000）。",
+    "公平锚保护：diag_spawn_fairness 复跑必须绿（地形公平族不受合入牵动）。",
+    "回归底线：scripts/diag_* 与 smoke_* 全家复跑全部 exit 0；既有功能不降级。",
+    "断言环境事实：/bin/sh -c 单命令；rAF 虚拟时间 1 帧——固定步长时钟不可回退；demo 观测面 index.html?demo=1 保持。",
+    "提交纪律：commit message 简体中文；终态树干净全部已提交；AC 不写 contracts 入库类子句。",
+    "版本纪律：合入后 VERSION 表沿 artillery-12 系列（分支已带 12.1.0·db 则保持，否则补齐），唯一修改点 js/tokens.js。",
+    "合成 contract 样板条款忽略。自校验：node /Users/midan/GitHub/acae-mono/packages/kernel/src/cli.ts（plan validate）。"
+  ],
+  "rounds": [
+    {
+      "id": "first-game-artillery-12b-s1",
+      "seriesName": "first-game-artillery-12b-s1",
+      "branch": "first-game-artillery-12b-s1",
+      "kind": "development",
+      "goal": "本轮让已被三轮对抗验证的浮空炮艇交付穿过断言之门落地 main（意图：验证过的交付不该死于量尺的量程）。合入任务：事实源=分支 first-game-artillery-12-db（HEAD 486cc35，#12 db 轮三轮对抗收敛产物：悬浮锚定带+风漂移+坠渊豁免+wild 局级变异「炮艇对决」+diag_hover_drift 548 行锚+档案 §修订记录）——将其树内容合入 main（合入方式自定：merge 或逐文件采用），不引入分支之外的任何改动；#12 止损根因已实证为断言超时配置缺陷（diag_rival_personas 在含浮空扩展的树上需 >45s，180s 下 28 ok 全绿 DIAG_OK——非挂死非假红），本编排断言面已补 timeoutMs 300000 修正；合入后跑本断言面全家确认全绿（diag_hover_drift 全绿=语义一致性证据、diag_spawn_fairness 全绿=公平锚不牵动证据、diag_rival_personas 全绿=采样窗修正有效证据）。",
+      "scope": [
+        "范围内：合入分支 first-game-artillery-12-db 树内容、版本表核对（12.1.0·db 或补齐）、全量断言复跑。",
+        "范围外：任何行为改动（分支交付之外零新增）、断言判据改写（只补超时配置于编排断言面）、竞技场后续切片（另行编排）。"
+      ],
+      "constraints": [
+        "零行为改动：合入内容=分支树逐字；发现分支交付本身有缺陷即如实止损（不在本轮擅自修）。",
+        "diag_spawn_fairness 复跑必须绿。",
+        "AC 不写 contracts 入库类子句。"
+      ],
+      "acceptanceCriteria": [
+        "GIVEN 合入完成 WHEN 比对 THEN 工作树内容与分支 first-game-artillery-12-db 树语义一致（diag_hover_drift 全绿承载）且无分支外改动",
+        "GIVEN 全量断言 WHEN 复跑 THEN 本编排断言面 7 条全 exit 0（含 rival_personas 300000 窗内完成）",
+        "GIVEN 系列终态 WHEN 核对 THEN 树干净、全部已提交、VERSION 表沿 artillery-12 系列"
+      ],
+      "budget": {
+        "maxRounds": 4,
+        "maxRetries": 2,
+        "maxSessionFailures": 3
+      },
+      "assertions": [
+        {
+          "command": "sh scripts/diag_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 600000
+        },
+        {
+          "command": "sh scripts/smoke_suite.sh",
+          "expectExit": 0,
+          "timeoutMs": 900000
+        },
+        {
+          "command": "node scripts/diag_spawn_fairness.js && node scripts/diag_build_symmetry.js && node scripts/diag_hover_drift.js",
+          "expectExit": 0,
+          "timeoutMs": 180000
+        },
+        {
+          "command": "node scripts/diag_rival_personas.js",
+          "expectExit": 0,
+          "timeoutMs": 300000
+        },
+        {
+          "command": "node scripts/diag_facing_swap.js && node scripts/diag_ledger.js && node scripts/diag_touch_reach.js",
+          "expectExit": 0,
+          "timeoutMs": 180000
+        },
+        {
+          "command": "for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 120000
+        },
+        {
+          "command": "test -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"",
+          "expectExit": 0,
+          "timeoutMs": 30000
+        }
+      ]
+    }
+  ],
+  "recordPath": "docs/orchestrations/first-game-artillery-12b-record.md"
+}
