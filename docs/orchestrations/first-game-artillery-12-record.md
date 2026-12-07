@@ -38,3 +38,9 @@
 - freeze assertion[5]：verdict=passed exit=0（期望 0）command="node -e 'const t=require(\"fs\").readFileSync(\"js/tokens.js\",\"utf8\"); const n=(t.match(/var VERSION = \\{/g)||[]).length; if(n!==1){console.log(\"VERSION 表多源/缺失: \"+n);process.exit(1);} const m=t.match(/var VERSION = \\{ semver: \\x27([^\\x27]+)\\x27, series: \\x27([^\\x27]+)\\x27, iteration: \\x27([^\\x27]+)\\x27 \\}/); if(!m){console.log(\"VERSION 表形态失配\");process.exit(1);} if(m[1]!==\"12.0.0\"||m[2]!==\"artillery-12\"||m[3]!==\"da\"){console.log(\"VERSION!=12.0.0/artillery-12/da:\",m[1],m[2],m[3]);process.exit(1);} console.log(\"VERSION_OK\")'" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-12/assertions/first-game-artillery-12-da/attempt-1/5.json
 - freeze assertion[6]：verdict=passed exit=0（期望 0）command="for f in js/*.js; do node --check \"$f\" >/dev/null 2>&1 || { echo \"语法失败 $f\"; exit 1; }; done\necho \"JS_SYNTAX_OK\"\ntest -z \"$(git status --porcelain --untracked-files=all)\" || { echo \"树不干净:\"; git status --porcelain --untracked-files=all | head -n 10; exit 1; }\necho \"CLEAN_OK\"" 证据=/Users/midan/.local/state/acae/orchestrations/first-game-artillery-12/assertions/first-game-artillery-12-da/attempt-1/6.json
 - squash 代收：f42b090e7d3dac33dbac5076a547be5e950321a7（branch=first-game-artillery-12-da）
+### 终态 stopped_undecidable （2026-12-07T00:47:50.096Z）
+
+- phase：stopped_undecidable
+- 编排实例：first-game-artillery-12 10455ba87bdc1d89af05b4105d578747ca430f36dfbe1ed55fd3e1a9bf5ce4ed
+- 归因：iteration first-game-artillery-12-db freeze assertion undecidable (exit null, expected 0): node scripts/diag_rival_personas.js
+
